@@ -1,0 +1,165 @@
+import type { MoveEvent } from './types'
+export const shouts=[
+  {file:'andrew-1',duration:1.16},
+  {file:'andrew-2',duration:1.18},
+] as const
+
+// Studio takes are static local assets. The game never contacts a voice service.
+class OfficeAudio {
+  private ctx?: AudioContext
+  private noise?: AudioBuffer
+  private bus?: GainNode
+  private talk?: AudioBufferSourceNode
+  private takes?: Promise<(AudioBuffer|null)[]>
+  private generation=0
+  private n=0
+  on=true
+
+  unlock(enabled:boolean) {
+    this.on=enabled
+    if (!enabled) {this.stop(); return}
+    try {
+      if (!this.ctx) {
+        const ctx=this.ctx=new AudioContext()
+        this.bus=ctx.createGain()
+        this.bus.connect(ctx.destination)
+        this.noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+        const a=this.noise.getChannelData(0)
+        for (let i=0;i<a.length;i++) a[i]=2*Math.random()-1
+      }
+      this.bus!.gain.value=.45
+      void this.ctx.resume().catch(()=>{})
+      const ctx=this.ctx
+      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters'].map(async id=>{
+        try{
+          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3')
+          if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
+        }catch{ /* Captions remain visible if audio can't load. */ }
+        return null
+      }))
+    } catch { /* Captions work without a sound device. */ }
+  }
+  stop(){
+    if (this.bus) this.bus.gain.value=0
+    this.generation++
+    this.talk?.stop()
+    this.talk=undefined
+  }
+  async yell(id=++this.n) {
+    return this.speak((id-1)%shouts.length)
+  }
+  alarm(){
+    this.cue(95,370,.18,.09,0,true)
+    void this.speak(shouts.length,true)
+  }
+  perform(){return this.speak(shouts.length+1,true)}
+  consoleKey(){this.cue(1250,220,.09,.33,0,true);this.cue(970,970,.14,.092,.03)}
+  clusterCheck(){
+    this.cue(1500,245,.098,.43,.44,true)
+    this.cue(1120,1120,.18,.11,1.11)
+    this.cue(1660,1660,.26,.11,1.21)
+  }
+  rumble(){
+    this.cue(61,41,.84,.11)
+    this.cue(140,70,.94,.35,.015,true)
+    this.cue(2622,1400,.17,.045,.18,true)
+  }
+  balanced(){
+    this.cue(155,40,.82,.49)
+    this.cue(800,5600,.84,.38,.04,true)
+    this.cue(2000,550,.8,.35,.11,true)
+    void this.speak(shouts.length+2,true)
+  }
+  shutdown(){
+    this.cue(1220,85,.68,.085,.22)
+    this.cue(1850,270,.66,.12,.32,true)
+    this.cue(180,40,.19,.57,.85)
+  }
+  private async speak(index:number,priority=false) {
+    const ctx=this.ctx, bus=this.bus
+    if (!this.on||!ctx||!bus||!this.takes)return
+    const generation=++this.generation
+    const takes=await this.takes
+    const buffer=takes[index]??(index>=shouts.length?null:takes.slice(0,shouts.length).find(Boolean))
+    if(priority&&this.talk){this.talk.stop();this.talk=undefined}
+    if (!buffer||!this.on||generation!==this.generation||this.talk)return
+    const source=this.talk=ctx.createBufferSource()
+    source.buffer=buffer
+    source.connect(bus)
+    // Two quiet reflections give the dry takes the same room as the footsteps.
+    for(const [delay,amount] of [[.037,.14],[.087,.06]]){
+      const wall=ctx.createDelay(.1),gain=ctx.createGain()
+      gain.gain.value=amount;wall.delayTime.value=delay
+      source.connect(wall).connect(gain).connect(bus)
+    }
+    source.onended=()=>{if(this.talk===source)this.talk=undefined}
+    source.start()
+  }
+  // Short physical cues. The same noise buffer drives leather, paper and cloth.
+  private cue(f:number, end:number, length:number, volume:number, wait=0, rough=false) {
+    const c=this.ctx
+    if(!this.on||!c||!this.bus) return
+    const t=c.currentTime+wait
+    const gain=c.createGain()
+    gain.gain.setValueAtTime(.0001,t)
+    gain.gain.exponentialRampToValueAtTime(volume,t+.007)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+length)
+    gain.connect(this.bus)
+    if (rough) {
+      const source=c.createBufferSource(), filter=c.createBiquadFilter()
+      source.buffer=this.noise!
+      filter.type='bandpass'
+      filter.frequency.setValueAtTime(f,t)
+      filter.frequency.exponentialRampToValueAtTime(end,t+length)
+      source.connect(filter).connect(gain)
+      source.start(t,Math.random()*.3)
+      source.stop(t+length)
+    } else {
+      const osc=c.createOscillator()
+      osc.frequency.setValueAtTime(f,t)
+      osc.frequency.exponentialRampToValueAtTime(end,t+length)
+      osc.connect(gain)
+      osc.start(t);osc.stop(t+length)
+    }
+  }
+  step({type,strength=1}:MoveEvent) {
+    if (type==='step'||type==='land'||type==='impact'||type==='vault') {
+      const step=type==='step', hard=type==='impact'
+      const s=step?.25+.15*strength:.6+strength
+      this.cue(step?135:110,45,step?.105:.21,s*.26)
+      this.cue(800+Math.random()*300,hard?140:380,hard?.33:.14,s*.65,0,true)
+      if(step) this.cue(2700,750,.075,.11,.035,true)
+    }
+    if (['vault','slide','wallrun','walljump','jump','roll'].includes(type))
+      this.cue(1100,type==='slide'?650:260,type==='slide'?.55:.33,.22,.02,true)
+  }
+  memo(){this.cue(2700,6500,.22,.22,0,true);this.cue(1120,1740,.12,.09,.02)}
+  errand(id:number) {
+    if(id===0){
+      // Roller motor, the feed clutch and a sheet snapping free.
+      this.cue(151,226,.53,.105)
+      this.cue(610,1260,.48,.24,0,true)
+      this.cue(1037,370,.115,.36,.33,true)
+      this.cue(1360,5710,.39,.42,.475,true)
+    }else if(id===1){
+      this.cue(410,1670,.53,.43,0,true)
+      for(let i=0;i<7;i++)this.cue(621+i*71,1830,.054,.038,i*.046)
+      this.cue(187,83,.19,.38,.536,true)
+    }else{
+      this.cue(2600,520,.085,.31,.249,true)
+      this.cue(1672,1672,.214,.185,.604)
+      this.cue(2111,2111,.156,.088,.69)
+    }
+  }
+  refill(){
+    this.cue(800,2700,.81,.28,0,true)
+    for(let i=0;i<8;i++)this.cue(385+i*50,700+i*50,.08,.026,i*.085)
+    this.cue(1680,400,.086,.13,1.08,true)
+  }
+  stamp(){
+    this.cue(130,38,.25,.3)
+    this.cue(480,2200,.13,.48,.02,true)
+    this.cue(1350,1350,.35,.14,.09)
+  }
+}
+export const sound = new OfficeAudio()

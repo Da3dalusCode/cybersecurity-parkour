@@ -1,0 +1,169 @@
+import { CanvasTexture, SRGBColorSpace } from 'three'
+import type { UV } from './geometry'
+
+// A single atlas for the training deck, shipping documents and architectural
+// signs. Texture boundaries have a small inset to keep mipmaps clean.
+export function wingArt() {
+  const canvas=document.createElement('canvas')
+  canvas.width=1024
+  canvas.height=1280
+  const c=canvas.getContext('2d')!
+  const map: Record<string,UV>={}
+  const ink='#263746', paper='#fffdf3', teal='#295757', coral='#bd6043'
+  function tile(key:string,x:number,y:number,w:number,h:number,bg:string,draw:()=>void) {
+    c.save()
+    c.translate(x,y)
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.clip()
+    c.fillStyle=bg
+    c.fillRect(0,0,w,h)
+    draw()
+    c.restore()
+    map[key]=[(x+1.75)/1024,1-(y+h-1.75)/1280,(w-3.5)/1024,(h-3.5)/1280]
+  }
+  function text(str:string,x:number,y:number,size:number,color=ink,weight=700){
+    c.fillStyle=color
+    c.font=weight+' '+size+'px Arial, sans-serif'
+    c.fillText(str,x,y)
+  }
+  function circle(x:number,y:number,r:number,color:string) {
+    c.fillStyle=color
+    c.beginPath()
+    c.arc(x,y,r,0,Math.PI*2)
+    c.fill()
+  }
+  tile('course',0,0,512,288,'#f6f1e8',()=>{
+    c.fillStyle=ink;c.fillRect(0,0,512,50)
+    text('Xceltek   /   STAFF ORIENTATION',22,32,18,paper)
+    text('Office safety',22,105,40)
+    const points=['Lock your screen','Wear your badge','Walk in the halls']
+    for(let i=0;i<3;i++){
+      const color=i===2 ? coral : teal
+      circle(38,145+i*47,14,color)
+      text(String(i+1),33,151+i*47,17,paper)
+      text(points[i],66,153+i*47,22,color)
+    }
+    c.translate(411,161);c.rotate(-.16)
+    c.fillStyle=teal;c.fillRect(-50,-51,100,135)
+    c.fillStyle=paper;c.fillRect(-43,-43,86,102)
+    circle(0,-12,17,'#8eaeb0')
+    c.fillStyle='#8eaeb0';c.fillRect(-23,9,46,22)
+    c.fillStyle=ink;c.fillRect(-28,40,56,7)
+    c.fillStyle=coral;c.fillRect(-11,-82,22,42)
+  })
+  tile('welcome',512,0,512,144,teal,()=>{
+    c.textAlign='center'
+    text('Xceltek',256,84,76,paper)
+    text('V I S I T O R   R E C E P T I O N',256,123,18,'#b6d3c9')
+  })
+  tile('console',512,144,256,144,ink,()=>{
+    text('TRAINING   /   CAM 1',12,23,14,paper)
+    circle(229,19,6,'#f07661')
+    for(let j=0;j<2;j++){
+      c.fillStyle='#0d1822';c.fillRect(10,31+j*50,236,46)
+      for(let i=0;i<55;i++){
+        const a=2+Math.abs((9+8*Math.sin(i*.4+j))*Math.cos(i*7))
+        c.fillStyle=i>42 ? '#d98d57' : '#79bea1'
+        c.fillRect(14+i*4.18,54+j*50-a,2,a*2)
+      }
+    }
+  })
+  tile('badge',768,144,110,144,paper,()=>{
+    c.fillStyle=teal;c.fillRect(0,0,110,33)
+    text('Xceltek',15,25,21,paper)
+    c.fillStyle=coral;c.fillRect(0,51,110,45)
+    text('VISITOR',8,81,23,paper)
+    text('Nº 064',25,123,18)
+  })
+  tile('barcode',878,144,146,144,paper,()=>{
+    text('SHIP TO',11,23,17)
+    text('Xceltek',11,44,20)
+    text('Receiving',11,61,15,ink,400)
+    c.fillStyle='#15191e'
+    for(let i=0;i<39;i++) c.fillRect(11+i*3.2,73,i%3 ? 1.2 : 2.9,42)
+    text('XL-32  105  764',11,134,15)
+  })
+  const labels=[
+    'SOUTH WING','TRAINING ROOM','AV BALCONY','SHIPPING',
+    '←  SOUTH WING','SOUTH WING  →','←  SHIPPING','TRAINING  →',
+    'VISITOR BADGES','DISPATCH','MANIFEST','RECEIVING',
+    'RECYCLING','PACKING SLIPS','SCAN HERE','PROJECTOR',
+    'ON AIR','STUDIO  02','TRAINING   A','LOUNGE',
+    'RACK  01','RACK  02','RACK  03','LOADING  BAY',
+    'KEEP CLEAR','FRAGILE','THIS WAY UP','STAFF ONLY',
+    'MAIL  ROOM','SUPPLIES','STAIR  02','AV  EQUIPMENT',
+    '←  SOUTH HALL','SHIPPING  →','←  TRAINING','FIRE EXIT  →',
+  ]
+  labels.forEach((label,i)=>{
+    const shipping=[3,6,9,10,11,12,13,14,20,21,22,23,28,29,33].includes(i)
+    const color=i===16||i===25 ? '#ae3f2c' : shipping ? '#984e32' : i>=24&&i<=27 ? '#f7c867' : i%3===1 ? teal : ink
+    tile(label,(i%4)*256,288+Math.floor(i/4)*64,256,64,color,()=>{
+      c.textAlign='center'
+      const light=color==='#f7c867' ? '#312c25' : paper
+      text(label,128,43,label.length>12 ? 25 : label.length>9 ? 30 : 34,light)
+    })
+  })
+  tile('shippingForm',0,864,158,160,paper,()=>{
+    text('MANIFEST',8,21,17)
+    c.fillStyle=teal;c.fillRect(8,28,142,9)
+    for(let i=0;i<10;i++){
+      c.fillStyle='#c5cac7';c.fillRect(8,43+i*11,141,1)
+      c.fillStyle='#7c8584';c.fillRect(13,47+i*11,39+(i*13)%31,3)
+      c.fillRect(122,47+i*11,19,3)
+    }
+  })
+  tile('bay',158,864,160,160,'#b66446',()=>{
+    c.textAlign='center'
+    text('BAY',80,38,27,paper)
+    text('02',80,134,110,paper)
+  })
+  tile('up',318,864,160,160,'#b88963',()=>{
+    c.strokeStyle='#5e473b';c.lineWidth=11
+    c.strokeRect(13,13,134,134)
+    for(const x of [52,108]){
+      c.beginPath();c.moveTo(x,122);c.lineTo(x,44)
+      c.moveTo(x-19,65);c.lineTo(x,41);c.lineTo(x+19,65);c.stroke()
+    }
+  })
+  tile('poster',478,864,125,160,'#f6eeca',()=>{
+    c.fillStyle=coral;c.fillRect(0,0,125,27)
+    text('REMINDER',13,19,16,paper)
+    text('CLEAN',10,62,26)
+    text('UP',10,91,26)
+    text('AFTER',10,119,25)
+    text('YOURSELF',10,143,18)
+  })
+  tile('timetable',603,864,421,160,ink,()=>{
+    text('TODAY   /   TRAINING A',15,34,24,paper)
+    for(const [i,topic] of ['09:00   Orientation','11:30   Security awareness','14:00   Workplace safety'].entries()){
+      c.fillStyle=i===1 ? teal : '#3b4954';c.fillRect(10,45+i*36,401,32)
+      text(topic,19,69+i*36,20,paper,500)
+    }
+  })
+  for(let i=0;i<3;i++){
+    tile('directory'+(i+1),i*224,1024,224,256,ink,()=>{
+      text('ELEVATOR',17,39,30,paper)
+      c.fillStyle='#899498';c.fillRect(16,55,190,3)
+      for(let j=0;j<3;j++){
+        if(2-j===i){ c.fillStyle=teal;c.fillRect(0,65+60*j,224,59) }
+        text(String(3-j),18,107+60*j,34,2-j===i ? '#f4c283' : paper)
+        text(['ROOF','EXECUTIVE','LOBBY'][j],63,106+60*j,23,paper)
+      }
+    })
+    tile('floor'+(i+1),672+i*112,1024,112,83,'#232b2e',()=>{
+      text(['▲','◆','▼'][i],12,56,31,'#efa257')
+      text(String(i+1),61,64,59,'#ffcd82')
+    })
+  }
+  tile('lift',672,1108,336,84,ink,()=>{
+    c.textAlign='center';text('ELEVATOR',168,58,45,paper)
+  })
+  tile('lifts',672,1192,336,84,teal,()=>{
+    c.textAlign='center';text('←  ELEVATOR',168,58,41,paper)
+  })
+  const texture=new CanvasTexture(canvas)
+  texture.colorSpace=SRGBColorSpace
+  texture.anisotropy=4
+  return {map,texture}
+}

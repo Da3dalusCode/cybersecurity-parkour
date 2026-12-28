@@ -1,0 +1,88 @@
+import {create} from 'zustand'
+import {Shift, readProfile,saveProfile,unlocked,SHIFT_ORDER, type Profile} from './shift'
+import { sound } from './audio'
+import {capture,release} from './mouse'
+import type { Action } from './types'
+
+export type Phase = 'home'|'loading'|'running'|'paused'|'result'|'replay'|'error'
+type Panel = 'scores'|'guide'|'shifts'|'settings'|'lift'|null
+export type Stats = {
+  speed:number; action:Action; fps:number; calls:number; triangles:number; scale:number
+  caption:boolean; performing?:boolean; meters:number; message: string; elapsed:number; replayTime:number; duration:number; room:string
+}
+const blank: Stats = {speed:0,action:'idle',fps:0,calls:0,triangles:0,scale:1,caption:false,meters:0,message:'',elapsed:0,replayTime:0,duration:0,room:''}
+type Session = {
+  phase:Phase; panel:Panel; profile:Profile; saved:boolean
+  shift: Shift; lab:boolean; debug:boolean; slow:boolean; frozen:boolean; stats:Stats
+  request: {type: string; value?:number}|null; selected:number; touch:boolean; area:number
+}
+const initial=readProfile()
+const resumeAt=SHIFT_ORDER.find(i=>!initial.records[i].stars&&unlocked(i,initial))??0
+export const useSession=create<Session>(()=>({
+  phase:'home',panel:null,profile:initial,saved:true,
+  shift:new Shift(0),lab:false,debug:false,slow:false,frozen:false,stats:blank,
+  request:null,selected:resumeAt,area:0,touch:typeof matchMedia==='function' && matchMedia('(pointer:coarse)').matches
+}))
+export const state=useSession.getState
+export const patch=useSession.setState
+export const request=(type:string,value?:number)=>patch({request:{type,value}})
+export function configure(next:Partial<Profile>) {
+  const profile={...state().profile,...next}
+  if(next.sound!==undefined) sound.unlock(profile.sound)
+  patch({profile,saved:saveProfile(profile)})
+}
+export function start(selected=state().selected,lab=false,roam=false,area=0) {
+  const {profile}=state()
+  if(!unlocked(selected,profile))return
+  capture(profile.mouse&&!state().touch&&!lab)
+  sound.unlock(profile.sound)
+  patch({phase:'loading',shift:new Shift(selected,roam),selected,area,lab,debug:lab,panel:null,request:null,
+    stats:blank,slow:false,frozen:false})
+}
+export function pause() {
+  const {phase}=state()
+  if(phase==='running') {sound.stop();patch({phase:'paused',panel:null})}
+  if(phase==='replay') {sound.stop();patch({phase:'result',panel:null})}
+  release()
+}
+export function migrationAction(key:0|1|'undo'|'apply'){
+  const {shift,phase,profile,touch}=state()
+  if(!shift.migrating||phase!=='running')return
+  if(key==='apply'){
+    if(!shift.applyMigration())return
+    capture(profile.mouse&&!touch)
+  }else shift.plan(key)
+  sound.consoleKey()
+  patch({request:null})
+}
+export function resume(){
+  capture(!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
+  sound.unlock(state().profile.sound)
+  patch({phase:'running',panel:null})
+}
+export function showLift(){
+  if(state().phase==='running')pause()
+  patch({panel:'lift'})
+}
+export function ride(area:number) {
+  if(state().phase==='home')start(0,false,true,area)
+  else {patch({area,request:{type:'ride',value:area}});resume()}
+}
+export function finish() {
+  const {profile,shift}=state()
+  const next=shift.settle(profile)
+  patch({profile:next,saved:saveProfile(next),phase:'result',panel:null})
+  release()
+}
+export function home(){
+  sound.stop()
+  release()
+  patch({phase:'home',panel:null,request:null,lab:false,debug:false})
+}
+export function escapeMenu(){
+  const {phase,panel}=state()
+  if(panel) patch({panel:null})
+  else if(phase==='paused') resume()
+  else if(phase==='result') home()
+  else pause()
+}

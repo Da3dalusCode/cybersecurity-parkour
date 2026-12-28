@@ -1,356 +1,192 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Physics } from '@react-three/rapier';
-import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
-import './App.css';
-import Office from './content/Office';
-import { CHECKPOINTS, DATA_SHARDS } from './game/course';
-import Player from './game/Player';
-import { useGameStore, type RunPhase } from './game/useGameStore';
-import useYeller from './game/useYeller';
+import {Component, Suspense, lazy, useEffect, useRef, type ReactNode} from 'react'
+import {Icon, type Glyph} from './Icons'
+import {HUD} from './Hud'
+import {Leaderboard} from './Leaderboard'
+import {scoresUrl} from './game/ranked'
+import {ASSIGNMENTS,SHIFT_ORDER,nextShift,KNITS} from './game/shift'
+import {bindInput} from './game/input'
+import {SHIFTS,levelOf, LEVELS, timeText, nextLevel,unlocked} from './game/shift'
+import {AREAS} from './content/building'
+import {configure, escapeMenu, home, patch, request, resume, start, ride,showLift, useSession} from './game/session'
+import {release} from './game/mouse'
+import './App.css'
 
-const formatTime = (elapsed: number) => {
-  const minutes = Math.floor(elapsed / 60);
-  const seconds = Math.floor(elapsed % 60);
-  const tenths = Math.floor((elapsed % 1) * 10);
-  return `${minutes.toString().padStart(2, '0')}:${seconds
-    .toString()
-    .padStart(2, '0')}.${tenths}`;
-};
-
-const formatScore = (score: number) => Math.round(score).toString().padStart(6, '0');
-
-type AudioControls = ReturnType<typeof useYeller>;
-
-function AudioToggle({ isSupported, muted, toggleMute }: AudioControls) {
-  if (!isSupported) {
-    return (
-      <span className="audio-unavailable" title="Voice comms unavailable">
-        COMMS N/A
-      </span>
-    );
-  }
-
-  return (
-    <button
-      aria-label={muted ? 'Enable mission voice comms' : 'Disable mission voice comms'}
-      aria-pressed={!muted}
-      className={`audio-toggle ${muted ? 'is-muted' : 'is-live'}`}
-      onClick={toggleMute}
-      type="button"
-    >
-      <span aria-hidden="true" className="audio-toggle__icon">
-        {muted ? '×' : '•'}
-      </span>
-      <span>COMMS {muted ? 'OFF' : 'ON'}</span>
+const Game=lazy(()=>import('./Game'))
+class RenderGuard extends Component<{children:ReactNode},{failed:boolean}> {
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(error:Error){console.error(error);release();patch({phase:'error'})}
+  render(){return this.state.failed?null:this.props.children}
+}
+export function Circle({label,icon,click}:{label:string;icon:Glyph;click:()=>void}) {
+  return <button className="circle" aria-label={label} title={label} onClick={click}><Icon name={icon}/></button>
+}
+function Level(){
+  const p=useSession(s=>s.profile),n=levelOf(p.xp)
+  return <div className="level"><div className="stripe"><Icon name="level"/></div>
+    <div><strong>Lv. {n} &nbsp; {LEVELS[n-1]}</strong><small>{p.xp.toLocaleString()}{nextLevel(p.xp)?' / '+nextLevel(p.xp).toLocaleString():''} XP</small></div>
+  </div>
+}
+function Title(){
+  const s=useSession(),shift=SHIFTS[s.selected]
+  return <div className="title-screen">
+    <div className="tools">
+      <Circle icon={s.profile.sound?'sound':'mute'} label={s.profile.sound?'Mute sound':'Enable sound'} click={()=>configure({sound:!s.profile.sound})}/>
+      <Circle icon="gear" label="Settings" click={()=>patch({panel:'settings'})}/>
+    </div>
+    <div className="title-block">
+      <div className="wordmark">
+        <h1><span>Cybersecurity</span><em>Parkour</em></h1>
+        <svg aria-hidden="true" viewBox="0 0 360 25" preserveAspectRatio="none"><path fill="currentColor" d="M2 17Q132 0 352 3L321 6 357 9Q193 10 57 23L91 16 14 22 28 18Z"/></svg>
+      </div>
+      <p className="intro">You’re Andrew Gole, CTO of Xceltek. {s.selected===0?<>Run four errands, vault the furniture and yell <b>“CYBERSECURITY!”</b></>:shift.brief}</p>
+      <div className="start-row">
+        <button className="primary" onClick={()=>start()}><Icon name="play" fill/> Start shift <kbd>Enter</kbd></button>
+        <button className="shift-link" onClick={()=>patch({panel:'shifts'})} aria-label="Choose shift"><span>CHOOSE SHIFT · 0{SHIFT_ORDER.indexOf(s.selected)+1} / 0{SHIFTS.length}</span><strong>{shift.name} <Icon name="arrow"/></strong></button>
+      </div>
+      <div className="sidetracks">
+        <button onClick={()=>start(4)}>Sam’s robot <Icon name="arrow"/></button>
+        <button onClick={showLift}>Explore building <Icon name="arrow"/></button>
+      </div>
+      <div className="sub-menu">
+        <button onClick={()=>patch({panel:'guide'})}><Icon name="help"/> How to play</button>
+        <button onClick={()=>patch({panel:'scores'})}><Icon name="star"/> High scores</button>
+        <button onClick={()=>start(0,true)}><Icon name="lab"/> Movement lab</button>
+      </div>
+    </div>
+    <div className="foot"><Level/>{!s.saved&&<small>Saving unavailable in this browser</small>}</div>
+    <small className="credit">AI-generated voice</small>
+  </div>
+}
+const instructions=[
+  ['W A S D','Move','Use the arrows or WASD. Follow the yellow marker to each errand.'],
+  ['Shift','Sprint & vault','Sprint straight at a desk. Andrew plants a hand and clears it.'],
+  ['Space','Jump & climb','Hold while moving into a ledge to mantle. Sprint and jump along a wall, then tap again to kick away.'],
+  ['C','Slide & roll','Slide under a standing desk. Hold as you land a long drop to roll.'],
+  ['Q E','Look around','Move the mouse or turn with Q and E. Scroll to zoom. G faces the next goal. Esc releases the mouse.'],
+  ['F','Yell','Andrew shouts during stunts. F works between them, too.'],
+  ['V','Signature yell','Andrew faces the camera and raises one finger for an especially enthusiastic shout.'],
+]
+function Guide() {
+  const touch=useSession(s=>s.touch)
+  return <>
+    <p>Reach the marked stops in order. String moves together within 3¼ seconds to grow your multiplier. Yellow memos are worth 75 points each. Repeating a trick in the same spot earns nothing until the next stop.</p>
+    <p>Play five areas, then two bonus runs. Each shift has a 500-point challenge. Earn XP to unlock quarter-zip colors in Settings. Post your initials after a win to enter the high scores.</p>
+    {touch&&<p>Drag the left stick to move. Push it to the edge to sprint. Swipe the scene to turn, then tap Jump or Slide.</p>}
+    <div className="instructions">{instructions.map(([key,action,explain])=>
+      <div key={action}><kbd>{key}</kbd><div><b>{action}</b> {explain}</div></div>)}</div>
+    <p className="shortcut">R &nbsp; Reset to last stop &nbsp; · &nbsp; B &nbsp; Skeleton &nbsp; · &nbsp; M &nbsp; Sound &nbsp; · &nbsp; Esc &nbsp; Pause</p>
+    <button className="primary wide" onClick={escapeMenu}>Got it <Icon name="check"/></button>
+  </>
+}
+function Settings(){
+  const {profile:p}=useSession()
+  return <>
+    <div className="settings">
+      {([['sound','Game sound','AI voice, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off for automatic follow.'],['assists','Auto turn','Face the next errand at each stop'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
+        <button role="switch" aria-checked={p[k]} key={k} onClick={()=>configure({[k]:!p[k]})}><span><b>{a}</b><small>{b}</small></span><i/></button>)}
+    </div>
+    <div className="wardrobe"><b>Andrew’s quarter zip</b>
+      <select aria-label="Quarter zip color" value={p.knit} onChange={e=>configure({knit:Number(e.target.value)})}>
+        {KNITS.map(([name],i)=><option key={name} value={i} disabled={i>=levelOf(p.xp)}>{name}{i>=levelOf(p.xp)?' · Level '+(i+1):''}</option>)}
+      </select>
+    </div>
+    <b>Graphics</b>
+    <div className="options">{(['auto','low','high'] as const).map(q=>
+      <button key={q} aria-pressed={p.quality===q} onClick={()=>configure({quality:q})}>{q==='low'?'Performance':q==='high'?'Quality':'Auto'}</button>)}</div>
+    <p>Auto adjusts resolution as you play. Performance lowers resolution and disables real-time shadows.</p>
+    <button className="primary wide" onClick={escapeMenu}>Done</button>
+  </>
+}
+function Lift(){
+  return <>
+    <p>No time limit. Find the yellow memos or try your own stunts. Change floors at an elevator or from Pause.</p>
+    {[0,4,1,6,2,3,5,7].map(i=><button className="shift-card" key={AREAS[i].name} onClick={()=>ride(i)}>
+      <span>0{i===4||i===6?1:i===5?3:i===7?4:Math.max(i,1)}</span><div><b>{AREAS[i].name}</b><small>{AREAS[i].note}</small></div><Icon name="arrow"/>
+    </button>)}
+  </>
+}
+function Shifts() {
+  const {profile:p,selected}=useSession()
+  return <>{SHIFT_ORDER.map((i,order)=>{
+    const c=SHIFTS[i]
+    const r=p.records[i],locked=!unlocked(i,p)
+    return <button className={'shift-card '+(selected===i?'selected':'')} key={c.name} disabled={locked} onClick={()=>patch({selected:i,panel:null})}>
+      <span>0{order+1}</span><div><b>{order>=5?'Bonus · ':i===6?'Finale · ':''}{c.name}</b><small>{locked?'Complete '+SHIFTS[i-1].name+' to unlock.':c.brief}</small>
+      {!locked&&<small className="challenge">★ {ASSIGNMENTS[i]}</small>}
+      {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} &nbsp; {r.best.toLocaleString()} pts · {timeText(r.time)}</small>}</div>
+      <Icon name={locked?'lock':selected===i?'check':'arrow'}/>
     </button>
-  );
+  })}<Level/></>
 }
-
-function MissionProgress({ checkpointIndex, phase }: { checkpointIndex: number; phase: RunPhase }) {
-  const targetIndex = Math.min(checkpointIndex + 1, CHECKPOINTS.length - 1);
-  const target = CHECKPOINTS[targetIndex];
-  const progress = (checkpointIndex / (CHECKPOINTS.length - 1)) * 100;
-
-  return (
-    <section className="objective-panel hud-panel" aria-label="Mission objective">
-      <div className="hud-panel__eyebrow">
-        <span>ACTIVE OBJECTIVE</span>
-        <span className="objective-panel__step">
-          {String(Math.min(checkpointIndex + 1, CHECKPOINTS.length - 1)).padStart(2, '0')}
-          {' / '}
-          {String(CHECKPOINTS.length - 1).padStart(2, '0')}
-        </span>
-      </div>
-      <p className="objective-panel__kicker">
-        {phase === 'complete' ? 'ROUTE COMPLETE' : target.kicker}
-      </p>
-      <h2>{phase === 'complete' ? 'EXFIL SECURED' : target.label}</h2>
-      <div className="route-progress" aria-hidden="true">
-        <span className="route-progress__fill" style={{ width: `${progress}%` }} />
-        {CHECKPOINTS.map((checkpoint, index) => (
-          <span
-            className={`route-progress__node ${index <= checkpointIndex ? 'is-cleared' : ''}`}
-            key={checkpoint.id}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function TelemetryPanel() {
-  const speed = useGameStore((state) => Math.round(state.speed * 10) / 10);
-  const action = useGameStore((state) => state.action);
-  const dashPercent = useGameStore((state) => Math.round(state.dashCharge * 100));
-  const combo = useGameStore((state) => state.combo);
-
-  return (
-    <section className="telemetry-panel hud-panel" aria-label="Movement telemetry">
-      <div className="telemetry-panel__speed">
-        <span className="telemetry-panel__number">{speed.toFixed(1)}</span>
-        <span className="telemetry-panel__unit">M/S</span>
-      </div>
-      <div className="telemetry-panel__readout">
-        <span>MOVE STATE</span>
-        <strong className={`action action--${action.toLowerCase()}`}>{action}</strong>
-      </div>
-      <div className="dash-meter">
-        <div className="dash-meter__label">
-          <span>DASH CAPACITOR</span>
-          <span>{dashPercent}%</span>
-        </div>
-        <div className="dash-meter__track" aria-hidden="true">
-          <span style={{ width: `${dashPercent}%` }} />
-        </div>
-      </div>
-      <div className={`combo-readout ${combo > 1 ? 'is-active' : ''}`}>
-        CHAIN <strong>×{combo}</strong>
-      </div>
-    </section>
-  );
-}
-
-function ControlLegend() {
-  return (
-    <div className="control-legend" aria-label="Controls">
-      <span className="control-chip"><kbd>WASD</kbd> MOVE</span>
-      <span className="control-chip"><kbd>SHIFT</kbd> SPRINT</span>
-      <span className="control-chip"><kbd>SPACE</kbd> JUMP / VAULT</span>
-      <span className="control-chip"><kbd>CTRL</kbd> SLIDE</span>
-      <span className="control-chip"><kbd>E</kbd> DASH</span>
+function PauseMenu(){
+  const {lab,selected,shift,area}=useSession()
+  return <>
+    <p>{lab?'Try a movement test or explore the office freely.':shift.roam?'Explore freely or choose a floor.':shift.config.brief}</p>
+    {!lab&&!shift.roam&&<div className="pause-goals">{shift.stamps.map(g=><span key={g.label}>★ {g.label}</span>)}</div>}
+    <button className="primary wide" onClick={resume}><Icon name="play" fill/> Resume</button>
+    {shift.roam&&<button className="lift-link" onClick={showLift}>Change floor <Icon name="arrow"/></button>}
+    <div className="pause-actions">
+      <button onClick={()=>patch({panel:'guide'})}><Icon name="help"/>How to play</button>
+      <button onClick={()=>patch({panel:'settings'})}><Icon name="gear"/>Settings</button>
+      <button onClick={()=>start(selected,lab,shift.roam,area)}><Icon name="reset"/>Restart</button>
+      <button onClick={home}><Icon name="back"/>Main menu</button>
     </div>
-  );
+  </>
 }
-
-function GameHud({ audio }: { audio: AudioControls }) {
-  const phase = useGameStore((state) => state.phase);
-  const score = useGameStore((state) => state.score);
-  const elapsed = useGameStore((state) => Math.floor(state.elapsed * 10) / 10);
-  const checkpointIndex = useGameStore((state) => state.checkpointIndex);
-  const shardCount = useGameStore((state) => Object.keys(state.collectedShards).length);
-  const message = useGameStore((state) => state.message);
-  const messageNonce = useGameStore((state) => state.messageNonce);
-
-  return (
-    <div className={`hud hud--${phase}`}>
-      <header className="hud-topbar">
-        <div className="brand-lockup" aria-label="Ghostline Cyber Runner">
-          <span className="brand-lockup__mark" aria-hidden="true">G//L</span>
-          <span className="brand-lockup__name">GHOSTLINE</span>
-          <span className="brand-lockup__mode">HERO RUN // 01</span>
-        </div>
-        <div className="run-metrics">
-          <div className="metric">
-            <span className="metric__label">RUN TIME</span>
-            <strong>{formatTime(elapsed)}</strong>
-          </div>
-          <div className="metric metric--score">
-            <span className="metric__label">SCORE</span>
-            <strong>{formatScore(score)}</strong>
-          </div>
-          <div className="metric">
-            <span className="metric__label">DATA</span>
-            <strong>{String(shardCount).padStart(2, '0')}<small>/{DATA_SHARDS.length}</small></strong>
-          </div>
-        </div>
-        <AudioToggle {...audio} />
-      </header>
-
-      <MissionProgress checkpointIndex={checkpointIndex} phase={phase} />
-      <TelemetryPanel />
-
-      {phase === 'running' && (
-        <>
-          <div className="reticle" aria-hidden="true">
-            <span />
-          </div>
-          <ControlLegend />
-        </>
-      )}
-
-      <div className="system-status" aria-hidden="true">
-        <span className="system-status__pulse" /> LINK STABLE
-        <span>12 MS</span>
-      </div>
-
-      <div className="hud-message" key={messageNonce} role="status" aria-live="polite">
-        <span>{message}</span>
-      </div>
+function Result(){
+  const {shift:r,profile,selected,saved,stats}=useSession()
+  const won=r.outcome==='success'
+  const to=nextShift(selected,profile)
+  const next=won&&to!==undefined
+  return <>
+    <div className="totals">
+      <span><small>Score</small><b>{r.score.toLocaleString()}</b></span><span><small>Time</small><b>{timeText(r.elapsed)}</b></span>
+      <span><small>Best chain</small><b>×{r.longest}</b></span>
     </div>
-  );
-}
-
-function BriefingPanel({ onStart }: { onStart: () => void }) {
-  return (
-    <div className="modal-layer modal-layer--briefing">
-      <section className="briefing-card" role="dialog" aria-labelledby="briefing-title">
-        <div className="briefing-card__index">OP // 01</div>
-        <p className="briefing-card__eyebrow">PRIORITY ZERO · BLACKSITE INTERCEPT</p>
-        <h1 id="briefing-title">
-          BREACH THE <span>GHOSTLINE</span>
-        </h1>
-        <p className="briefing-card__copy">
-          Break into the compromised security operations center. Chain movement tech,
-          capture live data packets, and reach exfil before the trace closes.
-        </p>
-
-        <div className="briefing-card__grid">
-          <div><span>ROUTE</span><strong>{CHECKPOINTS.length - 1} GATES</strong></div>
-          <div><span>PAYLOAD</span><strong>{DATA_SHARDS.length} SHARDS</strong></div>
-          <div><span>THREAT</span><strong>ADAPTIVE</strong></div>
-        </div>
-
-        <button className="jack-in-button" onClick={onStart} type="button">
-          <span>JACK IN</span>
-          <small>CLICK TO CAPTURE CURSOR</small>
-        </button>
-        <p className="briefing-card__hint">HEADPHONES RECOMMENDED · VOICE COMMS ARE OFF BY DEFAULT</p>
-      </section>
+    <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
+      {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
+      {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' errands done. Try the desks to cut your time.'}</p>
+    <button className="primary wide" onClick={()=>start(next?to:selected)}>
+      {next?(r.finale&&to===0?'Start campaign · ':to===1||to===2?'Bonus · ':'Next shift · ')+SHIFTS[to].name:'Try again'} <Icon name="arrow"/>
+    </button>
+    <div className="pause-actions">
+      {won&&<button className="post-score" aria-label="High scores" onClick={()=>patch({panel:'scores'})}><Icon name="star"/> {scoresUrl?'Post score · View rankings':'High scores'}</button>}
+      <button onClick={()=>{request('replay');patch({phase:'replay',slow:false})}} disabled={stats.duration===0}><Icon name="replay"/>Watch replay</button>
+      {next&&<button onClick={()=>start()}><Icon name="reset"/>Retry</button>}
+      <button onClick={home}><Icon name="back"/>Menu</button>
     </div>
-  );
+  </>
 }
-
-function ResumePanel({ onResume }: { onResume: () => void }) {
-  return (
-    <div className="resume-layer">
-      <section className="resume-card" aria-label="Run paused">
-        <span>CONNECTION SUSPENDED</span>
-        <strong>CURSOR RELEASED</strong>
-        <button onClick={onResume} type="button">RESUME LINK</button>
-      </section>
-    </div>
-  );
+function Paper(){
+  const {panel,phase,shift,lab,selected}=useSession()
+  const ref=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const el=ref.current!
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  const title=panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
+    phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.robot?'Robot offline':'Shift complete':'Time’s up'
+  return <dialog ref={ref} id="paper" onCancel={e=>e.preventDefault()} aria-label={title}>
+    <div className="paper-top"><small>{panel?'Xceltek  /  Staff handbook':lab?'Movement lab':shift.roam?'Free roam':shift.config.name}</small>
+      <Circle icon="close" label="Close" click={escapeMenu}/></div>
+    <h2>{title}</h2>
+    {panel==='scores'?<Leaderboard shift={phase==='result'?shift:selected} onBack={escapeMenu}/>:panel==='guide'?<Guide/>:panel==='settings'?<Settings/>:panel==='lift'?<Lift/>:panel==='shifts'?<Shifts/>:phase==='paused'?<PauseMenu/>:<Result/>}
+  </dialog>
 }
-
-function FinishPanel({ onRestart }: { onRestart: () => void }) {
-  const score = useGameStore((state) => state.score);
-  const elapsed = useGameStore((state) => state.elapsed);
-  const shardCount = useGameStore((state) => Object.keys(state.collectedShards).length);
-  const shardRatio = shardCount / DATA_SHARDS.length;
-  const rank = useMemo(() => {
-    if (shardRatio === 1 && elapsed < 90) return 'S';
-    if (shardRatio >= 0.75) return 'A';
-    if (shardRatio >= 0.5) return 'B';
-    return 'C';
-  }, [elapsed, shardRatio]);
-
-  return (
-    <div className="modal-layer modal-layer--finish">
-      <section className="finish-card" role="dialog" aria-labelledby="finish-title">
-        <p className="finish-card__eyebrow">TRANSMISSION AUTHENTICATED</p>
-        <h2 id="finish-title">RUN SECURED</h2>
-        <div className="finish-card__rank" aria-label={`Rank ${rank}`}>
-          <span>RANK</span>{rank}
-        </div>
-        <div className="finish-card__stats">
-          <div><span>FINAL TIME</span><strong>{formatTime(elapsed)}</strong></div>
-          <div><span>FINAL SCORE</span><strong>{formatScore(score)}</strong></div>
-          <div><span>DATA RECOVERED</span><strong>{shardCount}/{DATA_SHARDS.length}</strong></div>
-        </div>
-        <button className="restart-button" onClick={onRestart} type="button">RUN IT AGAIN</button>
-      </section>
-    </div>
-  );
-}
-
-export default function App() {
-  const phase = useGameStore((state) => state.phase);
-  const beginRun = useGameStore((state) => state.beginRun);
-  const pauseRun = useGameStore((state) => state.pauseRun);
-  const resetRun = useGameStore((state) => state.resetRun);
-  const audio = useYeller();
-  const [isPointerLocked, setIsPointerLocked] = useState(false);
-  const [hasCapturedCursor, setHasCapturedCursor] = useState(false);
-
-  useEffect(() => {
-    const syncPointerLock = () => {
-      const isLocked = Boolean(document.pointerLockElement);
-      setIsPointerLocked(isLocked);
-      if (isLocked) {
-        setHasCapturedCursor(true);
-        beginRun();
-      }
-    };
-
-    document.addEventListener('pointerlockchange', syncPointerLock);
-    syncPointerLock();
-    return () => document.removeEventListener('pointerlockchange', syncPointerLock);
-  }, [beginRun]);
-
-  useEffect(() => {
-    if (phase === 'complete' && document.pointerLockElement) {
-      document.exitPointerLock();
-    }
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase === 'running' && hasCapturedCursor && !isPointerLocked) pauseRun();
-  }, [hasCapturedCursor, isPointerLocked, pauseRun, phase]);
-
-  const requestPointerLock = useCallback(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.app canvas');
-    if (!canvas || typeof canvas.requestPointerLock !== 'function') return;
-
-    try {
-      const lockRequest = canvas.requestPointerLock();
-      if (lockRequest instanceof Promise) {
-        void lockRequest.catch(() => {
-          // Keyboard-only play remains available if capture is rejected.
-        });
-      }
-    } catch {
-      // Some mobile browsers expose the method but reject it synchronously.
-    }
-  }, []);
-
-  const startRun = useCallback(() => {
-    // Starting the state machine immediately gives keyboard-only and browsers
-    // that deny pointer lock a graceful, playable fallback.
-    beginRun();
-    requestPointerLock();
-  }, [beginRun, requestPointerLock]);
-
-  useEffect(() => {
-    if (phase === 'briefing') setHasCapturedCursor(false);
-
-    const handleStartKey = (event: KeyboardEvent) => {
-      if (phase === 'briefing' && event.key === 'Enter') startRun();
-    };
-
-    window.addEventListener('keydown', handleStartKey);
-    return () => window.removeEventListener('keydown', handleStartKey);
-  }, [phase, startRun]);
-
-  return (
-    <main className="app" data-phase={phase}>
-      <Canvas
-        camera={{ far: 180, fov: 68, near: 0.05, position: [0, 1.8, 20] }}
-        dpr={[1, 1.6]}
-        gl={{ alpha: false, antialias: true, powerPreference: 'high-performance' }}
-        onCreated={({ gl }) => {
-          gl.outputColorSpace = SRGBColorSpace;
-          gl.toneMapping = ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.12;
-        }}
-        shadows="soft"
-      >
-        <color attach="background" args={['#02070b']} />
-        <fog attach="fog" args={['#02070b', 28, 105]} />
-        <Physics gravity={[0, -18, 0]} interpolate timeStep={1 / 60}>
-          <Office />
-          <Player />
-        </Physics>
-      </Canvas>
-
-      <div className="screen-fx" aria-hidden="true" />
-      <GameHud audio={audio} />
-
-      {phase === 'briefing' && <BriefingPanel onStart={startRun} />}
-      {phase === 'paused' && (
-        <ResumePanel onResume={requestPointerLock} />
-      )}
-      {phase === 'complete' && <FinishPanel onRestart={resetRun} />}
-    </main>
-  );
+export default function App(){
+  const phase=useSession(s=>s.phase),panel=useSession(s=>s.panel)
+  useEffect(bindInput,[])
+  useEffect(()=>{if(phase!=='home'&&document.activeElement instanceof HTMLElement)document.activeElement.blur()},[phase])
+  return <main className="app">
+    {phase==='home'||phase==='loading'?<div className="art"/>:null}
+    {phase==='home'?<Title/>:phase==='error'?<div className="failure"><h2>The graphics session stopped</h2>
+      <p>Check that WebGL 2 and hardware acceleration are available.</p><button className="primary" onClick={()=>location.reload()}>Reload</button></div>:
+      <RenderGuard><Suspense fallback={null}><Game/></Suspense></RenderGuard>}
+    {phase==='loading'&&<div className="loading"><Icon name="memo"/> Clocking in…</div>}
+    {(phase==='running'||phase==='replay')&&<HUD/>}
+    {(panel||phase==='paused'||phase==='result')&&<Paper key={panel??phase}/>}
+  </main>
 }

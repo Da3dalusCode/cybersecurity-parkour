@@ -1,0 +1,156 @@
+import {Box3, MathUtils, PerspectiveCamera, Ray, Vector3} from 'three'
+import {WORLD as BOXES,ceilingAt} from '../content/building'
+import {look,turning,stickAngle} from './input'
+import {captured} from './mouse'
+import type {MotionFrame,Point} from './types'
+
+// Angle around +Y, increasing clockwise from north when viewed from above.
+export function heading(p: {x:number;z:number},goal:Point) {
+  return Math.atan2(goal[0]-p.x,p.z-goal[2])
+}
+export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+const stops=BOXES.filter(b=>!b.ramp && b.y+b.h/2>.85 && b.label!=='ceiling')
+  .map(b=>new Box3().setFromCenterAndSize(new Vector3(b.x,b.y,b.z),new Vector3(b.w+.24,b.h+.26,b.d+.24)))
+const ray=new Ray(), hit=new Vector3()
+const homeZoom=2.41, homePitch=.285
+const benches=BOXES.filter(b=>b.kind==='low'&&!b.label?.startsWith('cto'))
+export function clearance(from:Vector3,offset:Vector3) {
+  const length=offset.length()
+  ray.set(from,offset.normalize())
+  let cap=length
+  for(const box of stops){
+    if(box.containsPoint(from))continue
+    if(ray.intersectBox(box,hit))cap=Math.min(cap,from.distanceTo(hit)-.055)
+  }
+  return Math.max(.14,cap)
+}
+export class Chase {
+  yaw=0
+  aim=0
+  pitch=homePitch
+  distance=homeZoom
+  private elevation=0
+  private armLength=homeZoom
+  private lift=0
+  private speed=0
+  private focus=new Vector3()
+  private arm=new Vector3()
+  private high=new Vector3()
+  private ready=false
+  private turning=false
+  private turnFrom=0
+  private turnTime=0
+  private followAngle:number|null=null
+  private basis=0
+  private manual=false
+  shake=0
+  reset(angle:number,sideView=false) {
+    this.ready=false;this.aim=this.yaw=angle;this.pitch=homePitch
+    this.distance=sideView?3.05:homeZoom
+    this.turning=false;this.shake=0;this.lift=0;this.speed=0
+    this.followAngle=null;this.manual=false
+  }
+  turn(angle:number) {
+    this.followAngle=null;this.manual=false
+    this.aim=angle
+    this.turnFrom=this.yaw
+    this.turning=true
+    this.turnTime=0
+  }
+  // While the camera is rounding a corner, forward already means the next hallway.
+  get inputYaw(){return this.turning?this.aim:this.followAngle===null?this.yaw:this.basis}
+  advance(dt:number,reduced:boolean,follow=false) {
+    const turn=turning()*dt*2.65+look.x
+    if(turn!==0){
+      this.turning=false;this.aim=this.yaw=wrap(this.yaw+turn)
+      this.manual=true;this.followAngle=null
+    }
+    if(this.turning){
+      this.turnTime+=dt
+      const u=Math.min(1,this.turnTime/(reduced?.14:.47))
+      this.yaw=this.turnFrom+wrap(this.aim-this.turnFrom)*u*u*(3-2*u)
+      if(u===1){ this.yaw=this.aim;this.turning=false }
+    }
+    // Preserve the heading at the start of a lateral input. Reinterpreting
+    // a held A/D relative to a turning camera would send the player in circles.
+    const a=follow&&!captured()&&!this.turning?stickAngle():null
+    if(a===null || Math.abs(a)<.035){this.followAngle=null;this.manual=false}
+    else if(!this.manual){
+      if(this.followAngle===null)this.basis=this.yaw
+      this.followAngle=a
+      this.aim=wrap(this.basis+a)
+      this.yaw=wrap(this.yaw+wrap(this.aim-this.yaw)*(1-Math.exp(-7*dt)))
+    }
+    this.pitch=MathUtils.clamp(this.pitch+look.y,-.27,1.11)
+    this.distance=MathUtils.clamp(this.distance+look.zoom,1.5,5.7)
+    look.x=look.y=look.zoom=0
+  }
+  apply(cam:PerspectiveCamera,f:MotionFrame,dt:number,reduced:boolean) {
+    const {position:p,velocity:v}=f
+    const ceiling=ceilingAt(p.x,p.z)
+    const speed=Math.min(1,Math.hypot(v.x,v.z)/6.8)
+    this.speed=MathUtils.damp(this.speed,speed,5,dt)
+    const c=Math.cos(this.yaw), s=Math.sin(this.yaw)
+    const aspect=Math.min(1,cam.aspect/1.22)
+    const run=reduced?0:this.speed
+    const distance=this.distance+run*.19
+    const horizontal=distance*Math.cos(this.pitch)
+    // A hand-held, shoulder-height view. Leave the next desk visible to Andrew's right.
+    const offset=.27*aspect, right=.41*aspect
+    const duck=f.action==='slide'||f.action==='roll'||f.action==='recover'
+    const target=p.y+(duck?.64:1.02)
+    this.elevation=this.ready?MathUtils.damp(this.elevation,target,14,dt):target
+    // Drop to a floor-height tracking shot as the boom passes under a bench.
+    let under=0,base=0
+    for(const b of benches) {
+      const along=b.w<b.d
+      const long=along?p.x-b.x-s*horizontal*.5:p.z-b.z+c*horizontal*.5
+      if(Math.abs(long)>4.45)continue
+      const across=along?p.z-b.z:p.x-b.x
+      const floor=b.y-b.h/2-1.06
+      const k=(1-MathUtils.smoothstep(Math.abs(long),2.12,4.45))*
+        (1-MathUtils.smoothstep(Math.abs(across),.95,2.3))*
+        (1-MathUtils.smoothstep(p.y-floor,.28,.85))*MathUtils.smoothstep(Math.abs(along?s:c),.7,.94)
+      if(k>under){under=k;base=floor}
+    }
+    const lookY=MathUtils.lerp(this.elevation,base+(duck?.57:.82),under)
+    this.focus.set(p.x+c*offset,Math.min(ceiling-.3,lookY),p.z+s*offset)
+    const height=MathUtils.clamp(this.focus.y+distance*Math.sin(this.pitch),.28,ceiling-.19)
+    const rise=p.x<15&&p.z<16?MathUtils.smoothstep(p.x-s*horizontal,8.35,11)*.63:0
+    const y=MathUtils.lerp(height,base+.45+rise,under)
+    const trail=horizontal*(1-.20*under)
+    const dx=-s*trail+c*right, dz=c*trail+s*right
+    this.arm.set(dx,y-this.focus.y,dz)
+    const cap0=clearance(this.focus,this.arm)
+    let lift=0
+    const atScreen=p.x>12 && p.x<21 && p.z>9 && p.z<13.93 && c>.1
+    if(cap0<2.08 && under<.2 && !atScreen) {
+      // Keep the same horizontal bearing when rising above furniture.
+      for(const level of [.48,1.05,1.72,2.25]){
+        const targetY=Math.min(ceiling-.2,y+level)
+        this.high.set(dx,targetY-this.focus.y,dz)
+        const full=this.high.length()
+        if(clearance(this.focus,this.high)>=full-.01){lift=targetY-y;break}
+      }
+    }
+    this.lift=this.ready?MathUtils.damp(this.lift,lift,lift>this.lift?24:6,dt):lift
+    this.arm.set(dx,Math.min(ceiling-.19,y+this.lift)-this.focus.y,dz)
+    let cap=clearance(this.focus,this.arm)
+    // Ease in ahead of the screen at the far end of the meeting table.
+    if (atScreen && this.arm.z>0) {
+      cap=Math.min(cap,(13.71-this.focus.z)/this.arm.z)
+      cap=Math.max(.26,cap)
+    }
+    this.armLength=this.ready?Math.min(cap,MathUtils.damp(this.armLength,cap,13,dt)):cap
+    cam.position.copy(this.focus).addScaledVector(this.arm,this.armLength)
+    this.shake=Math.max(0,this.shake-dt*1.1)
+    if(!reduced)this.focus.y+=this.shake*.16*Math.sin(this.shake*37)
+    cam.lookAt(this.focus)
+    const fov=52+Math.max(0,1.16-cam.aspect)*24+run*3.8+under*11
+        +Math.max(0,2.23-this.armLength)*13
+    cam.fov=this.ready?MathUtils.damp(cam.fov,fov,7,dt):fov
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    this.ready=true
+  }
+}

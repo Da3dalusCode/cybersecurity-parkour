@@ -1,0 +1,505 @@
+import {PerspectiveCamera, Vector3} from 'three'
+import {createAndrew} from '../character/model'
+import {createMotion} from '../character/motion'
+import {applyGesture} from '../character/gesture'
+import {createImpacts} from '../character/impacts'
+import {SPAWN,VAULTS} from '../content/layout'
+import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
+import {createController} from './controller'
+import {sound,shouts} from './audio'
+import {Chase,heading,clearance} from './camera'
+import {clearInput,readInput,idleInput} from './input'
+import {TRIALS} from './lab'
+import {Tape,securityView} from './replay'
+import {robotAt,SAM_CALL} from './robotRoute'
+import {makeWaterBottle} from '../character/motionCup'
+import {INTERACTION_TIME,KNITS,WATER,REFILL_TIME} from './shift'
+import {release} from './mouse'
+import {finish,patch,showLift,state} from './session'
+import type { Input, MoveEvent, Point } from './types'
+
+export const DT=1/60
+export class Engine {
+  readonly avatar=createAndrew()
+  readonly bottle=makeWaterBottle(this.avatar.bones.rightHand)
+  readonly motion=createMotion(this.avatar.root,this.avatar.bones)
+  readonly impacts=createImpacts(this.avatar.root,this.avatar.bones,BOXES)
+  readonly controller=createController(BOXES,event=>this.handle(event),()=>this.robot)
+  readonly frame=this.controller.frame
+  readonly chase=new Chase()
+  tape=new Tape(this.avatar)
+  shift=state().shift
+  lab=state().lab
+  trial=0
+  trialTime=0
+  clock=0
+  shoutAt=-10
+  shoutId=0
+  cup=false
+  room=''
+  private replayId=0
+  private pendingPose=false
+  private poseStart=-10
+  private poseAngle=0
+  get performing(){return this.clock-this.poseStart<2.22}
+  robot=robotAt(10,0)
+  private accumulated=0
+  private get area(){return this.shift.roam?state().area:shiftArea(this.shift.id)}
+  private knit=-1
+  private lastSpot: Point=AREAS[this.area].start
+  private command=false
+  private throughHall=false
+  private lastDirection=0
+  private auto=true
+  constructor(){
+    if(this.area===6)this.shift.water=0
+    this.reset()
+  }
+  // A restart replaces run data without rebuilding the office, rig, shadow maps
+  // and GPU programs, so replay -> next shift has the same cost as a reset.
+  restart(){
+    this.shift=state().shift
+    if(this.area===6)this.shift.water=0
+    this.lab=state().lab
+    this.tape=new Tape(this.avatar)
+    this.lastSpot=AREAS[this.area].start
+    this.command=false
+    this.throughHall=false
+    this.cup=false
+    this.celebrating=false
+    this.clock=this.shoutId=this.accumulated=this.replayId=0
+    this.room=''
+    this.robot=robotAt(10,0)
+    this.reset()
+  }
+  dispose(){
+    this.bottle.dispose()
+    this.motion.dispose()
+    this.avatar.dispose()
+  }
+  get goal():Point {
+    if(this.shift.waterRoute)return WATER[this.shift.water]
+    const p=this.frame.position
+    if(this.turnHome&&!this.shift.needsPapers)return SPAWN
+    return this.shift.needsPapers?this.shift.nearest(p.x,p.z):this.shift.goal.point
+  }
+  private get turnHome(){return this.shift.id===1&&this.shift.taskIndex===3&&!this.throughHall}
+  get voiceLength(){return this.performing||this.shoutId===-1?1.32:(shouts[(this.shoutId-1)%shouts.length]??shouts[0]).duration}
+  get caption(){return !this.shift.cutaway&&this.clock-this.shoutAt<this.voiceLength}
+  get message(){
+    if(this.lab)return this.trial?TRIALS[this.trial-1].name:'Free movement'
+    if(this.shift.roam){
+      const {x,y,z}=this.frame.position
+      if(atLift(x,z))return 'Elevator · E to change floors'
+      if(this.shift.waterRoute)return ['Walk up to the blue tap.','Take the left doorway back to the office.','Through the glass doors to your desk.'][this.shift.water]
+      if(Math.abs(x-152.5)<1.74&&z>25.5&&z<30&&this.frame.grounded&&y>1.8)
+        return state().touch?'Sprint and jump from the lip.':'Sprint to the edge, then hold Space.'
+      if(this.frame.grounded&&Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<.6)
+        return 'Hold '+(state().touch?'Jump':'Space')+' facing a solid ledge to climb.'
+      return ''
+    }
+    if(this.shift.needsPapers){
+      const left=this.shift.config.pages-this.shift.collected.size
+      return 'Find '+left+' more memo'+(left===1?'':'s')
+    }
+    const {x,z}=this.frame.position, index=this.shift.taskIndex, touch=state().touch
+    const jump=touch?'Jump':'Space',slide=touch?'Slide':'C'
+    const sliding=this.frame.action==='slide'
+    const stalled=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<1.6 && this.frame.grounded && this.shift.started
+    if(this.shift.finale){
+      if(sliding)return ''
+      if(index===24){
+        if(z>20.8&&z<24.4)return slide+' now to slide under the conduit!'
+        if(z>33.65&&z<38.1)return 'Hold '+jump+' to jump onto the server stack!'
+        if(z>38.1)return 'The verification console is at the far end.'
+        if(z<24.4)return 'Sprint over the switches. Slide under the conduit.'
+      }
+      if(stalled)return 'Hold '+jump+' to mantle or move around the equipment.'
+      return this.shift.goal.hint
+    }
+    if(this.shift.wing){
+      if(sliding)return ''
+      if(index===6&&z>=31.5||index===8&&z<=29.6)return 'Head for the yellow circle.'
+      if(index===6&&z>28.05&&z<31.5)return slide+' now to slide under the AV stand!'
+      if(index===8&&z<32.86&&z>29.6)return slide+' now to slide under the sorting bench!'
+      if(stalled)return 'Tap '+jump+' and move forward to climb.'
+      return this.shift.goal.hint
+    }
+    if(this.shift.robot){
+      if(sliding)return ''
+      if(index===12&&z>=25.9)return 'The relay is at the end of the deck.'
+      if(index===13&&x<66.9)return 'Cut the last circuit by the windows.'
+      if(index===12&&z>22.39&&z<25.9)return slide+' now to slide under the bench!'
+      if(index===13&&x<70.32&&x>66.9)return 'Hold '+jump+' to jump onto the long table!'
+      if(index===14&&this.shift.stopped)return 'Shutdown confirmed. Sam wants the footage.'
+      if(index===14&&Math.hypot(x-55,z-9.8)<3.35)return touch?'Tap Yell to shut it down!':'Press F to yell CYBERSECURITY!'
+      return this.shift.goal.hint
+    }
+    if(this.shift.roof){
+      if(sliding)return ''
+      if(index===17&&x>=142.3)return 'The AC control box is ahead.'
+      if(index===18&&z<=13.4)return 'Vault the vent and head for the meter.'
+      if(index===19&&x<=126)return 'Finish at the lift doors.'
+      if(index===17&&x>138.32&&x<142.3||index===18&&z<17.12&&z>13.4)return slide+' now to slide under the pipe!'
+      if(index===17&&x>124.42&&x<127.5)return 'Hold '+jump+' to jump onto the unit!'
+      if(index===17&&x>=127.5)return 'Slide under the pipes ahead.'
+      return this.shift.goal.hint
+    }
+    if(stalled){
+      if(Math.abs(x-5)<1.2 && Math.abs(z-12.5)<1.4) return 'Move forward and press '+slide+' to slide through.'
+      if((Math.abs(x-16.5)<1.35 && (Math.abs(z-8)<2.95 || Math.abs(z+2.15)<1.2))
+        || (Math.abs(x)<1.5 && VAULTS.some(d=>Math.abs(z-d)<1.22))) {
+        return 'Tap '+jump+' and move forward to climb up.'
+      }
+    }
+    if(this.shift.id===1){
+      if(index===2){
+        if(x<6)return x<2.1?'Sprint toward the standing desk.':slide+' now to slide under the desk!'
+        return 'Climb the ramp to the meeting room.'
+      }
+      if(index===1) return z>9?'Hold '+jump+' to get onto the table.':z>2?'Down the stairs and over the cart.':''
+      if(index===0) return x>6?'Grab the memos on your way to the printer.':''
+      return this.turnHome?'Sprint across the desks to the end of the aisle.':'The office door opens as you approach.'
+    }
+    if(index===0) return z>5 && this.frame.action!=='vault' && !this.shift.styles.has('vault')
+      ? (touch?'Push all the way forward to vault.':'Hold Shift to vault, or take the aisle.'):''
+    if(index===1) return x>11?'':z>-12.35?'Optional wall run · Jump along the left wall.':jump+' to wall run. Tap again to kick off.'
+    if(index===2) {
+      if(z<3.18) return z < -4?'':'Run up the stairs. Jump at the top.'
+      if(z<5.9) return 'Hold '+jump+' to clear the table!'
+      return z<10.5 ? slide+' to slide across the table.' : ''
+    }
+    if(x>8.6)return 'Get ready to slide at the bottom of the ramp.'
+    if(x>4.75)return slide+' now to slide under the standing desk!'
+    return this.shift.goal.room==='CTO office'?'Run through the sliding door.':''
+  }
+  reset(test=0) {
+    this.pendingPose=false;this.poseStart=-10
+    if(test || this.clock>0)clearInput()
+    this.trial=test;this.trialTime=0
+    const preset=TRIALS[test-1]
+    const at=preset?.start ?? this.lastSpot
+    const roamAngle=this.area===0?0:this.area===4?-Math.PI/2:Math.PI
+    const angle=preset?.direction ?? (this.lab?0:this.shift.roam&&!this.shift.waterRoute?roamAngle:heading({x:at[0],z:at[2]},this.goal))
+    this.controller.reset(at,Math.PI-angle)
+    this.motion.reset();this.impacts.reset()
+    // Compose each test from a clear angle in that aisle.
+    const camAngle=preset ? angle+[.22,1.26,1.26,1.59,1.26,1.26,.45,0,-1.95][test-1]:angle
+    this.chase.reset(camAngle,!!preset)
+    this.lastDirection=angle
+    this.auto=true
+    this.shift.breakChain()
+    this.shoutAt=-10
+    this.pose()
+  }
+  yell(force=false){
+    if(this.performing||this.pendingPose)return
+    if(this.clock-this.shoutAt<(force?this.voiceLength+.10:1.85))return
+    this.shoutAt=this.clock;this.shoutId++
+    void sound.yell(this.shoutId)
+  }
+  private handle(ev:MoveEvent){
+    const {type,bone,impulse,point}=ev
+    if(type==='impact'&&impulse){
+      this.impacts.hit(bone??'chest',impulse,point)
+      this.chase.shake=(ev.strength??.5)*.68
+    }
+    if(type==='land')this.chase.shake=Math.max(this.chase.shake,(ev.strength??0)*.32)
+    const nearRobot=this.shift.taskIndex===14&&this.frame.position.z<23
+    if(!nearRobot&&['jump','slide','vault','climb','wallrun','walljump','roll'].includes(type))this.yell()
+    if(!this.lab)this.shift.stunt(type,this.frame.position)
+    sound.step(ev)
+  }
+  knock(severe:number) {
+    if(!this.lab) return
+    const impulse=severe===0?new Vector3(10,.5,-4):severe===2?new Vector3(-14,-3,3):new Vector3(-13,3,-28)
+    this.impacts.hit(severe===0?'rightForearm':severe===2?'leftShin':'chest',impulse)
+    this.controller.knock(impulse)
+    this.chase.shake=.45
+    sound.step({type:'impact'})
+  }
+  private startGesture(){
+    const p=this.frame.position
+    const target=new Vector3(p.x,p.y+1.04,p.z)
+    const offset=new Vector3()
+    this.poseStart=this.clock
+    this.pendingPose=false
+    this.shoutAt=this.clock
+    this.poseAngle=this.frame.yaw
+    // Keep a full-body shot even when a wall is in front of Andrew.
+    // In tight spaces he turns on his mark to face a clear sightline.
+    let best=-1
+    for(const factor of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
+      const yaw=this.frame.yaw+factor*Math.PI/6
+      offset.set(Math.sin(yaw)*2.42,.29,Math.cos(yaw)*2.42)
+      const room=clearance(target,offset)
+      if(room>best){best=room;this.poseAngle=yaw}
+      if(room>2.422)break
+    }
+    void sound.perform()
+  }
+  private front(cam:PerspectiveCamera,angle:number){
+    const p=this.avatar.root.position
+    cam.position.set(p.x+Math.sin(angle)*2.42,p.y+1.33,p.z+Math.cos(angle)*2.42)
+    cam.lookAt(p.x,p.y+1.04,p.z)
+    cam.fov=52+Math.max(0,.8-cam.aspect)*26
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  }
+  private pose(){
+    const f=this.frame, root=this.avatar.root
+    root.position.copy(f.position)
+    // A quaternion restored after a cutaway can have π on the other Euler
+    // axes. Always rebuild yaw from the controller when returning to play.
+    root.rotation.set(0,this.performing?this.poseAngle:f.yaw,0)
+    const s=(this.clock-this.shoutAt)*1.06/this.voiceLength
+    f.shout=s>1.06?0:Math.min(1,s*23,(1.06-s)*12)*(.72+.28*Math.sin(26*s))
+    const water=this.shift.waterRoute&&this.shift.water>0
+    this.motion.setCup((this.cup||water)&&!this.performing)
+    this.motion.step(f,DT)
+    this.bottle.cup.visible=water&&this.motion.cup.visible
+    if(water){
+      this.bottle.cup.quaternion.copy(this.motion.cup.quaternion)
+      this.motion.cup.visible=false
+    }
+    this.impacts.step(f,DT)
+    if(this.performing)applyGesture(this.avatar,this.clock-this.poseStart)
+    root.updateMatrixWorld()
+  }
+  private updateShift(input:Input) {
+    const s=this.shift,p=this.frame.position
+    if(input.x||input.z||input.jump||input.slide)s.started=true
+    const before=s.stop, count=s.collected.size, wasMissing=s.needsPapers, stopPoint=s.goal.point
+    const shutdown=this.command&&s.taskIndex===14&&!s.stopped&&Math.hypot(p.x-55,p.z-9.8)<3.35
+    if(shutdown){
+      if(!this.caption)this.yell(true)
+      sound.shutdown()
+    }
+    s.tick(DT,p,shutdown)
+    if(s.migrating){
+      release()
+      patch({request:null})
+      return
+    }
+    if(s.roam&&s.started&&p.y<.72&&!this.performing){
+      const at=(goal:Point,r:number)=>Math.hypot(p.x-goal[0],p.z-goal[2])<=r
+      if(s.water<0&&at(WATER[0],1.25))s.water=0
+      if(s.waterRoute&&at(this.goal,s.water===0?.73:s.water===1?.59:.85)){
+        this.lastSpot=this.goal
+        s.water++
+        if(s.water===1){
+          sound.refill()
+          if(!state().profile.reduced)s.interaction=REFILL_TIME
+          s.note('Bottle filled')
+        }
+        if(s.waterRoute){
+          if(state().profile.assists){
+            this.lastDirection=heading(p,this.goal)
+            this.chase.turn(this.lastDirection)
+            this.auto=true
+          }
+        }else{
+          if(!state().profile.reduced)s.interaction=INTERACTION_TIME
+          s.note('Water delivered',s.delivered?0:500)
+          s.delivered=true
+          sound.stamp()
+        }
+      }
+    }
+    this.command=false
+    if(s.collected.size>count)sound.memo()
+    if(s.stop>before){
+      this.lastSpot=stopPoint
+      if(s.taskIndexBefore()===1)this.cup=true
+      if(s.taskIndexBefore()===3)this.cup=false
+      if(s.finale){
+        this.shoutAt=-10
+        if(!state().profile.reduced)sound.clusterCheck()
+        else sound.stamp()
+        s.interaction=s.outcome?(state().profile.reduced?3.5:5):state().profile.reduced?0:1.65
+      }else if(s.taskIndexBefore()===10){
+        this.shoutAt=-10
+        sound.alarm()
+        if(!state().profile.reduced)s.cutaway=SAM_CALL
+      }else if([0,1,7].includes(s.taskIndexBefore())&&s.firstVisit){
+        sound.errand(s.taskIndexBefore())
+        if(!state().profile.reduced)s.interaction=INTERACTION_TIME
+      }else sound.stamp()
+    }
+    const clearedAisle=this.turnHome&&!s.needsPapers&&(p.z>11.93||p.x< -3.92&&p.z>10)
+    if(clearedAisle){this.throughHall=true;this.lastSpot=SPAWN}
+    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle)&&!s.outcome) {
+      this.lastDirection=heading(p,this.goal)
+      if(state().profile.assists) {
+        this.chase.turn(this.lastDirection)
+        this.auto=true
+      }
+    }
+    if(s.robot)this.robot=robotAt(s.taskIndex,s.elapsed-s.lastStamp,s.stopped)
+    if(s.started&&!s.roam)this.tape.record(s.elapsed,s.taskIndex,this.caption?(this.performing?-1:this.shoutId):0,this.motion.cup,s.lastStamp,s.stopped,this.performing)
+    if(s.outcome&&!s.interaction)finish()
+  }
+  advance(input:Input) {
+    this.clock+=DT
+    if(this.pendingPose||this.performing)input=idleInput()
+    const trial=TRIALS[this.trial-1]
+    if(trial){
+      if(input.x||input.z||input.jump||input.slide)this.trial=0
+      else {
+        this.trialTime+=DT
+        if(trial.impact && this.trialTime>=trial.impact && this.trialTime-DT<trial.impact)this.knock(1)
+        input=trial.script(this.trialTime,DT)
+      }
+    }
+    const p=this.frame.position
+    // For hands-free cornering, steer a held forward input toward the goal
+    // only while the player hasn't deliberately aimed or strafed away.
+    if(!this.lab && (!this.shift.roam||this.shift.waterRoute) && state().profile.assists && this.auto && (input.x||input.z)) {
+      const a=Math.atan2(input.x,-input.z)
+      const distance=Math.hypot(this.goal[0]-p.x,this.goal[2]-p.z)
+      if(Math.cos(a-this.lastDirection)<.998)this.auto=false
+      else if(distance>.1){
+        const target=heading(p,this.goal)
+        const mag=Math.hypot(input.x,input.z)
+        if(Math.cos(target-this.lastDirection)>.6){
+          input.x=Math.sin(target)*mag;input.z=-Math.cos(target)*mag
+        }
+      }
+    }
+    if(this.shift.taskIndex===14 && (this.shift.stopped || this.auto && Math.hypot(p.x-55,p.z-9.8)<2.44)){
+      input.x=input.z=0
+    }
+    this.controller.step(input,DT)
+    if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
+    this.pose()
+    if(!this.lab)this.updateShift(input)
+  }
+  private celebrating=false
+  private victory(cam:PerspectiveCamera,remaining:number,reduced:boolean){
+    if(!this.celebrating){
+      this.celebrating=true
+      sound.balanced()
+      this.frame.action='idle';this.frame.velocity.set(0,0,0)
+      this.frame.yaw=Math.PI;this.frame.grounded=true
+      this.motion.reset()
+    }
+    const t=3.5-remaining
+    this.pose()
+    if(!reduced)applyGesture(this.avatar,.28+t*.47)
+    const pos=this.avatar.root.position
+    cam.position.set(pos.x-(reduced?0:.36*Math.sin(t*.9)),1.42,pos.z-(reduced?2.6:2.84-.16*t))
+    cam.lookAt(pos.x,1.26,pos.z)
+    cam.fov=49+Math.max(0,.9-cam.aspect)*24
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  }
+  render(cam:PerspectiveCamera,delta:number){
+    const {phase,slow,frozen,profile,request}=state()
+    if(this.knit!==profile.knit){
+      this.knit=profile.knit
+      this.avatar.mesh.material[1].color.fromArray(KNITS[this.knit][1])
+    }
+    if(phase==='replay'){
+      this.poseStart=-10
+      if(request?.type==='replay'){
+        this.tape.time=0;this.replayId=0;this.shoutAt=-10
+        patch({request:null})
+      }
+      this.tape.time+=Math.min(delta,.12)*(slow?.5:1)
+      const sample=this.tape.play(this.tape.time)
+      this.clock=sample.time
+      this.motion.cup.visible=sample.cup
+      this.motion.cup.quaternion.fromArray(sample.pose,sample.pose.length-4)
+      if(sample.shout!==0 && sample.shout!==this.replayId) {
+        this.replayId=this.shoutId=sample.shout;this.shoutAt=this.clock
+        if(sample.shout<0)void sound.perform()
+        else void sound.yell(sample.shout)
+      }
+      if(this.shift.robot)this.robot=robotAt(sample.room,sample.time-sample.stamp,sample.stopped)
+      this.room=securityView(cam,this.avatar.root.position,sample.room)
+      if(sample.performance)this.front(cam,this.avatar.root.rotation.y)
+      if(this.tape.time>this.tape.duration+.5)patch({phase:'result'})
+      return
+    }
+    if(phase!=='running'||this.shift.migrating)return
+    const dt=Math.min(delta,.12)
+    if(this.shift.interaction>0){
+      const skip=request?.type==='skip'
+      this.shift.interaction=skip||request?.type==='reset'?0:Math.max(0,this.shift.interaction-dt)
+      if(skip)patch({request:null})
+      if(this.shift.finale&&this.shift.outcome){
+        if(this.shift.interaction<=3.5)this.victory(cam,this.shift.interaction,profile.reduced)
+        if(!this.shift.interaction)finish()
+        return
+      }
+      if(this.shift.interaction>0)return
+    }
+    // Cut to Sam without consuming the player's time or momentum.
+    if(this.shift.cutaway>0){
+      this.shift.cutaway=Math.max(0,this.shift.cutaway-dt)
+      if(request?.type==='skip'||request?.type==='reset')this.shift.cutaway=0
+      if(request?.type==='skip')patch({request:null})
+      if(this.shift.cutaway>0){
+        cam.position.set(67.62,1.60,36.45)
+        cam.lookAt(67.35,1.37,38.28)
+        cam.fov=39/Math.min(1,Math.max(.58,cam.aspect))
+        cam.updateProjectionMatrix();cam.updateMatrixWorld()
+        return
+      }
+    }
+    let single=false
+    if(request){
+      patch({request:null})
+      switch(request.type){
+        case 'perform':if(!this.performing&&!this.shift.stopped){this.pendingPose=true;this.trial=0}break
+        case 'yell':this.command=true;this.yell(true);break
+        case 'lift':if(this.shift.roam)showLift();break
+        case 'ride':{
+          this.shift.water=this.area===6?0:-1
+          this.shift.interaction=0
+          this.lastSpot=AREAS[this.area].start
+          this.reset()
+          break
+        }
+        case 'reset':if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}break
+        case 'center':{
+          this.lastDirection=this.lab||(this.shift.roam&&!this.shift.waterRoute)?Math.PI-this.frame.yaw:heading(this.frame.position,this.goal)
+          this.chase.turn(this.lastDirection);this.auto=true
+          break
+        }
+        case 'test':if(this.lab){this.reset(request.value);patch({frozen:false})}break
+        case 'step':single=true;patch({frozen:true});break
+        case 'hit':this.knock(request.value??0);break
+        case 'cup':if(this.lab)this.cup=!this.cup;break
+      }
+    }
+    this.chase.advance(dt,profile.reduced,!this.lab&&!state().touch)
+    this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
+    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
+      this.advance(readInput(this.chase.inputYaw))
+      this.accumulated-=DT
+    }
+    this.chase.apply(cam,this.frame,dt,profile.reduced)
+    if(this.shift.finale&&!this.shift.outcome){
+      const t=this.clock
+      if(Math.floor(t/.83)>Math.floor((t-dt)/.83))sound.rumble()
+      if(!profile.reduced){
+        const scale=(.5+.5*Math.pow(Math.cos(t*3.78),8))*(this.shift.migrated?.62:1)
+        cam.position.y+=scale*(.018*Math.sin(31*t)+.01*Math.sin(52*t))
+        cam.rotateZ(.006*scale*Math.sin(27*t))
+        cam.rotateY(.004*scale*Math.cos(33*t))
+        cam.updateMatrixWorld()
+      }
+    }
+    if(this.performing)this.front(cam,this.poseAngle)
+    if(this.shift.stopped&&!profile.reduced){
+      const pos=this.avatar.root.position
+      const x=(55+pos.x)/2,z=(9.8+pos.z)/2
+      const dx=pos.x-55,dz=pos.z-9.8
+      const radius=Math.hypot(dx,dz)||1
+      const distance=2.68+Math.max(0,radius-2)*.51
+      cam.position.set(x+dz/radius*distance,1.39,z-dx/radius*distance)
+      cam.lookAt(x,.96,z)
+      cam.fov=49/Math.min(1,Math.max(.53,cam.aspect/1.14))
+      cam.updateProjectionMatrix();cam.updateMatrixWorld()
+    }
+  }
+}

@@ -1,0 +1,54 @@
+import type { Vector3 } from 'three'
+
+// World meters. Y up, feet at position.y, yaw = atan2(forward.x, forward.z).
+export type Point = [number, number, number]
+export type Box = {
+  x: number; y: number; z: number // center
+  w: number; h: number; d: number // full extents
+  kind?: 'wall'|'desk'|'obstacle'|'stair'|'floor'|'rail'|'low'|'ramp'|'prop'
+  ramp?: 'x'|'-x'|'z'|'-z' // rises from bottom to top in this direction
+  label?: string
+}
+export interface Task {
+  title: string
+  point: Point // feet on the floor at goal
+  radius: number
+  hint: string
+  camera: Point // CCTV position for replay
+  room: string
+  via?: Point[] // approach doorways for navigation if needed
+}
+export type Action = 'idle'|'walk'|'run'|'jump'|'fall'|'land'|'vault'|'slide'|'wallrun'|'recover'|'roll'|'climb'|'stumble'
+export interface MotionFrame {
+  position: Vector3
+  velocity: Vector3
+  yaw: number
+  grounded: boolean
+  action: Action
+  progress: number // [0,1] through current stunt
+  handTarget?: Vector3 // world point of support
+  handSide?: 'left'|'right'
+  wallNormal?: Vector3
+  shout: number // 0..1
+  groundAt: (x: number, z: number, maxY?: number) => number // top surface below maxY
+}
+export interface Input {
+  x: number; z: number // normalized WORLD direction with analog magnitude
+  sprint: boolean
+  jump: boolean // rising edge
+  held: boolean // jump held
+  slide: boolean // held
+}
+export interface MoveEvent {
+  type: 'jump'|'vault'|'slide'|'wallrun'|'walljump'|'land'|'impact'|'recover'|'roll'|'climb'|'step'|'stumble'
+  strength?: number
+  bone?: string
+  impulse?: Vector3
+  point?: Vector3
+}
+export interface Controller {
+  frame: MotionFrame
+  reset: (point: Point, yaw?: number) => void
+  step: (input: Input, dt: number) => void
+  knock: (impulse: Vector3) => void
+}

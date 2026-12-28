@@ -1,0 +1,136 @@
+import {useEffect,useMemo} from 'react'
+import {useFrame} from '@react-three/fiber'
+import {Color,DirectionalLight,Fog,Group,Mesh,PerspectiveCamera,SkinnedMesh,Texture,type Material} from 'three'
+import {createRobot} from '../character/robot'
+import type {Engine} from '../game/engine'
+import {state} from '../game/session'
+import {createGround,lighting} from './Office'
+import {createFinishes} from './finishes'
+import {lightInterior} from './lighting'
+import {createPaperPhysics} from './paperPhysics'
+import {createErrands} from './errands'
+import {createExecutive} from './executive'
+import {EXEC_BOXES} from './executiveLayout'
+import {createDataHall} from './dataHall'
+import {createStations} from './clusterStations'
+import {createRoof} from './roof'
+import {floorAt} from './building'
+import {createSam} from './sam'
+import {SAM_CALL} from '../game/robotRoute'
+
+function makeBuilding(){
+  const art=createFinishes()
+  const field=lightInterior(art)
+  const site=new Group()
+  const track=lighting(site)
+  let office:ReturnType<typeof createGround>|undefined
+  let papers:ReturnType<typeof createPaperPhysics>|undefined
+  let errands:ReturnType<typeof createErrands>|undefined
+  let executive:Group|undefined,roof:Group|undefined,hall:Group|undefined
+  let hallArt:ReturnType<typeof createDataHall>|undefined
+  let stations:ReturnType<typeof createStations>|undefined
+  let bot:ReturnType<typeof createRobot>|undefined, sam:ReturnType<typeof createSam>|undefined
+  const sky=new Color(),air=new Fog('#e6e4dd',12,65)
+  let active=0,last=-1,previousRun:Engine['shift']|undefined,alarmTime=0
+  const tick=(game:Engine,camera:PerspectiveCamera)=>{
+    const pos=game.avatar.root.position
+    const id=floorAt(pos.x)
+    const run=game.shift
+    if(active!==id){
+      // Only build rooms the player visits. Leave the others out of the
+      // matrix update and draw loops, retaining them for the return trip.
+      if(id===1&&!office){
+        office=createGround(art)
+        papers=createPaperPhysics(office.room,art)
+        errands=createErrands(office.room,art,game)
+      }
+      if(id===2&&!executive){
+        executive=createExecutive(art)
+        bot=createRobot(EXEC_BOXES)
+        executive.add(bot.root)
+        sam=createSam(executive,art)
+      }
+      if(id===3&&!roof){
+        roof=createRoof(art)
+      }
+      if(id===4&&!hall){
+        hallArt=createDataHall(art)
+        hall=hallArt.room
+        stations=createStations(hall,art,game)
+      }
+      active=id
+      for(const [index,level] of [office?.room,executive,roof,hall].entries()){
+        if(level)index+1===id?site.add(level):level.removeFromParent()
+      }
+      sky.set(id===4?'#77858d':id===3?'#bfdaee':id===2?'#dce3e7':'#e6e4dd')
+      air.color.copy(sky)
+      air.near=[0,12,18,42,13][id];air.far=[0,65,83,145,86][id]
+      camera.far=id===3?185:89
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      last=-1
+    }
+    const t=game.clock
+    const reset=last<0||last>t||previousRun!==run
+    const dt=reset?0:Math.min(t-last,.12)
+    previousRun=run;last=t
+    track(pos)
+    if(id===1&&office){
+      const reduced=state().profile.reduced
+      office.update(pos,t,dt,reduced)
+      errands?.update(camera,reduced,state().phase==='replay')
+      office.cull(camera)
+      papers?.(pos,t,dt,reduced||state().phase==='replay'?'idle':game.frame.action)
+    }
+    if(id===4&&hall){
+      const {profile,phase}=state()
+      const onRoute=run.finale&&phase!=='replay'
+      hallArt?.update(t,onRoute?run.stop:0,profile.reduced,onRoute&&!!run.outcome)
+      stations?.update(camera,profile.reduced,phase==='replay')
+    }
+    if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
+    if(id===2&&bot&&sam){
+      const r=game.robot
+      if(reset)for(let i=0;i<5;i++)bot.update(t,.18,0,'idle')
+      bot.root.position.set(r.x,r.y,r.z)
+      bot.root.rotation.y=r.yaw
+      bot.update(t,dt,r.speed,r.mode,r.air)
+      const beat=run.cutaway>0?SAM_CALL-run.cutaway:0
+      sam(t+beat,beat>0?Math.max(0,beat-alarmTime):dt,r.mode==='runaway',pos,run.cutaway>0?beat:undefined)
+      alarmTime=beat
+    }
+  }
+  function dispose(){
+    bot?.dispose()
+    for(const level of [office?.room,executive,roof,hall])if(level&&!level.parent)site.add(level)
+    const materials=new Set<Material>([...Object.values(art.materials),art.floor,art.ceiling])
+    site.traverse(obj=>{
+      if(obj instanceof SkinnedMesh)obj.skeleton.dispose()
+      if(obj instanceof DirectionalLight)obj.shadow.dispose()
+      if(obj instanceof Mesh&&obj.parent){
+        obj.geometry.dispose()
+        if(Array.isArray(obj.material))obj.material.forEach(m=>materials.add(m))
+        else materials.add(obj.material)
+      }
+    })
+    materials.forEach(m=>{
+      if('map' in m&&m.map instanceof Texture)m.map.dispose()
+      m.dispose()
+    })
+    field.dispose()
+  }
+  return {site,sky,air,tick,dispose,restore:()=>{errands?.restore();stations?.restore()}}
+}
+
+export default function BuildingScene({game}:{game:Engine}){
+  const building=useMemo(makeBuilding,[])
+  useEffect(()=>()=>building.dispose(),[building])
+  useFrame(({camera,scene})=>{
+    building.tick(game,camera as PerspectiveCamera)
+    scene.background=building.sky
+    scene.fog=building.air
+  },.1)
+  // The lens draws at priority 1. No insert transforms may survive the frame.
+  useFrame(building.restore,2)
+  return <primitive object={building.site} dispose={null}/>
+}
