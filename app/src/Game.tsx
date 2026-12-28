@@ -6,6 +6,8 @@ import {createDebug} from './character/debug'
 import {Engine} from './game/engine'
 import {bindCamera,clearInput} from './game/input'
 import {createMarkers} from './game/markers'
+import {floorAt} from './content/building'
+import {prepareFloor} from './game/prepare'
 import {createLens} from './game/lens'
 import {state,patch,useSession} from './game/session'
 
@@ -16,14 +18,15 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   const debug=useMemo(()=>createDebug(game.avatar.root,game.avatar.bones),[game])
   const props=useMemo(createMarkers,[])
   const lens=useMemo(()=>createLens(gl),[gl])
-  const metrics=useRef({fps:0,t:0,frames:0,cool:1.5,hud:0,scale:1})
   const quality=useSession(s=>s.profile.quality)
+  const prepared=useMemo(()=>new Set<number>(),[gl,quality])
+  const metrics=useRef({preparedFrame:false,fps:0,t:0,frames:0,cool:1.5,hud:0,scale:1})
   useLayoutEffect(()=>{
     const m=metrics.current
     m.cool=1.5;m.t=0;m.frames=0
     const hd=Math.sqrt(1920*1080/(size.width*size.height))
     m.scale=quality==='low'?Math.min(.78,hd*.75):quality==='high'?Math.min(1.75,devicePixelRatio,hd*1.4):Math.min(1,hd)
-    setDpr(m.scale)
+    setDpr(quality==='auto'?Math.min(devicePixelRatio,1.25,hd):m.scale)
   },[quality,setDpr,size.width,size.height])
   useEffect(()=>{
     const off=bindCamera(gl.domElement)
@@ -41,10 +44,18 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     }
   },[gl,game,props,debug,lens])
   useFrame(({scene,camera})=>{
-    lens.draw(scene,camera as PerspectiveCamera,quality==='low'?0:1)
+    const floor=floorAt(game.avatar.root.position.x)
+    if(!prepared.has(floor)){
+      prepareFloor(gl,scene,camera as PerspectiveCamera,quality!=='low')
+      prepared.add(floor)
+      metrics.current.preparedFrame=true
+    }
+    lens.draw(scene,camera as PerspectiveCamera,quality==='low'?0:1,metrics.current.scale)
   },1)
   useFrame(({camera},dt)=>{
     const s=state()
+    // Don't charge the player for shader preparation on the previous frame.
+    if(metrics.current.preparedFrame){dt=0;metrics.current.preparedFrame=false}
     if(s.phase==='loading') {
       if(game.shift!==s.shift)game.restart()
       patch({phase:'running'});dt=0
@@ -57,7 +68,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     props.update(game,cam,s.debug,replay,s.profile.reduced)
     const m=metrics.current
     m.hud+=dt
-    if(dt<.5 && s.phase==='running'&&!s.frozen){
+    if(dt>0 && dt<.5 && s.phase==='running'&&!s.frozen){
       m.frames++;m.t+=dt;m.cool-=dt
       if(m.t>=.85){
         m.fps=Math.round(m.frames/m.t);m.frames=0;m.t=0
@@ -65,14 +76,14 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
           const d=m.fps<32?-.1875:m.fps<43?-.125:m.fps>=58?.0625:0
           const hd=Math.sqrt(1920*1080/(innerWidth*innerHeight))
           const scale=Math.min(1.25,devicePixelRatio,hd,Math.max(Math.min(.6875,.62*hd),m.scale+d))
-          if(scale!==m.scale){m.scale=scale; setDpr(scale);m.cool=d>0?6:2.5}
+          if(scale!==m.scale){m.scale=scale; m.cool=d>0?6:2.5}
         }
       }
     }
     if(wasInteracting!==!!game.shift.interaction || m.hud>=.075 || s.phase==='loading' || s.stats.caption!==game.caption){
       m.hud=0
       const f=game.frame
-      patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:gl.getPixelRatio(),
+      patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:m.scale,
         action:f.action,speed:Math.hypot(f.velocity.x,f.velocity.z),elapsed:game.clock,
         caption:game.caption,performing:game.performing,meters:Math.round(Math.hypot(f.position.x-game.goal[0],f.position.z-game.goal[2])),
         message:game.message, replayTime:game.tape.time,duration:game.tape.duration,room:game.room}})

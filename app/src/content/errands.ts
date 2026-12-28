@@ -1,6 +1,6 @@
 import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  PlaneGeometry, Quaternion, SRGBColorSpace, Vector3, type PerspectiveCamera,
+  MeshDepthMaterial, RGBADepthPacking, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3, type PerspectiveCamera,
 } from 'three'
 import { Limb } from '../character/motionIK'
 import type { Engine } from '../game/engine'
@@ -102,6 +102,11 @@ function printout() {
   const geometry=new PlaneGeometry(.252,.33,8,16)
   const sheet=new Mesh(geometry,new MeshLambertMaterial({map,side:DoubleSide}))
   sheet.name='Printed security report'
+  // The printable sheet is double-sided. Keep its depth shader separate
+  // from the shared front-sided furniture depth material.
+  const depth=new MeshDepthMaterial({depthPacking:RGBADepthPacking,side:DoubleSide})
+  sheet.customDepthMaterial=depth
+  geometry.addEventListener('dispose',()=>depth.dispose())
   sheet.castShadow=sheet.receiveShadow=true
   sheet.frustumCulled=false
   const {position,uv}=geometry.attributes
