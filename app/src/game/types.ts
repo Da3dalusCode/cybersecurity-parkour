@@ -17,6 +17,7 @@ export interface Task {
   hint: string
   camera: Point // CCTV position for replay
   room: string
+  done?: string // confirmation on arrival
   via?: Point[] // approach doorways for navigation if needed
 }
 export type Action = 'idle'|'walk'|'run'|'jump'|'fall'|'land'|'vault'|'slide'|'wallrun'|'recover'|'roll'|'climb'|'stumble'

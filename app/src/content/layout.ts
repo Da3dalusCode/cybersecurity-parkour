@@ -14,8 +14,8 @@ export const WING_TASKS: Task[] = [
     hint:'Take the steps into the training room.',camera:[19.88,4.46,19.92] },
   { title:'Start the recording',room:'AV balcony',point:[16.5,1.28,35.5],radius:1.24, fixtures:['studio'],
     hint:'Vault the desk and slide under the AV stand.',camera:[20.08,5.05,35.71] },
-  { title:'Scan a shipment',room:'Shipping',point:[-6.5,0,35.5],radius:1.24, fixtures:['scan'],
-    hint:'Take the ramp and vault the mail cart.',camera:[-7.84,4.24,39.92] },
+  { title:'Scan a shipment',room:'Shipping',point:[-6.5,0,35.5],via:[[-6.5,0,46]],radius:1.24, fixtures:['scan'],
+    hint:'Carry the label through the loading door to the scanner.',camera:[-7.84,4.24,39.92] },
   { title:'Collect the manifest',room:'Receiving',point:[-6.5,0,23.2],radius:1.24, fixtures:['manifest'],
     hint:'Slide under the bench or run along the wall.',camera:[-8.56,4.29,21.81] },
   { title:'Return to reception',room:'Reception',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
@@ -66,7 +66,11 @@ function carton(x: number, z: number, count: number, floor = 0) {
 
 box('floor', 'floor', 6, -.2, 2.2, 30, .2, 31.6)
 box('ceiling', 'prop', 6, CEILING, 2.2, 30, .1, 31.6)
-wall('windows', -9.07, -13.7, -9.07, 18.1)
+// The former west windows look into the studio. Two glazed passages
+// connect the copy room and Support to the same floor in both directions.
+for(const [from,to] of [[-13.7,-13.16],[-9.26,.36],[4.26,18.1]]){
+  wall('glass',-9.07,from,-9.07,to)
+}
 wall('windows', 21.07, -13.7, 21.07, 18.1)
 wall('north', -9, -13.67, 21, -13.67)
 for (const [from,to] of [[-9,-3.65],[-.35,3.55],[8.95,11],[14.25,21]]) wall('south',from,18.07,to,18.07)
@@ -121,7 +125,7 @@ plant(-4.44, -4.95)
 plant(5.92, -4.96)
 plant(-8.47, 10.153)
 plant(7.05, 9.04)
-box('files', 'obstacle', -8.46, 0, 2, .74, 1.06, 2.6)
+box('files', 'obstacle', -8.46, 0, -1.02, .74, 1.06, 2.6)
 box('files', 'obstacle', 5.94, 0, 8.12, .74, 1.06, 2.4)
 carton(-6.04, 8.94, 2)
 carton(-6.68, 8.94, 1)
@@ -202,7 +206,7 @@ export const WING_ENTRIES = [[-3.65,-.35],[3.55,8.95],[11,14.25]] as const
 for(const [x1,x2] of WING_ENTRIES) box('arch','prop',(x1+x2)/2,3.56,18,x2-x1,WING_CEILING-3.56,.16)
 box('floor','floor',6,-.2,30,30,.2,24)
 box('ceiling','prop',6,WING_CEILING,30,30,.1,24)
-box('wingSouth','wall',6,0,42.07,30,WING_CEILING,.14)
+for(const [x,w] of [[-8.75,.5],[3.25,15.5],[17.875,6.25]])box('wingSouth','wall',x,0,42.07,w,WING_CEILING,.14)
 box('wingEast','wall',21.07,0,30,.14,WING_CEILING,24)
 box('wingWest','wall',-9.07,0,30,.14,WING_CEILING,24)
 
@@ -268,8 +272,8 @@ box('console','prop',16.5,2.224,37.971,1.411,.556,.235)
 plant(19.997,19.274,.64)
 plant(20.026,40.927,1.28)
 box('wingRamp','ramp',7.8,0,35.5,6.4,1.28,4.8,'x')
-for(const [x,z] of [[12.49,39.416],[18.822,39.535]]) box('avCase','desk',x,1.28,z,1.42,.89,.772)
-box('books','prop',15.991,1.28,41.547,6.683,1.641,.656)
+for(const [x,z] of [[14.36,39.416],[18.822,39.535]]) box('avCase','desk',x,1.28,z,1.42,.89,.772)
+box('books','prop',17.96,1.28,41.547,5.67,1.641,.656)
 
 // Dispatch. The clear wall lane bypasses the sorting table. Shelves, freight
 // pallets and uneven parcels support more exploratory lines beyond the lap.
@@ -280,14 +284,14 @@ box('cart','desk',-6.5,0,25.95,1.6,.88,.79)
 standing(-6.5,0,30.1)
 for(const z of [28.52,29.08,29.64,30.2]) parcel(-8.765,z,.676,.408,.545)
 box('freightRack','prop',-4.031,0,29.387,1.275,2.748,6.072)
-box('scan','desk',-6.5,0,37.464,2.038,.942,.838)
+box('scan','desk',-7.85,0,36.94,1.93,.942,.838)
 box('dispatchCart','desk',1.8,0,35.5,.79,.88,1.6)
 for(const [i,count] of [1,2,3,4,3,1].entries()) {
   box('freightPallet','stair',-2.31,0,26.133+i*1.113,1.49,.155*count,1.113)
 }
 box('freightRack','prop',.292,0,40.959,5.766,2.748,1.255)
 box('freightRack','prop',7.858,0,41.008,5.377,2.748,1.255)
-for(const [i,h] of [.3,.572,.859,1.154,.87,.627].entries()) parcel(-7.47+i*1.08,39.095,h,1.059,1.21)
+for(const [i,h] of [1.154,.87,.627].entries()) parcel(-4.23+i*1.08,39.095,h,1.059,1.21)
 for(const [x,z,h] of [[-4.24,33.552,.61],[-3.35,33.616,.946],[-2.545,33.583,.452],
   [-.452,37.629,.649],[.356,37.61,1.038],[1.174,37.634,.789],[2.956,38.323,.49],[3.76,38.339,.878],
   [4.562,38.372,1.064],[5.36,38.353,.868],[7.288,39.645,1.332],[8.119,39.647,.944],[8.938,39.69,.555]]) {

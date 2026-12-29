@@ -4,6 +4,8 @@ import type { Box } from '../game/types'
 import { SetBuilder } from './geometry'
 import { elevator } from './elevator'
 import { ROOF_BOXES } from './roofLayout'
+import { ANNEX } from './roofAnnexLayout'
+import { northTerrace } from './roofAnnex'
 import { roofFinishes,type RoofPaint } from './roofFinishes'
 import { garden } from './roofGarden'
 import { mechanical,weather } from './roofMechanical'
@@ -67,7 +69,12 @@ function guard(m:SetBuilder,length:number,h:number){
 // The portions of the parapet backing the raised landing must also rise
 // 1.44 m. Keep the east side low to preserve the view over the solar field.
 function perimeter(m:SetBuilder){
-  guard(m.at(132.5,0,-10.053),45,0)
+  guard(m.at(126.5,0,-10.053),33,0)
+  guard(m.at(154.5,0,-10.053),1,0)
+  for(const b of ANNEX){
+    if(b.label!=='roofFence'||b.w===1.25)continue
+    guard(m.at(b.x,0,b.z,b.w<b.d?half:0),Math.max(b.w,b.d),b.y-b.h*.5)
+  }
   guard(m.at(129.98,0,38.055),40.04,1.44)
   guard(m.at(152.5,0,38.055),5,0)
   guard(m.at(155.059,0,14,half),48,0)
@@ -134,7 +141,9 @@ export function createRoof(art:Art):Group {
   surface.at(132.5,0,14,0,-half).plane(0,0,0,45,48,'#ffffff','trim',[0,0,1,1])
   room.add(surface.finish('Paving and ipe boardwalk',{...paint.mats,trim:paint.paving}))
   perimeter(structure)
+  const north=new Set(ANNEX)
   for(const b of ROOF_BOXES){
+    if(north.has(b))continue
     const x=b.x,y=b.y-b.h*.5,z=b.z
     switch(b.label){
       case 'roofFence':case 'floor':break
@@ -162,6 +171,7 @@ export function createRoof(art:Art):Group {
     service.finish('Utility equipment',paint.mats),
     gardenSet.finish('Roof garden and lunch patio',paint.mats),
   )
+  northTerrace(room,paint,steps,ramp)
   skyline(room,paint)
   return room
 }

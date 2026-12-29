@@ -5,7 +5,9 @@ import { architecture } from './architecture'
 import { createFinishes, type Art } from './finishes'
 import { furniture } from './furniture'
 import { lightInterior, groundFurniture } from './lighting'
-import { coworkers, type Reaction } from './staff'
+import { coworkers, seatedTeam, type Reaction } from './staff'
+import { frontStudio } from './frontStudio'
+import { FRONT_SEATS } from './frontLayout'
 import { southWing } from './wing'
 import { officeVisibility } from './visibility'
 import {createCTO} from './cto'
@@ -50,15 +52,18 @@ export function createGround(art:Art) {
   groundFurniture(equipment,art.floor)
   room.add(equipment)
   southWing(room,art)
+  const studio=frontStudio(room,art)
   const workers = new Group()
   const animatePeople = coworkers(workers,art)
-  const cull = officeVisibility(room,workers)
+  const animateStudio = seatedTeam(workers,art,FRONT_SEATS)
+  const cull = officeVisibility(room,workers,studio)
   const door = createCTO(room,art)
   room.add(workers)
   function update(player: Vector3, time: number, dt: number, still=false, reaction?:Reaction) {
     door(player,dt)
     if(still) return
     animatePeople(player,time,dt,reaction,still)
+    animateStudio(player,time,dt,reaction,still)
   }
   return {room,cull,update}
 }

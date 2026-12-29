@@ -32,8 +32,8 @@ function dome(){
   sun.addColorStop(.35,'#fff2df49');sun.addColorStop(1,'#f7f5dc00')
   c.fillStyle=sun;c.fillRect(588,0,402,373)
   const material=new MeshBasicMaterial({map:tex(c),side:BackSide,depthWrite:false,fog:false})
-  const globe=new Mesh(new SphereGeometry(125,64,28),material)
-  globe.position.set(132.5,-1,14)
+  const globe=new Mesh(new SphereGeometry(104,64,28),material)
+  globe.position.set(132.5,-1,-23)
   globe.renderOrder=-10
   globe.name='Morning cloudscape'
   return globe
@@ -155,6 +155,7 @@ function businessPark(env:SetBuilder) {
   }
   const street=new MeshLambertMaterial({map:tex(c)})
   ground.at(0,0,0,0,-Math.PI*.5).plane(0,0,0,204.8,204.8,'#fff','print')
+  ground.at(0,0,-204.8,0,-Math.PI*.5).plane(0,0,0,204.8,204.8,'#fff','print')
   return street
 }
 
@@ -164,6 +165,18 @@ export function skyline(set:Group, paint:RoofPaint) {
   const trim=['#d6d3ca','#718ca0','#ccc0b4']
   const walls=new MeshLambertMaterial({map:curtainWalls(),vertexColors:true})
   const styles={...paint.mats,signage:walls,print:businessPark(env)}
+  // The roof walks look straight down between the two office blocks.
+  for(const [z,d] of [[14,48],[-54,60]]){
+    for(let j=0;j<4;j++){
+      const w=j%2?d:45
+      const edge=env.at(132.5,0,z,j*tau/4).at(0,0,j%2?22.5:d/2)
+      for(let i=0;i<4;i++){
+        edge.plane((i-1.5)*w/4,-6,0,w/4,12,'#fff','signage',[.334,0,.33,.28])
+        edge.block((i-2)*w/4,-6,.05,.23,12,.2,'#827f78','trim')
+      }
+      edge.block(0,-.26,.01,w,.51,.19,'#cbc4b5','trim')
+    }
+  }
   function tower(x:number,z:number,w:number,d:number,top:number,kind:number){
     const b=env.at(x,top,z)
     const frame=trim[kind]
@@ -193,6 +206,7 @@ export function skyline(set:Group, paint:RoofPaint) {
     if(radius<40||Math.hypot(u,v)>96)continue
     if(u===20&&v===41 || u===-41&&v===-20)continue
     const x=132.5+u,z=14+v
+    if(z<-10&&Math.abs(u)<32)continue
     const top=radius<50?Math.pow(rng(),1.5)*16-5:Math.pow(rng(),1.42)*34-2
     const w=8+rng()*6.5,d=8+rng()*6
     tower(x,z,w,d,top,Math.floor(rng()*3))
@@ -203,6 +217,16 @@ export function skyline(set:Group, paint:RoofPaint) {
       sign.block(0,0,front+.095,6.582,1.791,.123,'#555858','trim')
       sign.label(0,0,front+.16,6.45,1.664,paint.signs[7])
     }
+  }
+  // Continue the grid behind the joined buildings. Leave a street on all
+  // sides so even the nearest towers clear the parapet and replay cameras.
+  for(const z of [-94,-116,-138])for(const u of offsets){
+    if(z===-94&&Math.abs(u)<35||rng()<.2)continue
+    const x=132.5+u
+    const w=9+rng()*6,d=10+rng()*4
+    const top=Math.pow(rng(),1.6)*(z===-94?17:31)-4
+    tower(x,z,w,d,top,Math.floor(rng()*3))
+    if(top>12)tower(x,z,w*.68,d*.69,top+3+rng()*7,1)
   }
   // Two visible water towers break the skyline behind the cooling plant.
   for(const [x,z,y] of [[152.5,55,2],[91.5,-6,4]]){

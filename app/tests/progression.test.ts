@@ -42,6 +42,38 @@ test('all eight routes open on a fresh save, but Overtime follows a finish on th
   }
 })
 
+test('longer layouts restart the personal clock while points, progress and stamps survive',()=>{
+  const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  let value=''
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:(key:string)=>key==='xceltek.parkour.v1'?value:null
+  }})
+  try{
+    const old=[4,4,8,6,5,5,5,5].map((n,i)=>({
+      best:5100+i,stars:3,overtime:true,time:13+i,splits:Array.from({length:n},(_,j)=>j+1)
+    }))
+    value=JSON.stringify({records:old,xp:5100,foot:1,knit:7,mouse:false})
+    const profile=readProfile()
+    assert.equal(profile.knit,7)
+    assert.equal(profile.foot,1)
+    assert.equal(profile.xp,5100)
+    assert.equal(profile.mouse,false)
+    assert.equal(punches(profile),8)
+    for(const [id,record] of profile.records.entries()){
+      assert.deepEqual(record,{...old[id],time:0,splits:[]})
+    }
+    const s=new Shift(7)
+    s.outcome='success';s.elapsed=54;s.score=5000
+    s.splits=s.config.route.map((_,i)=>4+i*5)
+    const next=s.settle(profile)
+    value=JSON.stringify(next)
+    assert.deepEqual(readProfile().records[7],{...old[7],time:54,splits:s.splits})
+  }finally{
+    if(storage)Object.defineProperty(globalThis,'localStorage',storage)
+    else Reflect.deleteProperty(globalThis,'localStorage')
+  }
+})
+
 test('coffee accelerates a real sprint, wears off on game time and cannot be farmed by resetting',t=>{
   const p=readProfile()
   const touch=state().touch
@@ -142,7 +174,8 @@ test('the doctor takes four seconds of the actual run, including a deadline expi
     tick();assert.equal(state().profile.foot,0)
     assert.ok(Math.abs(game.shift.elapsed-4)<1e-6)
     sprint()
-    for(let i=0;i<1450&&!game.shift.outcome;i++){
+    for(let i=0;i<4400&&!game.shift.outcome;i++){
+      button('Space',game.message.startsWith('Hold Space'))
       button('KeyC',game.message.startsWith('C now'))
       tick()
     }
@@ -153,7 +186,7 @@ test('the doctor takes four seconds of the actual run, including a deadline expi
   configure({foot:1})
   visit(3,undefined,(game,tick)=>{
     game.shift.started=true
-    tick(300);pause();decideCare(true);tick(190)
+    tick(Math.round(game.shift.limit/DT)-180);pause();decideCare(true);tick(190)
     assert.equal(game.shift.outcome,'timeout')
     assert.equal(state().profile.foot,1)
   },true)
@@ -168,11 +201,11 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
     const s=game.shift
     const punched=state().profile.records[id].overtime
     sprint()
-    for(let frame=0;frame<2900&&state().phase==='running';frame++){
+    for(let frame=0;frame<5900&&state().phase==='running';frame++){
       const {x,z}=game.frame.position
       if(frame%5===0){
-        button('Space',id===1?s.taskIndex===1&&z<11.7&&z>8.1:game.message.startsWith('Hold Space'))
-        button('KeyC',id===1?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:game.message.startsWith('C now')||game.message.startsWith('C to slide'))
+        button('Space',id===1&&s.taskIndex<40?s.taskIndex===1&&z<11.7&&z>8.1:game.message.startsWith('Hold Space'))
+        button('KeyC',id===1&&s.taskIndex<40?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:game.message.startsWith('C now')||game.message.startsWith('C to slide'))
       }
       if(game.message.startsWith('Press F')&&!s.stopped)request('yell')
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
@@ -198,7 +231,11 @@ test('a boardroom slide has to be on the table during the meeting leg and cannot
   s.stunt('slide',{x:272,y:.76,z:31})
   assert.equal(s.assignment,false)
   s.tick(DT,{x:259,y:0,z:10})
-  s.tick(DT,{x:259,y:0,z:31})
+  for(const task of [30,31,32,33,34,35,26]){
+    assert.equal(s.taskIndex,task)
+    const [x,y,z]=s.goal.point
+    s.tick(DT,{x,y,z})
+  }
   s.stunt('slide',{x:272,y:0,z:34})
   s.stunt('slide',{x:275,y:0,z:31})
   s.stunt('slide',{x:279,y:.76,z:31})
@@ -220,7 +257,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
       const s=game.shift
       let injured=false
       sprint()
-      for(let n=0;n<2100&&!s.outcome;n++){
+      for(let n=0;n<4800&&!s.outcome;n++){
         if(s.cutaway)request(route==='direct'?'skip':'high')
         if(s.hurt){
           injured=true
@@ -249,7 +286,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
           if(sample.action==='slide'&&sample.reaction?.tableSlide)sliding=true
         }
         assert.ok(sliding)
-        assert.deepEqual([...remarks],['Reception','Analyst','Client meeting'])
+        for(const speaker of ['Reception','Finance','Security','Client meeting'])assert.ok(remarks.has(speaker),JSON.stringify([...remarks]))
         assert.equal(playback.play(0).remark,undefined)
       }
       if(route==='roll')assert.ok(s.score>directScore,'A clean high route must pay for the detour.')
@@ -260,7 +297,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
   }
 })
 
-test('both aisles are walkable from the lift through all five stops without a single stunt',()=>{
+test('both aisles are walkable from the lift through all eleven stops without a single stunt',()=>{
   for(const side of [28.5,34]){
     const s=new Shift(7)
     const c=createController(WORLD,e=>s.stunt(e.type,c.frame.position))
@@ -268,7 +305,11 @@ test('both aisles are walkable from the lift through all five stops without a si
     s.started=true
     const p=c.frame.position
     const receipts:number[][]=[]
-    for(const [x,z] of [[255.91,2],[255.91,6.6],[259,10],[262.22,14],[262.22,27.5],[259,31],
+    for(const [x,z] of [[255.91,2],[255.91,6.6],[259,10],[259,16.4],[270,17.9],[281,18.65],[291.5,18.65],
+      [292,21.45],[303.9,21.45],[307,18.55],[304.24,14.1],[304.24,2.22],[307,-2],[314,.92],
+      [326,.92],[338,.92],[343,-2],[346.41,3.2],[346.41,19],[346.41,35.4],[343,39],[338,41.47],
+      [327.7,41.47],[318,39],[321.24,36.1],[321.24,29],[318,25.26],[312,28.36],[295.5,28.36],
+      [294.2,25.26],[292,25.26],[280,25.26],[269,25.26],[259,25.26],[259,31],
       [267,31],[269,side],[279.6,side],[281,31],[281,21.5],[278.9,18.9],[278.9,15],[281,8],[270,8]]){
       let ticks=0
       while(Math.hypot(p.x-x,p.z-z)>.16&&!s.outcome){
@@ -281,12 +322,12 @@ test('both aisles are walkable from the lift through all five stops without a si
       }
     }
     assert.equal(s.outcome,'success')
-    assert.equal(s.stop,5)
+    assert.equal(s.stop,11)
     assert.equal(s.assignment,false)
     assert.equal(s.moves,0)
     assert.equal(s.injuries,0)
     assert.deepEqual(checkRun(7,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
-    assert.equal(receipts.length,5)
+    assert.equal(receipts.length,11)
     for(const row of receipts){
       assert.equal(row[1],events.indexOf('checkpoint'))
       assert.equal(checkRun(7,s.proof.filter(r=>r!==row)),null,'no missing errands')

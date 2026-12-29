@@ -1,3 +1,5 @@
+import {furnish} from './departmentArt'
+import {studio as soundstage} from './departments'
 import { Mesh, PlaneGeometry, type Group } from 'three'
 import type { Box } from '../game/types'
 import { BOXES, WING_CEILING, WING_START } from './layout'
@@ -50,7 +52,8 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       windows(m.at(0,0,0,x>0?-half:half),scene,art,x>0)
       break
     case 'wingSouth':
-      rearWall(m.at(0,0,0,Math.PI),art)
+      rearWall(m.at(0,0,0,Math.PI),art,w)
+      if(x===3.25)s.block(6,5.1,42.07,30,1,.16,wall,'trim')
       break
     case 'trainingWall':
       acousticWall(m,art)
@@ -133,6 +136,7 @@ export function southWing(scene: Group, art: Art) {
     const region=b.kind==='wall' || b.label==='arch' ? architecture : areas[row*3+col]
     props(scene,region,art,b)
   }
+  furnish(scene,art,soundstage)
   scene.add(architecture.finish('South wing',art.materials))
   areas.forEach((s,i)=>scene.add(s.finish('South zone '+i,art.materials)))
 }

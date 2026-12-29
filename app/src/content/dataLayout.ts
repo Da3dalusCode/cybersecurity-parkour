@@ -19,7 +19,8 @@ function add(label:string,kind:Box['kind'],x:number,z:number,w:number,h:number,d
 }
 add('floor','floor',208,28,36,.22,72,-.22)
 for(const x of [189.9,226.1])add('wall','wall',x,28,.2,6.2,72)
-for(const z of [-8.1,64.1])add('wall','wall',208,z,36,6.2,.2)
+add('wall','wall',208,-8.1,36,6.2,.2)
+for(const [x,w] of [[193,6],[208,16],[223,6]])add('wall','wall',x,64.1,w,6.2,.2)
 for(const x of [191,194.5,201.5,204.5,211.5,214.5,221.5,225]){
   for(const [z,d] of [[5,8],[20,8],[28.5,7],[43,10],[54,10]])
     add('rackRow','wall',x,z,1.2,2.46,d)

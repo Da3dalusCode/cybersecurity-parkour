@@ -23,7 +23,7 @@ export function tex(c:CanvasRenderingContext2D) {
 
 const colors={navy:'#20384a',salmon:'#e36b45',pine:'#215c56',gold:'#e5a147',paper:'#fff7e6'}
 function signage(){
-  const c=canvas(1024,1024)
+  const c=canvas(1024,2048)
   const { navy,salmon,pine,gold,paper }=colors
   const data=[
     ['XCELTEK','OFFICE PARK   /   ROOF',navy,gold],
@@ -41,6 +41,23 @@ function signage(){
     ['A / C','OFFICE    •    NORTH',navy,paper],
     [],
     ['0 8  4 6 2','TOTAL     /     kWh','#294747','#a1f6c8'],
+    [],
+    ['NORTH ROOF','SERVICE WALK     •     WATER TANKS',navy,'#87dcca'],
+    ['ELEVATORS','GARDEN WALK     •     SOUTH ROOF',pine,gold],
+    ['RAINWATER','COLLECTION     /     NON-POTABLE',pine,'#9edaba'],
+    ['76 %   FULL','RESERVE     /     08 850 L','#244049','#9fecc8'],
+    ['UPLINK    03','NETWORK     /     SIGNAL CHECK',navy,gold],
+    ['ANTENNAS','RADIO     /     NORTH DECK',navy,'#88d5ea'],
+    ['BEACON','WEST TOWER     /     LAMP TEST','#af432f',paper],
+    ['GLASSHOUSE','ROOF GARDEN     /     EST. 2018',pine,'#d9e7b4'],
+    ['ROOF VENTS','GLASSHOUSE     /     VENTILATION',pine,'#a3dfbe'],
+    ['IRRIGATION','GARDEN     /     ZONE 01',pine,gold],
+    ['LOW TRAY','CABLES     /     KEEP CLEAR','#ad4a2b',paper],
+    ['GARDEN','STAIRS  ›     /     LOWER ROOF',pine,'#ccdc9b'],
+    ['BASIL','HERB BEDS     /     01',pine,'#c5e5a5'],
+    ['SAGE','HERB BEDS     /     02',pine,'#c5e5a5'],
+    ['WATER LEVEL','STORAGE     /     02',navy,gold],
+    ['SIGNAL   98%','ANTENNA     /     ACTIVE','#294747','#9de4be'],
   ]
   const labels:UV[]=[]
   for(let i=0;i<data.length;i++){
@@ -56,7 +73,7 @@ function signage(){
     c.fillStyle=accent;c.font='bold 23px Arial'
     c.fillText(small,44,105,446)
     c.restore()
-    labels[i]=[(x+2)/1024,1-(y+126)/1024,508/1024,124/1024]
+    labels[i]=[(x+2)/1024,1-(y+126)/2048,508/1024,124/2048]
   }
   // Use the spare half column for a sandwich board in the dining area.
   c.save()
@@ -83,7 +100,7 @@ function signage(){
   c.fillStyle=paper;c.font='italic 48px Georgia';c.fillText('12:30 pm',0,383)
   c.font='bold 28px Arial';c.fillText('RESERVE HERE',0,458)
   c.restore()
-  labels[9]=[579/1024,9/1024,378/1024,494/1024]
+  labels[9]=[579/1024,1033/2048,378/1024,494/2048]
   return {map:tex(c),labels}
 }
 
@@ -177,7 +194,7 @@ function hardscape(deck:boolean) {
     }
   }
   for(const b of ROOF_BOXES){
-    if(b.label==='floor'||Math.abs(b.y-b.h*.5-(deck?1.44:0))>.03)continue
+    if(b.z<-10.2||b.label==='floor'||Math.abs(b.y-b.h*.5-(deck?1.44:0))>.03)continue
     if(!deck&&['landing','bridge','serviceDeck'].includes(b.label!))continue
     const x=b.x-b.w*.5,z=b.z-b.d*.5
     for(let j=1;j<=6;j++){

@@ -1,3 +1,4 @@
+import {FRONT_SEATS} from '../content/frontLayout'
 import {OFFICE_SEATS} from '../content/officeSeats'
 import {CYTEK_SEATS,onTable} from '../content/cytekLayout'
 import {WORLD} from '../content/building'
@@ -7,6 +8,7 @@ import type {MoveEvent} from './types'
 export type Remark={at:number;speaker:string;line:string}
 type Position={x:number;y:number;z:number}
 
+const staff=[...OFFICE_SEATS,...FRONT_SEATS]
 const walls=WORLD.filter(b=>b.kind==='wall'&&b.y+b.h/2>1.2&&b.y-b.h/2<1.5)
 function visible(p:Position,s:Seat){
   // Clip the sightline against each partition at seated eye height.
@@ -21,7 +23,7 @@ function visible(p:Position,s:Seat){
 function witnesses(p:Position,radius:number){
   const seen:Seat[]=[]
   let nearest=Infinity
-  for(const s of p.x>240?CYTEK_SEATS:OFFICE_SEATS){
+  for(const s of p.x>240?CYTEK_SEATS:staff){
     const d=Math.hypot(p.x-s.x,p.z-s.z)
     if(d>=radius||Math.abs(p.y-s.y)>=2||!visible(p,s))continue
     if(d<nearest){nearest=d;seen.unshift(s)}
@@ -31,6 +33,8 @@ function witnesses(p:Position,radius:number){
 }
 
 function room(seat:Seat){
+  if(seat.x< -9)return 'Demo studio'
+  if(seat.x>289)return seat.z<6?'Records':seat.z>30?'Security':'Finance'
   if(seat.x>240){
     if(seat.z<8)return 'Reception'
     if(seat.z>28&&seat.z<34)return 'Client meeting'
@@ -43,6 +47,8 @@ function room(seat:Seat){
 
 const remarks={
   reception:['Yes, he works here.','No, that’s our CTO.','Let me transfer you to HR.'],
+  studio:['Did we get that on video?','We can cut around that.','That’s going in the demo.'],
+  invoice:['That’s one way to escalate.','It was marked urgent.','Please use the ticket queue.'],
   analyst:['Was that Andrew again?','I’m on a call.','Reopening the ticket.'],
   desk:['Morning, Andrew.','That was my lunch.','I’m moving desks.'],
   slide:['Is this on the agenda?','I’ll mark you present.','That’s going in the minutes.'],
@@ -88,6 +94,7 @@ export class Reactions {
     if(this.remark&&at-this.remark.at<(tableSlide?1.35:2.55))return
     const group=tableSlide?'slide':type==='yell'?'yell':type==='recover'||type==='stumble'?'fall':
       type==='roll'?'roll':type==='wallrun'||type==='walljump'?'wall':
+      speaker==='Demo studio'?'studio':seat.x>289?'invoice':
       speaker==='Reception'?'reception':speaker==='Analyst'?'analyst':
       speaker==='Kitchen'||speaker==='Break room'?'break':speaker==='Coworker'?'desk':'meeting'
     const lines=remarks[group]

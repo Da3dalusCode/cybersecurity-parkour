@@ -55,7 +55,7 @@ function Title(){
 }
 const instructions=[
   ['W A S D','Move','Use the arrows or WASD. Follow the yellow marker to each errand.'],
-  ['Shift','Sprint & vault','Sprint straight at a desk. Andrew plants a hand and clears it.'],
+  ['Shift','Sprint & vault','Sprint at a desk to vault. Jump as you slide out from under a bench to carry speed and score 180 extra points.'],
   ['Space','Jump & climb','Hold while moving into a ledge to mantle. Sprint and jump along a wall, then tap again to kick away.'],
   ['C','Slide & roll','Slide under a standing desk. Hold as you land a long drop to roll.'],
   ['Q E','Look around','Move the mouse or turn with Q and E. Scroll to zoom. G faces the next goal. Esc releases the mouse.'],
@@ -115,7 +115,7 @@ function Shifts() {
           <span>0{order+1}</span><div><b>{order>=CAMPAIGN.length?'Bonus · ':''}{c.name}</b>
             <small>{c.brief}</small>
             <small className="challenge">★ {ASSIGNMENTS[i]}</small>
-            {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} · {r.best.toLocaleString()} pts · {timeText(r.time)}</small>}
+            {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} · {r.best.toLocaleString()} pts{!!r.time&&' · '+timeText(r.time)}</small>}
           </div><Icon name={selected===i?'check':'arrow'}/>
         </button>
         {!!r.stars&&<button className="rush-link" onClick={()=>start(i,false,false,0,true)}>
@@ -155,7 +155,7 @@ function Result(){
     </div>
     {r.deckRoll&&<div className="deck-win">✓ Library roll +{DECK_BONUS} pts</div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
-    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}{r.slideJumps>0&&<>Slide jump ×{r.slideJumps} · +{r.slideJumps*180} pts<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
       {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
       {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' stops. '+(r.overtime?'Each memo adds one second.':'Try the desks to cut your time.')}</p>

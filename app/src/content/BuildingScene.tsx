@@ -87,6 +87,8 @@ function makeBuilding(){
     previousRun=run;last=t
     track(pos)
     const sample=state().phase==='replay'?game.tape.current:undefined
+    const department=id===1?office?.room:id===2?executive:id===4?hall:undefined
+    department?.userData.department?.(run,sample?.room??run.taskIndex,t,dt,state().profile.reduced)
     const reaction=sample?sample.reaction:run.cutaway?undefined:game.reactions.latest
     const action=sample?.action??game.frame.action
     serve(game,id,state().phase==='replay',state().profile.reduced)
@@ -100,7 +102,7 @@ function makeBuilding(){
     if(id===4&&hall){
       const {profile,phase}=state()
       const onRoute=run.finale&&phase!=='replay'
-      hallArt?.update(t,onRoute?run.stop:0,profile.reduced,onRoute&&!!run.outcome)
+      hallArt?.update(t,onRoute?run.consoleCount:0,profile.reduced,onRoute&&!!run.outcome)
       stations?.update(camera,profile.reduced,phase==='replay')
     }
     if(id===5&&cytek){
@@ -108,7 +110,7 @@ function makeBuilding(){
       team?.(pos,t,dt,reaction,profile.reduced)
       cytek.update(run,phase==='replay',camera,profile.reduced,t,pos,action,game.replayDelivered?undefined:sample?.room)
     }
-    if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
+    if(id===3)roof?.userData.update?.(t,game,state().profile.reduced,state().phase==='replay')
     if(id===2&&bot&&sam){
       const r=game.robot
       if(reset)for(let i=0;i<5;i++)bot.update(t,.18,0,'idle')

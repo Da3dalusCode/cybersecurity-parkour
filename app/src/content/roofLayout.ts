@@ -1,4 +1,6 @@
 import type { Box, Point, Task } from '../game/types'
+import {ANNEX} from './roofAnnexLayout'
+export {ROOF_ROUTE,TERRACE_TASKS,TERRACE_MEMOS} from './roofAnnexLayout'
 
 export const ROOF_SPAWN: Point = [118,0,-3]
 export const ROOF_LIFT: Point = [118,0,-6]
@@ -12,7 +14,7 @@ export const ROOF_TASKS: Task[] = [
   { room:'Solar array',title:'Read the meter',point:[146,0,-3],radius:1.3, fixtures:['meter'],
     camera:[152,5.7,2.9],hint:'Run down the ramp. Slide under the pipe.' },
   { room:'Elevators',title:'Catch the lift',point:ROOF_LIFT,radius:2.2,
-    camera:[116,4.1,-7.5],hint:'Sprint over the skylights to the lift.' },
+    camera:[116,4.1,-7.5],via:[[151,0,-3]],hint:'Cross the garden bridge and vault the skylights to the lift.' },
 ]
 
 export const ROOF_BOXES: Box[] = []
@@ -25,7 +27,9 @@ function place(label:string, kind:Box['kind'], x:number, y:number, z:number,
 // above standing jump height, including where the service deck meets it.
 place('floor','floor',132.5,-.24,14,45,.24,48)
 for (const x of [109.9,155.1]) place('roofFence','wall',x,0,14,.2,5.9,48.4)
-for (const z of [-10.1,38.1]) place('roofFence','wall',132.5,0,z,45,5.9,.2)
+place('roofFence','wall',132.5,0,38.1,45,5.9,.2)
+place('roofFence','wall',126.5,0,-10.1,33,5.9,.2)
+place('roofFence','wall',154.5,0,-10.1,1,5.9,.2)
 place('lift','prop',118,0,-8.8,8.2,4.12,2.4)
 place('serviceDeck','floor',132.5,0,32.6,35,1.44,10.8)
 for(let i=0;i<9;i++)place('roofStep','stair',118,0,18.7+i*.4,5,.16*(i+1),.4)
@@ -66,7 +70,7 @@ for(const [x,z] of [[114.4,-.37],[121.6,-.37],[114.4,10.29],[121.6,10.29],
   place('urn','prop',x,z>30?1.44:0,z,.88,1.34,.88)
 }
 for(const [x,z] of [[112.7,-3.1],[111.4,11.37],[125.93,3.75],[131.4,3.75],[123.3,21.12],[132,20.46],
-  [125.57,24.77],[137.56,23.6],[151.1,-4],[151.45,16.4],[153.55,30.84]]) {
+  [125.57,24.77],[137.56,23.6],[153.69,-4],[151.45,16.4],[153.55,30.84]]) {
   place('tree','prop',x,0,z,1.31,3.46,1.31)
 }
 place('lunchBar','desk',128.7,0,3.77,3.64,1.02,1.09)
@@ -92,3 +96,4 @@ for (const x of [136.41,141.17,151.94])for(const z of [1.69,5.86,10.02,14.26,18.
 for(let i=0;i<7;i++)place('ductStep','stair',152.48,0,19.9+i*.87,1.9,.19*(i+1),.87)
 for(const z of [28.83,34.82])place('chiller','prop',152.5,0,z,2.98,1.87,2.05)
 for(const x of [129.71,135.84,143.25])place('vent','obstacle',x,0,-8.18,3.86,.88,1.49)
+ROOF_BOXES.push(...ANNEX)

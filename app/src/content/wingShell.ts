@@ -44,9 +44,12 @@ export function vestibule(s: SetBuilder,art: Art) {
 
 function outside(m: SetBuilder,scene: Group,art: Art, east:boolean) {
   const vista=m.part()
+  // The west courtyard now fits between the studio and the loading
+  // bridge. Its two end buildings would intersect those new rooms.
+  const inset=east?0:1
   // Separate the tree line and office buildings from the window frame. This
   // preserves parallax while approaching the glass or crossing the balcony.
-  for(let j=0;j<4;j++){
+  for(let j=inset;j<4-inset;j++){
     const x=(j-1.5)*9.52, height=2.7+Math.sin(j*12.87+1.04)*1.27
     const building=vista.at(x,height,-12.6+Math.sin(j*12.36)*.41)
     building.block(0,-6,0,8.87,12,.5,'#b7babc','trim')
@@ -58,7 +61,7 @@ function outside(m: SetBuilder,scene: Group,art: Art, east:boolean) {
     }
     for(let k=-3;k<=3;k++)building.block(k*1.18,-4.037,.372,.09,7.08,.123,'#babcb9','trim')
   }
-  for(let j=0;j<7;j++) {
+  for(let j=inset;j<7-inset;j++) {
     const seed=j*5+(east?3:8)
     const y=.967+.621*Math.cos(seed)
     tree(vista.at(3.697*(j-3),y,-7.84-.882*Math.sin(seed)),seed,y)
@@ -112,46 +115,21 @@ export function windows(m: SetBuilder, scene: Group, art: Art, east:boolean) {
   }
 }
 
-function rollDoor(m: SetBuilder,art: Art) {
-  m.block(0,1.936,0,5.11,3.839,.046,'#676d70','trim')
-  for(let i=0;i<22;i++) {
-    const slat=m.at(0,.122+i*.167,.046)
-    slat.block(0,0,0,4.738,.164,.038,i%2 ? '#979da0' : '#a2a7a7','trim')
-    slat.block(0,.071,.019,4.728,.009,.012,'#c4c8c6','trim')
+export function rearWall(m:SetBuilder,art:Art,w:number){
+  m.block(0,ceiling*.5,0,w,ceiling,.14,'#d6cfc3','trim')
+  m.block(0,.623,.074,w,1.246,.011,'#918f84','trim')
+  m.block(0,1.284,.074,w,.074,.013,'#a99e90','trim')
+  m.block(0,.066,.083,w,.132,.031,graphite,'trim')
+  if(w<1)return
+  for(let i=0;i<Math.floor(w/3);i++){
+    const x=i*3-(Math.floor(w/3)-1)*1.5
+    m.block(x,4.532,.085,2.92,.832,.036,'#b8bcc0','trim')
+    m.block(x,4.532,.106,2.83,.748,.016,'#dae8ef','light')
   }
-  m.block(0,3.852,.01,5.159,.34,.151,graphite,'trim')
-  m.block(0,.051,.04,4.89,.101,.08,'#47494a','trim')
-  for(const side of [-1,1]){
-    const guide=m.at(2.453*side,0,.046)
-    guide.block(0,1.883,0,.162,3.766,.071,graphite,'trim')
-    guide.block(0,.681,.036,.162,1.362,.009,'#dc9f48','trim')
-    for(let j=0;j<7;j++)guide.at(0,.115+j*.184,.042,0,0,.416*side).block(0,0,0,.156,.082,.008,graphite,'trim')
+  if(w>10){
+    directory(m.at(9.75,4.88,.098),art,'LOADING  BAY',2.66)
+    directory(m.at(-9.65,4.99,.098),art,'AV  EQUIPMENT',2.37)
   }
-  for(const x of [-1.479,-.496,.496,1.479]){
-    m.bevel(x,1.788,.056,.767,.377,.031,.015,graphite,'trim')
-    m.block(x,1.788,.075,.711,.325,.006,'#657b88','trim')
-    m.block(x,1.888,.08,.699,.08,.008,'#bbced5','trim')
-  }
-  directory(m.at(0,3.836,.102),art,'LOADING  BAY',1.86)
-  m.label(-3.042,2.766,.031,.637,.637,art.signs.bay)
-  m.block(-2.933,1.267,.033,.19,.417,.067,steel,'trim')
-  for(const y of [1.19,1.346]) m.at(-2.933,y,.078,0,half).can(0,0,0,.046,.036,y>1.2?'#628863':'#b55235',1,8,'trim')
-}
-
-export function rearWall(m: SetBuilder,art: Art) {
-  m.block(0,ceiling*.5,0,30,ceiling,.14,'#d6cfc3','trim')
-  m.block(0,.623,.074,30,1.246,.011,'#918f84','trim')
-  m.block(0,1.284,.074,30,.074,.013,'#a99e90','trim')
-  m.block(0,.066,.083,30,.132,.031,graphite,'trim')
-  for (let j=0;j<6;j++) {
-    const band=m.at(-13.5+j*5,4.528,.085)
-    band.block(0,0,0,4.663,.947,.036,'#b8bcc0','trim')
-    for(let k=0;k<4;k++){
-      band.block(-1.708+1.14*k,0,.022,1.108,.85,.019,'#dae8ef','light')
-    }
-  }
-  rollDoor(m.at(11.147,0,.097),art)
-  directory(m.at(-10.171,3.737,.098),art,'AV  EQUIPMENT',1.808)
 }
 
 export function acousticWall(m: SetBuilder,art: Art) {

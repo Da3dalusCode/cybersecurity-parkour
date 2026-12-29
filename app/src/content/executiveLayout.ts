@@ -21,7 +21,8 @@ function place(label:string,kind:Box['kind'],x:number,z:number,w:number,h:number
 place('floor','floor',69,17.5,42,.2,47,-.2)
 place('ceiling','prop',69,17.5,42,.09,47,6.25)
 for(const x of [47.91,90.09])place('city','wall',x,17.5,.18,6.25,47)
-for(const z of [-6.09,41.09])place('wall','wall',69,z,42,6.25,.18)
+place('wall','wall',69,41.09,42,6.25,.18)
+for(const [x,w] of [[57.5,19],[76.5,11],[88,4]])place('wall','wall',x,-6.09,w,6.25,.18)
 for(const x of [59.52,78.48])place('partition','wall',x,21.5,.12,4.1,20)
 for(const x of [62.35,75.65])place('partition','wall',x,5,8.84,3.92,.14)
 for(const x of [64.55,73.45])place('woodWall','wall',x,13.7,6.84,4.72,.22)
@@ -52,7 +53,7 @@ for(const z of [27.4,21.5,15.6])place('show','desk',55,z,3.6,.79,.94)
 for(const x of [59.55,78.45]){
   for(const z of [1.6,10.3,38.7])place('column','wall',x,z,.62,6.25,.62,z>36&&x>78?1.28:0)
 }
-for(const x of [51.49,55.45,82.9,86.85]){
+for(const x of [51.49,55.45,81.5,87.55]){
   place('sofa','obstacle',x,-2.64,2.81,.82,.973)
   place('lounge','desk',x,-.35,2.12,.54,1)
 }

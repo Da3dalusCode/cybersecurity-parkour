@@ -252,6 +252,7 @@ export function createErrands(room:Group,art:Art,game:Engine) {
     const t=shot?1-r.interaction/(id===20?REFILL_TIME:INTERACTION_TIME):0
     const onShift=!replay&&!r.roam&&!lab
     const done=(task:number)=>onShift&&r.config.route.some((key,i)=>i<r.stop&&key===task)
+    room.userData.demoDay?.(onShift?current:-1,done)
     const printReady=(!done(0)||current===0)&&Math.abs(pos.x)<10&&pos.z< -3
     const cupReady=(!done(1)||current===1)&&Math.abs(pos.x-16.5)<11&&pos.z< -4
     sheet.visible=id===0||printReady

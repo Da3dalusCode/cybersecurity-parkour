@@ -77,7 +77,7 @@ test('following the visible prompts clears both laps with a fresh jump at each t
     const track=follow(game,camera)
     press('KeyW')
     press('ShiftLeft')
-    for(let t=0;t<2100&&!game.shift.outcome;t++){
+    for(let t=0;t<5400&&!game.shift.outcome;t++){
       // Model the text refresh at roughly 13 Hz, without using world coordinates.
       if(t%5===0) {
         setKey('Space',game.message.startsWith('Hold Space'))
@@ -87,7 +87,7 @@ test('following the visible prompts clears both laps with a fresh jump at each t
       track()
     }
     assert.equal(game.shift.outcome,'success')
-    assert.equal(game.shift.stop,8)
+    assert.equal(game.shift.stop,17)
     assert.equal(game.shift.injuries,0)
   })
 })
@@ -105,9 +105,10 @@ test('sprint alone stalls and timed controls finish all three original shifts', 
       }
       assert.equal(stuck, 80, route.name + ' must require more than sprinting forward')
       assert.equal(game.shift.outcome, null)
-      assert.equal(game.shift.stop, id === 1 ? 0 : 2)
+      assert.equal(game.shift.taskIndex, [41,2,2][id])
       const { x, z } = game.frame.position
-      if (id === 1) assert.ok(x > 4 && x < 4.4, 'standing desk')
+      if (id === 0) assert.ok(x < -35 && x > -35.5, 'build room bench')
+      else if (id === 1) assert.ok(x > 4 && x < 4.4, 'standing desk')
       else assert.ok(z > 5.3 && z < 5.8, 'conference table')
     })
 
@@ -126,9 +127,9 @@ test('sprint alone stalls and timed controls finish all three original shifts', 
         // Vary takeoff and duck timing between laps, using visible landmarks.
         const jumpAt = id === 0 ? 2.85 : shift.stop < 4 ? 4.15 : 4.65
         const slideAt = id === 0 ? 9.4 : shift.stop < 4 ? 7.5 : 6.45
-        setKey('Space', reverse ? goal === 1 && z < 11.7 && z > 8.1
+        setKey('Space', goal>=40 ? game.message.startsWith('Hold Space') : reverse ? goal === 1 && z < 11.7 && z > 8.1
           : goal === 2 && z > jumpAt && z < 7.35)
-        setKey('KeyC', reverse
+        setKey('KeyC', goal>=40 ? game.message.startsWith('C now') : reverse
           ? (goal === 2 && x > 2.6 && x < 6.4) || (goal === 1 && z < 7.9 && z > 5.2)
           : (goal === 3 && x < slideAt && x > 3.9) || (goal === 2 && z > 8.2 && z < 10.7))
         tick()
@@ -147,6 +148,7 @@ test('sprint alone stalls and timed controls finish all three original shifts', 
         }else path.push(frame.position.clone())
       }
       assert.equal(shift.outcome, 'success', route.name + ' near ' + frame.position.toArray())
+      assert.ok(shift.elapsed>=45,'full sprint length')
       assert.equal(path.length,Math.round(shift.elapsed/DT))
       assert.deepEqual([...interactions].sort(),[0,1])
       assert.equal(shift.stop, route.route.length)
@@ -187,7 +189,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
         setKey('Space',game.message.startsWith('Hold Space'))
         setKey('KeyC',game.message.startsWith('C now'))
         if(game.message.startsWith('Press F')&&!shift.stopped&&++braking>13){
-          assert.equal(shift.stop,4)
+          assert.equal(shift.stop,shift.config.route.length-1)
           assert.equal(game.robot.mode,'runaway')
           request('yell');requested++
         }
@@ -242,6 +244,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     }
     assert.deepEqual([...points],shift.config.route)
     assert.equal(shift.outcome,'success',shift.config.name)
+    assert.ok(shift.elapsed>=45,'full sprint length')
     assert.equal(shift.injuries,0)
     assert.equal(shift.stop,shift.config.route.length)
     assert.ok(shift.gained>0)
@@ -252,7 +255,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
       assert.ok(carriedTea,'Andrew carries Fadi’s tea')
       assert.equal(game.cup,false,'The tea was delivered')
       assert.equal(game.motion.cup.visible,false)
-      assert.equal(shift.splits.length,5)
+      assert.equal(shift.splits.length,11)
       assert.equal(shift.assignment,true)
     }
     if(shift.robot){
@@ -385,5 +388,51 @@ test('the movement lab drives the actual skeleton through all scripted actions',
     assert.equal(game.clock, before + DT)
     tick()
     assert.equal(game.clock, before + DT)
+  })
+})
+
+test('marked walls give a clean alternate line over the cases on three different floors',()=>{
+  for(const id of [3,4,6])play(id,false,(game,tick)=>{
+    const s=game.shift
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<5400&&!s.outcome;i++){
+      if(i%5===0){
+        const cue=game.message
+        setKey('Space',cue.startsWith('Hold Space')||cue.includes('beside the stripes'))
+        setKey('KeyC',cue.startsWith('C now'))
+        if(cue.startsWith('Press F'))request('yell')
+      }
+      if(s.migrating){s.plan(1);s.plan(0);s.plan(0);assert.ok(s.applyMigration())}
+      tick()
+    }
+    assert.equal(s.outcome,'success',s.config.name)
+    assert.ok(s.styles.has('wallrun'))
+    assert.equal(s.injuries,0)
+    assert.deepEqual(checkRun(id,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
+  })
+})
+
+test('a jump timed at the exit of a slide carries momentum and gets the same bonus on the board',()=>{
+  play(6,false,(game,tick)=>{
+    const s=game.shift
+    let fast=false
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<5000&&!s.outcome;i++){
+      if(i%5===0){
+        const cue=game.message
+        setKey('Space',cue.startsWith('Hold Space')||cue.includes('Slide jump')&&game.frame.progress>.7)
+        setKey('KeyC',cue.startsWith('C now'))
+      }
+      if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
+      tick()
+      if(s.toast==='Slide jump'&&game.frame.action==='jump'&&game.frame.velocity.length()>8.5){
+        fast||=Math.hypot(game.frame.velocity.x,game.frame.velocity.z)>7.5
+        assert.equal(s.bonus,180+25*s.chain)
+      }
+    }
+    assert.equal(s.outcome,'success')
+    assert.ok(fast&&s.slideJumps>=2)
+    assert.equal(s.injuries,0)
+    assert.deepEqual(checkRun(6,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
   })
 })

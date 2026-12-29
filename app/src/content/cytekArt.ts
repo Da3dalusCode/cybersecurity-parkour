@@ -2,7 +2,7 @@ import {CanvasTexture,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {CYTEK_BOXES} from './cytekLayout'
 import type {UV} from './geometry'
 
-function sheet(w:number,h:number){
+export function sheet(w:number,h:number){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
   const map=new CanvasTexture(canvas)
@@ -207,7 +207,7 @@ export function cytekCarpet(){
   }
   c.restore()
   for(const b of CYTEK_BOXES){
-    if(b.label==='floor'||b.y-b.h/2>.3)continue
+    if(b.label==='floor'||b.x>289||b.y-b.h/2>.3)continue
     const depth=b.kind==='wall'?1:.78
     for(let i=1;i<=5;i++){
       const k=.022*i*i*depth

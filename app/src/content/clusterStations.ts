@@ -221,7 +221,7 @@ export function createStations(room:Group,art:Art,game:Engine) {
     const show=Math.floor(15*smooth(elapsed,.423,1.106))
     for(const [i,{button,screen}] of stations.entries()){
       const current=shot&&i===hit
-      screen.draw(current?show:running&&r.stop>i?15:0,shot?hit:running?r.stop:0)
+      screen.draw(current?show:running&&r.consoleCount>i?15:0,shot?hit:running?r.consoleCount:0)
       button.position.set(keyX,keyY-(current?press*.007:0),keyZ)
     }
     if(!shot)return

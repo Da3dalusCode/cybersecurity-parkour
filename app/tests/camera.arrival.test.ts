@@ -70,7 +70,7 @@ test('forward and the optical axis agree through a vault, jump, landing and slid
     const seen=new Set<string>(),dir=new Vector3()
     press('KeyW');press('ShiftLeft')
     let nudged=false
-    for(let i=0;i<1200&&!g.shift.outcome;i++){
+    for(let i=0;i<4200&&!g.shift.outcome;i++){
       if(i%5===0){
         ;(g.message.startsWith('Hold Space')?press:lift)('Space')
         ;(g.message.startsWith('C now')||g.message.startsWith('C to slide')?press:lift)('KeyC')
@@ -117,6 +117,10 @@ test('standing at either door or the call panel completes the roof and verifies 
     visit(146.88,1.44,32.08) // AC panel
     visit(147.48,0,-4.43) // solar meter
     assert.equal(s.stop,4)
+    for(const id of [60,61,62,63,64]){
+      assert.equal(s.taskIndex,id)
+      visit(...s.goal.point)
+    }
     assert.equal(s.goal.point,ROOF_LIFT)
     visit(...ROOF_SPAWN)
     assert.equal(s.outcome,null)
@@ -132,9 +136,10 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
     [4,4.83,19.88],[5,16.49,21.57],[5,16.5,18.82],[6,16.5,36.92],[7,-7.13,36.76],
     [8,-7.67,22.43],[9,4.83,21.32],[10,69,10.3],[11,85.41,8],[12,84,34.54],[13,53.66,33],
     [20,197.34,36.36],[21,218.66,36.36],[22,218.66,11.64],[23,206.89,11.65],[24,208,58.68],
+    [48,.96,-12.38],[50,.96,-12.38],[96,85.41,8],
     [25,257.65,9],[26,257.82,31],[27,281.65,30],[28,282.45,9],[29,269.24,9.4]
   ]
-  for(const t of STOPS){
+  for(const t of Object.values(STOPS)){
     const [x,y,z]=t.point
     assert.ok(arrived(t,{x:x+t.radius*.999,y,z}),t.title)
     assert.equal(arrived(t,{x,y:y+3,z}),false)
@@ -152,16 +157,16 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
 
 test('console and tea stops still require their prerequisites',()=>{
   const data=new Shift(6)
-  data.started=true;data.stop=3
+  data.started=true;data.stop=data.config.route.indexOf(23)
   data.tick(DT,{x:206.89,y:0,z:11.65})
   assert.ok(data.migrating)
-  assert.equal(data.stop,3)
+  assert.equal(data.taskIndex,23)
   const cyber=new Shift(7)
-  cyber.started=true;cyber.stop=2
+  cyber.started=true;cyber.stop=cyber.config.route.indexOf(27)
   cyber.tick(DT,{x:282.45,y:0,z:9})
-  assert.equal(cyber.stop,2)
+  assert.equal(cyber.taskIndex,27)
   cyber.tick(DT,{x:281.65,y:0,z:30})
-  assert.equal(cyber.stop,3)
+  assert.equal(cyber.taskIndex,28)
   cyber.tick(DT,{x:270,y:0,z:8})
-  assert.equal(cyber.stop,3)
+  assert.equal(cyber.taskIndex,28)
 })

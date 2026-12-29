@@ -126,7 +126,7 @@ export function ground(group: Group, art: Art, x1: number, z1: number, x2: numbe
   group.add(mesh)
 }
 
-function windows(s: SetBuilder, width: number, art: Art, east: boolean, group: Group) {
+export function windows(s: SetBuilder, width: number, art: Art, east: boolean, group: Group) {
   s.block(0,.41,0,width,.82,.14,wall,'trim')
   s.block(0,3.93,0,width,.64,.14,wall,'trim')
   s.block(0,.783,.082,width,.063,.19,'#c7c5bd','trim')
@@ -208,7 +208,7 @@ function wallSegment(s: SetBuilder, b: Box, art: Art, group: Group) {
   }
 }
 
-function poster(o: SetBuilder, art: Art, which: number) {
+export function poster(o: SetBuilder, art: Art, which: number) {
   o.block(0,0,0,.695,1.025,.044,'#393630','trim')
   o.block(0,0,.026,.659,.99,.016,'#f2ede0','trim')
   o.print(0,0,.036,.551,.854,art.map['poster'+which])

@@ -1,12 +1,13 @@
-import {Group,Mesh,MeshLambertMaterial,PlaneGeometry,type PerspectiveCamera,type Vector3} from 'three'
+import {Frustum,Group,Matrix4,Mesh,MeshLambertMaterial,PlaneGeometry,type PerspectiveCamera,type Vector3} from 'three'
 import {SetBuilder,type UV} from './geometry'
 import {employee} from './staff'
 import {fixture,keyboard,monitor,mug,officeChair,pencils,phone,plant,potted,softSeat,stack,taskChair,worktop} from './furniture'
 import {clock} from './architecture'
-import {CYTEK_BOXES,CYTEK_SEATS,HANDOUTS} from './cytekLayout'
+import {CYTEK_BOXES,CYTEK_SEATS,EAST_DOORS,HANDOUTS} from './cytekLayout'
 import {FADI_CALL,syllables} from './fadiCall'
 import {cytekArt,cytekCarpet} from './cytekArt'
 import {cytekShell} from './cytekShell'
+import {addEastWing} from './cytekEast'
 import {createPaperPhysics} from './paperPhysics'
 import {fadeShadows} from './lighting'
 import type {Art} from './finishes'
@@ -40,7 +41,7 @@ function reception(a:SetBuilder,labels:SetBuilder,art:Art,brand:UV){
 }
 
 function workstation(a:SetBuilder,b:Box,art:Art){
-  const off=b.label==='analyst'?(b.z===18?-1.64:1.64):0
+  const off=b.label==='analyst'?-1.64:0
   const id=Math.round(b.x+b.z)
   worktop(a,b.w,b.d,b.h,id%2?1:-1,id%3)
   const desk=a.at(off,b.h,0)
@@ -332,6 +333,44 @@ function printRoom(s:SetBuilder,a:SetBuilder,art:Art,b:Box){
   fixture(s,{...b,x,z},art)
 }
 
+// Split-runs and CCTV can face either way through the partition. Test the
+// world-space furniture batches against the camera and both real openings.
+// A side of the room is never hidden based on the active objective alone.
+function furnitureVisibility(groups:Group[]){
+  const view=new Frustum(),vp=new Matrix4()
+  const pieces=groups.flatMap(group=>group.children).filter(part=>part instanceof Mesh).map(part=>{
+    const geometry=part.geometry
+    geometry.computeBoundingBox()
+    const bounds=geometry.boundingBox!.clone()
+    if(part.castShadow){
+      // Include the directional shadow, as in the main office.
+      bounds.max.x+=.61*bounds.max.y
+      bounds.min.z-=.38*bounds.max.y
+      bounds.min.y=0
+    }
+    return {part,bounds:bounds.expandByScalar(.13)}
+  })
+  return (camera:PerspectiveCamera)=>{
+    view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const {x,z}=camera.position
+    let left=-Infinity,right=Infinity
+    for(const {normal:n,constant} of view.planes){
+      const edge=-constant-n.x*289-Math.max(0,n.y*5.8)
+      if(n.z>1e-6)left=Math.max(left,edge/n.z-.13)
+      if(n.z< -1e-6)right=Math.min(right,edge/n.z+.13)
+    }
+    for(const {part,bounds} of pieces){
+      const {min,max}=bounds
+      part.visible=view.intersectsBox(bounds)
+      if(!part.visible||(x-289)*(min.x-289)>=0||(x-289)*(max.x-289)>=0)continue
+      const u=(289-x)/(min.x-x),v=(289-x)/(max.x-x)
+      const lo=Math.max(left,z+Math.min(u*(min.z-z),v*(min.z-z)))
+      const hi=Math.min(right,z+Math.max(u*(max.z-z),v*(max.z-z)))
+      part.visible=hi>=lo&&EAST_DOORS.some(([start,end])=>lo<end+.13&&hi>start-.13)
+    }
+  }
+}
+
 export function createCytek(art:Art){
   const room=new Group(),m=new SetBuilder(),screens=new SetBuilder()
   const {display,uv}=cytekArt()
@@ -356,7 +395,8 @@ export function createCytek(art:Art){
     const s=zone(x,z),a=s.at(x,base,z)
     switch(b.label){
       case 'reception':reception(a,screens,art,uv.brand);break
-      case 'analyst':case 'pod':case 'private':workstation(a,b,art);break
+      case 'analyst':case 'pod':case 'private':
+        workstation(b.label==='analyst'&&z===24?a.at(0,0,0,pi):a,b,art);break
       case 'boardroom':meeting(a,art);break
       case 'signingDesk':{
         const desk=a.at(0,0,0,half)
@@ -398,6 +438,7 @@ export function createCytek(art:Art){
     }
   }
   for(const {x,y,z,facing,id} of CYTEK_SEATS){
+    if(x>289)continue
     const chair=zone(x,z).at(x,y,z,facing)
     if(x>269&&z>28&&z<34)officeChair(chair,'#654f42',true)
     else taskChair(chair,id)
@@ -414,7 +455,7 @@ export function createCytek(art:Art){
   }
   const flutter=createPaperPhysics(room,art,HANDOUTS,'slide')
   const labels={...art.materials,signage:display}
-  for(const [i,region] of regions.entries())room.add(region.finish('Cytek · furniture '+i,art.materials))
+  const furniture=regions.map((region,i)=>region.finish('Cytek · furniture '+i,art.materials))
   room.add(m.finish('Cytek · interior',art.materials),screens.finish('Cytek · graphics',labels))
   const papers=new SetBuilder()
   papers.at(257.428,.853,30.876,half,-half).label(0,0,0,.265,.353,uv.report)
@@ -425,10 +466,16 @@ export function createCytek(art:Art){
   const tea=papers.finish('Fadi’s tea',art.materials)
   tea.rotation.y=-half
   room.add(printout,contract,tea)
+  const east=addEastWing(room,art,uv,display,furniture)
+  room.add(...furniture)
+  const cull=furnitureVisibility(furniture)
   let previousRun:Shift|undefined,previousTime=0,playingBack=false
   function update(run:Shift,replay:boolean,camera:PerspectiveCamera,reduced=false,time=run.elapsed,
     player?:Vector3,action='idle',replayTask?:number){
-    const stop=run.cytek?(replay&&replayTask!==undefined?replayTask-25:run.stop):0
+    const task=run.cytek?(replay&&replayTask!==undefined?replayTask:run.taskIndex):25
+    const delivered=task===29&&run.outcome==='success'&&(!replay||replayTask===undefined)
+    cull(camera)
+    east(task)
     if(player){
       const reset=run!==previousRun||playingBack!==replay
       const now=reduced?0:time
@@ -437,10 +484,10 @@ export function createCytek(art:Art){
       previousRun=run
       playingBack=replay
     }
-    printout.visible=stop<2
-    contract.visible=stop===2
-    tea.visible=stop!==4
-    if(stop===5)tea.position.set(268.22,.79,7.43)
+    printout.visible=!run.cytek||task===26
+    contract.visible=task===27
+    tea.visible=task!==29||delivered
+    if(delivered)tea.position.set(268.22,.79,7.43)
     else tea.position.set(283.106,1.028,8)
     fadi.detail(camera.position.distanceToSquared(fadi.mesh.position))
     const calling=run.cytek&&run.cutaway>0&&!replay

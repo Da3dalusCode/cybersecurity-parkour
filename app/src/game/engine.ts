@@ -10,6 +10,7 @@ import {DECK_BONUS,BOARDROOM,onTable} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
 import {createController} from './controller'
 import {sound,shouts} from './audio'
+import {traversalCue} from './guide'
 import {Chase,heading,clearance} from './camera'
 import {clearInput,readInput,idleInput,look} from './input'
 import {TRIALS} from './lab'
@@ -55,6 +56,13 @@ export class Engine {
   private knit=-1
   private lastSpot: Point=AREAS[this.area].start
   private command=false
+  private corner=0
+  // Turns guide the assisted line. A player who cuts a corner or goes around
+  // the furniture can still reach the actual objective from any direction.
+  private get turn(){
+    const s=this.shift
+    if(!s.roam&&!s.needsPapers&&!s.waypoint)return s.goal.via?.[this.corner]
+  }
   private throughHall=false
   private lastDirection=0
   private auto=true
@@ -72,6 +80,7 @@ export class Engine {
     this.tape=new Tape(this.avatar)
     this.lastSpot=AREAS[this.area].start
     this.command=false
+    this.corner=0
     this.throughHall=false
     this.cup=false
     this.celebrating=false
@@ -92,6 +101,7 @@ export class Engine {
   get goal():Point {
     if(this.shift.waterRoute)return WATER[this.shift.water]
     if(this.shift.waypoint)return this.shift.waypoint
+    if(this.turn)return this.turn
     if(this.leavingReception)return WING_TASKS[0].point
     const p=this.frame.position
     if(this.turnHome&&!this.shift.needsPapers)return SPAWN
@@ -108,6 +118,7 @@ export class Engine {
     const s=this.shift
     if(s.waterRoute)return s.water===0?.73:s.water===1?.59:.85
     if(s.waypoint)return .54
+    if(this.turn)return .9
     if(s.needsPapers)return .78
     if(this.turnHome)return 1.35
     return s.goal.radius
@@ -135,6 +146,11 @@ export class Engine {
     const jump=touch?'Jump':'Space',slide=touch?'Slide':'C'
     const sliding=this.frame.action==='slide'
     const stalled=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<1.6 && this.frame.grounded && this.shift.started
+    if(index>=30){
+      const cue=traversalCue(this.frame,this.goal,jump,slide)
+      if(cue||sliding)return cue
+      return this.shift.goal.hint
+    }
     if(this.shift.cytek){
       if(this.shift.waypoint){
         if(this.shift.detour===0)return 'Take the stairs to the library.'
@@ -159,7 +175,7 @@ export class Engine {
       if(sliding)return ''
       if(index===24){
         if(z>20.8&&z<24.4)return slide+' now to slide under the conduit!'
-        if(z>33.65&&z<38.1)return 'Hold '+jump+' to jump onto the server stack!'
+        if(z>34.8&&z<38.1)return 'Hold '+jump+' to jump onto the server stack!'
         if(z>38.1)return 'The verification console is at the far end.'
         if(z<24.4)return 'Sprint over the switches. Slide under the conduit.'
       }
@@ -207,7 +223,7 @@ export class Engine {
         if(x<6)return x<2.1?'Sprint toward the standing desk.':slide+' now to slide under the desk!'
         return 'Climb the ramp to the meeting room.'
       }
-      if(index===1) return z>9?'Hold '+jump+' to get onto the table.':z>2?'Down the stairs and over the cart.':''
+      if(index===1) return z>9&&z<11.8?'Hold '+jump+' to get onto the table.':z>2?'Down the stairs and over the cart.':''
       if(index===0) return x>6?'Grab the memos on your way to the printer.':''
       return this.turnHome?'Sprint across the desks to the end of the aisle.':'The office door opens as you approach.'
     }
@@ -231,6 +247,7 @@ export class Engine {
     if(this.shift.cytek)this.cup=this.shift.taskIndex===29&&!this.shift.outcome
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
+    this.corner=0
     const at=preset?.start ?? this.lastSpot
     const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
     // At a reset the previous frame may still be in front of reception.
@@ -374,6 +391,7 @@ export class Engine {
     this.command=false
     if(s.collected.size>count)sound.memo()
     if(s.stop>before){
+      this.corner=0
       this.lastSpot=stopPoint
       const best=state().profile.records[s.id].splits[before]
       if(best)s.splitDelta=s.elapsed-best
@@ -384,7 +402,7 @@ export class Engine {
         this.motion.setCup(false)
         this.motion.cup.visible=false
       }
-      if(s.finale){
+      if(s.finale&&s.taskIndexBefore()<=24){
         this.shoutAt=-10
         if(!state().profile.reduced)sound.clusterCheck()
         else sound.stamp()
@@ -408,9 +426,12 @@ export class Engine {
     const waypoint=s.waypoint
     const turned=waypoint&&Math.abs(waypoint[1]-p.y)<.5&&Math.hypot(waypoint[0]-p.x,waypoint[2]-p.z)<.54
     if(turned)s.detour++
+    const next=this.turn
+    const rounded=next&&Math.hypot(next[0]-p.x,next[2]-p.z)<=.9
+    if(rounded)this.corner++
     const clearedAisle=this.turnHome&&!s.needsPapers&&(p.z>11.93||p.x< -3.92&&p.z>10)
     if(clearedAisle){this.throughHall=true;this.lastSpot=SPAWN}
-    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned||passedReception)&&!s.outcome) {
+    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned||rounded||passedReception)&&!s.outcome) {
       this.lastDirection=heading(p,this.goal)
       if(state().profile.assists&&this.chase.canAssist) {
         this.chase.turn(this.lastDirection)

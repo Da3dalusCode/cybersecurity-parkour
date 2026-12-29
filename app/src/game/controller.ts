@@ -137,7 +137,9 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     let near = frame.grounded ? 1.24 : GRIP_DISTANCE, far = 0
     for (const b of world.near(p.x, p.z)) {
       const rise = b.top - p.y
-      if (rise < (frame.grounded ? .30 : .12) || rise > GRIP_HEIGHT) continue
+      // A held jump can miss a case top by only a shoe at the apex.
+      // Catch the upper lip before the torso collides on the descent.
+      if (rise < (frame.grounded ? .30 : .04) || rise > GRIP_HEIGHT) continue
       if (!(grip && b.canStand) && !(sprint && (b.kind === 'desk' || b.kind === 'rail' || b.kind === 'obstacle'))) continue
       // Let an ordinary jump carry through the apex when it clears the lip.
       // Only catch a missed ledge or a lip too high to clear ballistically.
@@ -491,10 +493,16 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
   }
 
   function chooseAction(input: Input) {
+    let spring=false
     if (move) {
       const progress = move.elapsed / move.duration
       if (move.kind === 'slide' || move.kind === 'roll') {
-        if ((progress >= 1 || (jumpBuffer > 0 && progress > .4)) && clearToStand()) setMove()
+        if ((progress >= 1 || (jumpBuffer > 0 && progress > .4)) && clearToStand()) {
+          // Push off the planted foot while the slide still carries speed.
+          // A low beam always wins over a buffered jump.
+          spring=move.kind==='slide'&&progress<=1&&input.sprint&&jumpBuffer>0&&speed()>3.5
+          setMove()
+        }
       } else if (move.kind !== 'wallrun' && progress >= 1) setMove()
     }
     if (move) return
@@ -527,6 +535,11 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       if (catchWall(input)) return
       jumpBuffer = coyote = landing = airborne = 0
       shortJump = true
+      if(spring){
+        const launch=RUN*1.25*(1-(input.penalty??0))
+        const scale=Math.max(1,launch/speed())
+        v.x*=scale;v.z*=scale
+      }
       v.y = JUMP
       frame.grounded = false
       emit({ type: 'jump', strength: .45 + .5 * speed() / RUN })

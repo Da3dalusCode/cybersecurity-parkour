@@ -1,3 +1,5 @@
+import {furnish} from './departmentArt'
+import {lab} from './departments'
 import {
   CanvasTexture,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,PlaneGeometry,
   RepeatWrapping,SRGBColorSpace
@@ -153,14 +155,26 @@ export function createExecutive(art:Art){
       for(let y=h-1.3;y>-3;y-=2.2)building.block(0,y,2.04,5.85,1.31,.05,'#728ba1','trim')
     }
   }
-  for(const z of [-6,41]){
+  // Two open portals connect the gallery with the fabrication floor.
+  for(const [x,w] of [[57.5,19],[76.5,11],[88,4]]){
+    shell.block(x,3.125,-6.07,w,6.25,.14,'#e6ddd2','trim')
+    shell.block(x,.76,-5.97,w,1.52,.06,walnut,'oak')
+    shell.block(x,1.53,-5.956,w,.04,.072,brass,'trim')
+  }
+  for(const x of [69,84]){
+    shell.block(x,5.15,-6,4,2.2,.3,green,'trim')
+    for(const s of [-1,1])shell.block(x+1.96*s,2,-6,.08,4,.32,brass,'trim')
+  }
+  sign(room,84,4.97,-5.84,3.62,'Fabrication','PROTOTYPE LAB',0)
+  sign(room,69,4.97,-5.84,3.62,'Design office','ENGINEERING',0)
+  for(const z of [41]){
     const wall=shell.at(69,0,z,z<0?0:pi)
     wall.block(0,3.125,-.07,42,6.25,.14,'#e6ddd2','trim')
     for(let j=-7;j<=7;j++)wall.block(j*2.86,.76,.022,2.842,1.52,.045,walnut,'oak')
     wall.block(0,.065,.038,42,.13,.07,dark,'trim')
     wall.block(0,1.529,.037,42,.032,.071,brass,'trim')
   }
-  elevator(shell.at(69,0,-5.92),art,2)
+  elevator(shell.at(73.3,0,-5.92),art,2)
   shell.block(69,6.26,17.5,42,.092,47,'#dbd5ce','trim')
   for(let i=-6;i<=6;i++){
     const col=shell.at(69+i*3.25,0,17.5)
@@ -288,5 +302,6 @@ export function createExecutive(art:Art){
     }
   }
   room.add(shell.finish('Atrium',art.materials),furniture.finish('Executive furniture',art.materials))
+  furnish(room,art,lab)
   return room
 }

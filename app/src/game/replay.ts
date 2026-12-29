@@ -8,9 +8,9 @@ import type {Reaction} from '../content/staffReactions'
 import type {Remark} from './reactions'
 import type { Action, Point } from './types'
 
-// 30 poses per second, 90 s rolling tape. Capture the actual post-IK,
+// 30 poses per second, 180 s rolling tape. Capture the actual post-IK,
 // post-impact pose so a replay never has to resimulate contacts.
-const RATE=30, MAX=RATE*90
+const RATE=30, MAX=RATE*180
 type Sample = {
   pose: Float32Array
   action: Action

@@ -19,10 +19,10 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
     const game=new Engine(),camera=new PerspectiveCamera()
     patch({phase:'running'})
     press('KeyW');press('ShiftLeft')
-    for(let i=0;i<2600&&!game.shift.outcome;i++){
+    for(let i=0;i<4800&&!game.shift.outcome;i++){
       if(i%5===0){
         ;(game.message.startsWith('Hold Space')?press:lift)('Space')
-        ;(follow&&(game.message.startsWith('C now')||game.message.startsWith('C to slide'))?press:lift)('KeyC')
+        ;((follow||game.shift.taskIndex!==27)&&(game.message.startsWith('C now')||game.message.startsWith('C to slide'))?press:lift)('KeyC')
       }
       game.render(camera,DT)
     }

@@ -11,6 +11,7 @@ const turn=(from:number,to:number,f:number)=>from+Math.atan2(Math.sin(to-from),M
 // Each restored interlock diverts the runaway prototype to the next one.
 // The path is a pure function of the checkpoint and its age for CCTV playback.
 export function robotAt(index:number,age:number,shutdown=false){
+  if(index>=90&&index<=96)return chase(index-90,age)
   let [x,y,z]=ROBOT_HOME
   let yaw=Math.PI,speed=0
   const mode:RobotMode=shutdown?'off':index>10?'runaway':'idle'
@@ -46,4 +47,40 @@ export function robotAt(index:number,age:number,shutdown=false){
   }
   const air=leg===1?hop(z-13.24):leg===2?hop(x-65.4,3.96):y
   return {x,y,z,yaw,speed,mode,air}
+}
+
+// Each turn ends beyond the corresponding control, leaving its front clear
+// for the player. The return to the gallery lines up with the original relay.
+const chasePoints=[[84,10.3],[84,-42.8],[82.4,-76],[54,-74.3],[55.7,-22],[69,-20.2],[69,10.3],[84,10.3]]
+function chase(leg:number,age:number){
+  const [x0,z0]=chasePoints[leg],[x1,z1]=chasePoints[leg+1]
+  const dx=x1-x0,dz=z1-z0,length=Math.hypot(dx,dz)
+  const t=clamp((age-.09)*7.75/length,0,1)
+  let x=x0+t*dx,z=z0+t*dz
+  const turnTo=Math.atan2(dx,dz)
+  let y=0,air=0,yaw=turnTo
+  const dodge=(along:number)=>{
+    const d=along/4
+    if(Math.abs(d)>1)return 0
+    yaw-=Math.atan(2.64*d*(1-d*d))
+    return 2.46*(1-d*d)**2
+  }
+  if(leg===0){
+    x-=dodge(-z-25)
+    air=hop(z+16,3.7)+hop(z+34)
+  }else if(leg===1){
+    x-=dodge(-z-67)
+    air=hop(z+46)
+    y=2.6*clamp((-z-49)/14,0,1)
+  }else if(leg===2){
+    y=2.6;air=hop(x-72,3.7)+hop(x-62)
+  }else if(leg===3){
+    x+=dodge(z+52)
+    air=hop(z+60)+hop(z+43)+hop(z+29)
+    y=2.6*(1-clamp((z+70)/4,0,1)**2)
+  }else if(leg===4)air=hop(x-61.5)
+  else if(leg===5)x+=dodge(z+13)
+  else air=hop(x-76.18)+hop(x-80.1)
+  const speed=7.75*smoothstep(t,0,.04)*(1-smoothstep(t,.96,1))
+  return {x,y:y+air,z,yaw,speed,mode:'runaway' as const,air}
 }

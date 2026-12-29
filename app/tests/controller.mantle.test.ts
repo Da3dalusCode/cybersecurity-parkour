@@ -66,7 +66,7 @@ test('run off the first roof unit and clear the 3.94 m gap using the normal jump
 
 test('mount real desks, counters, storage, seats, freight and mechanical equipment', () => {
   climb(BOXES, [0, 0, 8.85], Math.PI, .78)
-  climb(BOXES, [-7.7, 0, 2], -Math.PI / 2, 1.06)
+  climb(BOXES, [-7.7, 0, -1.02], -Math.PI / 2, 1.06)
   climb(BOXES, [16.5, 0, -12.38], Math.PI, .925)
   climb(BOXES, [20.12, 0, -12.22], Math.PI, 2.06)
   climb(BOXES, [-6, 0, -12.18], Math.PI, 2.15)

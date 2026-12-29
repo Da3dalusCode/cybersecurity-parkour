@@ -1,9 +1,11 @@
+import {FRONT_TASKS,FRONT_LAP,FRONT_MEMOS,FRONT_ROUTES} from '../content/frontLayout'
+import {studio,lab,plant,DISPATCH_ROUTE,PURSUIT,RECOVERY} from '../content/departments'
 import { TASKS, WING_TASKS, SPAWN, VAULTS } from '../content/layout'
 import {EXEC_TASKS} from '../content/executiveLayout'
-import {ROOF_TASKS} from '../content/roofLayout'
+import {ROOF_TASKS,TERRACE_TASKS,TERRACE_MEMOS,ROOF_ROUTE} from '../content/roofLayout'
 import {DATA_TASKS} from '../content/dataLayout'
 import {COFFEE,inReach} from '../content/coffeeLayout'
-import {CYTEK_TASKS,onTable,DECK_BONUS,DECK_MEMO,HIGH_ROUTE} from '../content/cytekLayout'
+import {CYTEK_ROUTE,CYTEK_MEMOS,CYTEK_TASKS,onTable,DECK_BONUS,DECK_MEMO,HIGH_ROUTE} from '../content/cytekLayout'
 import {arrived} from './arrival'
 import type { MoveEvent, Point } from './types'
 
@@ -11,14 +13,14 @@ export const INTERACTION_TIME=.92
 export const REFILL_TIME=2.2
 export const WATER:Point[]=[[-.955,0,30.98],[-1.43,0,12.5],[-6.53,0,12.5]]
 export const SHIFTS = [
-  { name: 'Morning rounds', brief: 'Finish four errands at your own pace. The desks are faster.', route: [0,1,2,3], limit: 0, pages: 0, par: 35 },
-  { name: 'Paper chase', brief: 'Run the office in reverse. Grab five lost memos on the way.', route: [2,1,0,3], limit: 0, pages: 5, par: 45 },
-  { name: 'Out of office', brief: 'Two laps. Eight stops. Sixty seconds before the building closes.', route: [0,1,2,3,0,1,2,3], limit: 60, pages: 0, par: 42 },
-  { name: 'South wing', brief: 'Six stops from reception to the recording balcony and shipping floor.', route: [4,5,6,7,8,9], limit: 0, pages: 0, par: 27 },
-  { name: 'Sam’s robot', brief: 'An executive demo goes wrong. Cut three circuits, then yell the shutdown command.', route: [10,11,12,13,14], limit: 0, pages: 0, par: 34 },
-  { name: 'On the roof', brief: 'Cross the terrace and service deck. Reset the AC and check the solar array.', route: [15,16,17,18,19], limit: 0, pages: 0, par: 40 },
-  { name: 'Server room', brief: 'The whole building is shaking. Race through the data hall and rebalance the clusters.', route: [20,21,22,23,24], limit: 0, pages: 0, par: 38 },
-  { name: 'Incident response', brief: 'Get the incident response report signed at Cytek. Bring Fadi the report and a cup of tea.', route: [25,26,27,28,29], limit: 0, pages: 0, par: 28 },
+  { name: 'Morning rounds', brief: 'Pick up the demo kit, rehearse on stage and make the morning meeting.', route: FRONT_ROUTES[0], limit: 0, pages: 0, par: 68 },
+  { name: 'Paper chase', brief: 'Run the demo route in reverse. Bring back five lost memos.', route: FRONT_ROUTES[1], limit: 0, pages: 5, par: 68 },
+  { name: 'Last pickup', brief: 'One office lap, then a longer delivery run through the studio. Beat the closing bell.', route: FRONT_ROUTES[2], limit: 100, pages: 0, par: 82 },
+  { name: 'South wing', brief: 'Record the shoot, clear the equipment for shipping and open the loading bay.', route: DISPATCH_ROUTE, limit: 0, pages: 0, par: 72 },
+  { name: 'Sam’s robot', brief: 'Chase a runaway prototype through the lab and yell the shutdown command.', route: PURSUIT, limit: 0, pages: 0, par: 70 },
+  { name: 'On the roof', brief: 'Cross the plant deck, climb to the beacon and get the rooftop garden running.', route: ROOF_ROUTE, limit: 0, pages: 0, par: 68 },
+  { name: 'Server room', brief: 'Bring the cooling plant back online, then rebalance the cluster.', route: RECOVERY, limit: 0, pages: 0, par: 68 },
+  { name: 'Incident response', brief: 'Trace a fake invoice across Cytek. Deliver the signed incident report and Fadi’s tea.', route: CYTEK_ROUTE, limit: 0, pages: 0, par: 70 },
 ] as const
 // Keep stable IDs for existing local saves and the online boards.
 export const CAMPAIGN=[0,3,4,7,5,6] as const
@@ -26,7 +28,7 @@ export const SHIFT_ORDER:number[]=[...CAMPAIGN,1,2]
 export const nextShift=(id:number)=>SHIFT_ORDER[SHIFT_ORDER.indexOf(id)+1]
 // Overtime is an optional race on a completed shift. It changes the clock
 // and local rewards only, so both modes use the same ranked scoring rules.
-export const OVERTIME=[9,10,19,8,13,14,15,13]
+export const OVERTIME=[39,40,51,44,43,42,41,43]
 export const COFFEE_SECONDS=5
 export const COFFEE_SPEED=1.25
 export {COFFEE}
@@ -34,13 +36,24 @@ export const ASSIGNMENTS=[
   'Vault all three desks on the way to the printer',
   'Collect ten memos before clocking out',
   'Complete both laps without a stumble or reset',
-  'Slide under both workbenches',
-  'Trip all three circuits in under 18 seconds',
+  'Slide under both the AV stand and sorting bench',
+  'Arm the override in under 52 seconds',
   'Build a five-move chain on the roof',
   'Vault, slide and jump in a single run',
   'Slide across the boardroom table'
 ]
 export const STOPS=[...TASKS,...WING_TASKS,...EXEC_TASKS,...ROOF_TASKS,...DATA_TASKS,...CYTEK_TASKS]
+function register(first:number,tasks:typeof STOPS){
+  tasks.forEach((task,i)=>{
+    if(STOPS[first+i])throw Error('Duplicate objective '+(first+i))
+    STOPS[first+i]=task
+  })
+}
+register(40,FRONT_TASKS)
+register(60,TERRACE_TASKS)
+register(80,studio.tasks)
+register(90,lab.tasks)
+register(100,plant.tasks)
 const lapLine={...TASKS[3],fixtures:undefined,point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
 export const MEMOS: Point[] = [
   [0,1.35,8], [0,1.35,3.3], [0,1.35,-1.4], [0,.95,-7.8],
@@ -59,7 +72,8 @@ export const MEMOS: Point[] = [
   [218,1.4,27],[218,1.54,20],[213,1.4,13],[208,1.34,19],[208,.55,24],[208,1.56,29],
   [208,2.11,39],[208,1.56,46],[208,1.35,51],
   [259,1.5,4],[259,1.52,18],[259,1.52,24],[264,1.15,31],[272.3,1.6,31],[276.4,1.5,31],
-  [281,1.15,25],[281,1.55,16.8],[274,1,8],[265.5,1.36,24.9],DECK_MEMO,[266.6,1.15,5]
+  [281,1.15,25],[281,1.55,16.8],[274,1,8],[265.5,1.36,24.9],DECK_MEMO,[266.6,1.15,5],...CYTEK_MEMOS,...TERRACE_MEMOS,
+  ...FRONT_MEMOS,...studio.memos,...lab.memos,...plant.memos
 ]
 export const KNITS = [['Navy',[1,1,1]],['Spruce',[.74,1.55,.57]],['Cabernet',[2.1,.61,.55]],['Smoke',[1.53,1.22,.74]],['Royal',[.72,1.43,2.35]],['Copper',[3.15,1.15,.32]],['Cytek teal',[.46,1.95,1.22]],['Champagne',[3.76,2.57,1.17]]] as const
 export const LEVELS = ['Desk jockey','Aisle sprinter','Cubicle climber','Wall runner','Office legend','Chief stunt officer']
@@ -91,7 +105,9 @@ export function readProfile(): Profile {
       const r=save.records?.[i]
       const stars=Math.min(3,positive(r?.stars))
       const splits=Array.isArray(r?.splits)&&r.splits.length===SHIFTS[i].route.length?r.splits.map(positive):[]
-      return {time:positive(r?.time),best:positive(r?.best),stars,overtime:!!stars&&r?.overtime===true,splits}
+      // Previous courses had fewer splits. Preserve points, earned stars,
+      // outfits and Overtime while starting a comparable clock for the new route.
+      return {time:splits.length?positive(r?.time):0,best:positive(r?.best),stars,overtime:!!stars&&r?.overtime===true,splits}
     })
   }
   const knit=positive(save.knit)
@@ -115,6 +131,7 @@ export class Shift {
   score = 0
   collected = new Set<number>()
   styles = new Set<string>()
+  slideJumps = 0
   moves = 0
   chain = 0
   longest = 0
@@ -139,11 +156,14 @@ export class Shift {
   treatment=0
   constructor(public id: number,readonly roam=false,readonly overtime=false) { this.config = SHIFTS[id] }
   get taskIndex() { return this.config.route[Math.min(this.stop,this.config.route.length-1)] }
-  get goal() { return this.id===2&&this.stop===3?lapLine:STOPS[this.taskIndex] }
+  get goal() { return this.id===2&&this.stop===FRONT_LAP?lapLine:STOPS[this.taskIndex] }
   get wing() {return this.id===3}
   get robot() {return this.id===4}
   get roof() {return this.id===5}
   get cytek(){return this.id===7&&!this.roam}
+  get consoleCount(){
+    return this.outcome==='success'?5:this.taskIndex>=100?1:this.taskIndex-20
+  }
   get finale(){return this.id===6&&!this.roam}
   migrating=false
   migrated=false
@@ -177,7 +197,7 @@ export class Shift {
   // the five-second boundary must never buy an extra frame of acceleration.
   get boost(){return Math.max(0,Math.round((this.boostUntil-this.elapsed)*60))/60}
   detour=-1
-  get waypoint(){return this.cytek&&this.stop===2?HIGH_ROUTE[this.detour]:undefined}
+  get waypoint(){return this.cytek&&this.taskIndex===27?HIGH_ROUTE[this.detour]:undefined}
   private deckAt=-Infinity
   deckRoll=false
   tableSlide=false
@@ -194,7 +214,7 @@ export class Shift {
       this.proof.push([Math.round(this.elapsed*60),events.indexOf(kind),p.x,p.y,p.z])
   }
   resetAt(point:Point){
-    if(!this.cytek||this.stop!==1)this.detour=-1
+    if(!this.cytek||this.taskIndex===27)this.detour=-1
     this.deckAt=-Infinity
     if(!this.started||this.roam)return
     this.resets++
@@ -205,9 +225,9 @@ export class Shift {
     switch(this.id){
       case 0:return this.deskVaults.size>=3
       case 1:return this.collected.size>=10
-      case 2:return this.stop>=8&&!this.resets&&!this.injuries
+      case 2:return this.stop>=this.config.route.length&&!this.resets&&!this.injuries
       case 3:return this.slides.size===2
-      case 4:return this.stop>=4&&this.overrideTime<18
+      case 4:return this.overrideTime<52
       case 5:return this.longest>=5
       case 6:return ['vault','slide','jump'].every(action=>this.styles.has(action))
       case 7:return this.tableSlide
@@ -258,7 +278,7 @@ export class Shift {
       if(spots.length>=5||spots.some(v=>(v.x-p.x)**2+(v.z-p.z)**2<2.25**2))return
       this.spots.push({type,x:p.x,z:p.z})
       this.mark(type as typeof events[number],p)
-      if(this.cytek&&this.stop===2&&type==='slide'&&onTable(p))this.tableSlide=true
+      if(this.cytek&&this.taskIndex===27&&type==='slide'&&onTable(p))this.tableSlide=true
       if(this.id===0&&this.stop===0&&type==='vault'&&Math.abs(p.x)<1.72){
         const desk=VAULTS.findIndex(z=>p.z>=z&&p.z-z<2.25)
         if(desk>=0)this.deskVaults.add(desk)
@@ -266,6 +286,11 @@ export class Shift {
       if(this.wing&&type==='slide'&&((this.taskIndex===6&&p.z>27.3&&p.z<31.5&&Math.abs(p.x-16.5)<2)||
         (this.taskIndex===8&&p.z<33.2&&p.z>29.6&&Math.abs(p.x+6.5)<2)))this.slides.add(this.taskIndex)
     }
+    // The timing window spans the last half of the slide, plus six ticks
+    // of input tolerance. The same event pair can be scored in the Worker.
+    const interval=Math.round((this.elapsed-this.lastTrick)*60)
+    const linked=type==='jump'&&this.lastAction==='slide'&&interval>=18&&interval<=52&&travel>=1.65
+    if(linked)this.slideJumps++
     this.chain = Math.min(8,this.chain+1)
     this.longest=Math.max(this.chain,this.longest)
     this.moves++
@@ -276,7 +301,8 @@ export class Shift {
     const deck=type==='roll'&&!this.deckRoll&&this.elapsed-this.deckAt<5&&
       p.y<.3&&Math.abs(p.x-270)<3.5&&p.z>29&&p.z<36.7
     if(deck)this.deckRoll=true
-    this.note(deck?'Library roll':result[0],Math.round(result[1]*this.chain*(same?.7:1))+(deck?DECK_BONUS:0))
+    this.note(deck?'Library roll':linked?'Slide jump':result[0],
+      Math.round(result[1]*this.chain*(same?.7:1))+(deck?DECK_BONUS:linked?180:0))
   }
   tick(dt:number, p:{x:number;y:number;z:number},shout=false) {
     if (!this.started || this.outcome || this.migrating) return
@@ -330,7 +356,7 @@ export class Shift {
     this.splits.push(this.elapsed)
     if(this.taskIndex===1)this.boostUntil=this.elapsed+COFFEE_SECONDS
     this.stop++
-    this.note(['Printed','Coffee secured','Meeting started',this.id===2&&this.stop===4?'Lap one':'Back at desk',
+    this.note(STOPS[this.taskIndexBefore()].done??['Printed','Coffee secured','Meeting started',this.id===2&&this.stop===FRONT_LAP+1?'Lap one':'Back at desk',
       'Visitor signed in','Projector ready','Recording','Scanned','Manifest in hand','Returned',
       'Robot loose!','Power cut','Relay tripped','Override armed','Robot offline',
       'Reserved','Wind logged','AC online','Meter read','Lift called',

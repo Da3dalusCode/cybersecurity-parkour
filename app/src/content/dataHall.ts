@@ -1,3 +1,5 @@
+import {furnish} from './departmentArt'
+import {plant} from './departments'
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import type { Art } from './finishes'
 import { SetBuilder } from './geometry'
@@ -147,6 +149,7 @@ function envelope(b:SetBuilder,lights:SetBuilder,beacons:SetBuilder,art:Atlas){
   }
   for(const x of [198,208,218]){
     for(const z of [-8,64]){
+      if(z===64&&x!==208)continue
       const end=b.at(x,0,z,z===64?pi:0)
       end.block(0,1.31,.035,2.63,2.623,.154,'#384652','trim')
       for(const side of [-1,1]){
@@ -360,6 +363,7 @@ export function createDataHall(art:Art){
     }
   }
   if(index%5)room.add(row.finish('Spare rack',materials))
+  furnish(room,art,plant)
   const floor=new Mesh(new PlaneGeometry(36,72).rotateX(-pi/2),raisedFloor())
   floor.position.set(208,0,28)
   floor.receiveShadow=true

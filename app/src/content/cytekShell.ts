@@ -7,13 +7,13 @@ import type {Art} from './finishes'
 const half=Math.PI/2,pi=Math.PI
 const bone='#e8e4db',ink='#243b40',oak='#bb8760',stone='#d3d2c9',brass='#c89b5e'
 
-export function cytekShell(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,art:Art){
+export function cytekFacade(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,east:boolean){
   // Enclose the perimeter in recessed daylight glazing. The view beyond the
   // mullions sits on a separate plane so the skyline tracks the moving eye.
-  function windows(x:number,z:number,yaw:number,w:number,n:number){
+  function windows(x:number,z:number,yaw:number,w:number,n:number,skyOffset=0){
     const wall=m.at(x,0,z,yaw)
     const view=screens.at(x,0,z,yaw)
-    view.label(0,2.6,-4,w+24,(w+24)*.3125,uv.city)
+    view.label(skyOffset,2.6,-4,w+24,(w+24)*.3125,uv.city)
     wall.block(0,.32,0,w,.64,.17,bone,'trim')
     wall.block(0,.648,.042,w,.052,.3,stone,'trim')
     wall.block(0,.066,.083,w,.132,.095,ink,'trim')
@@ -35,9 +35,18 @@ export function cytekShell(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,
       }
     }
   }
-  windows(251,19,half,50,15)
-  windows(289,19,-half,50,15)
-  windows(270,44,pi,38,12)
+  if(east){
+    windows(349,19,-half,50,15)
+    windows(319,-6,0,60,18,10)
+    windows(319,44,pi,60,18,-12)
+  }else{
+    windows(251,19,half,50,15)
+    windows(270,44,pi,38,12,12)
+  }
+}
+
+export function cytekShell(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,art:Art){
+  cytekFacade(m,screens,uv,false)
   const lobby=m.at(270,0,-6)
   lobby.block(0,2.9,-.11,38,5.8,.22,bone,'trim')
   lobby.block(0,.07,.035,38,.14,.07,ink,'trim')
@@ -116,7 +125,7 @@ export function cytekShell(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,
   plaque(256.9,1.77,36.54,-half,7,1.63)
   plaque(269.25,2.19,26.92,-half,2,1.23)
   plaque(278,2.35,19.95,0,3)
-  plaque(263.9,2.2,19.6,-half,6)
+  plaque(263.9,2.2,21.16,-half,6)
   plaque(272.5,2.05,36.53,pi,5)
   plaque(257.09,2.025,32.58,pi,1,1.94)
   m.block(257.09,1.26,32.64,2.08,2.52,.1,oak,'oak')

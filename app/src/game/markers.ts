@@ -134,7 +134,12 @@ export function createMarkers(){
         y=Math.max(y,local.y+.07)
       }
       const toY=(1-Math.max(-.52,Math.min(.71,y)))*50
-      el.style.left=toX+'%';el.style.top='max(3.1rem,'+toY+'%)'
+      // While turning, keep a side arrow clear of the note and score.
+      // CSS handles viewport changes without a layout read each frame.
+      const side=toX<30||toX>70
+      const safe=side?'min(50%, calc(var(--edge) + 15em))':cam.aspect<1?'10em':'3.1rem'
+      el.style.left='clamp(2.2em,'+toX+'%,100% - 2.2em)'
+      el.style.top='max('+safe+','+toY+'%)'
     }
   }
   function dispose(){
