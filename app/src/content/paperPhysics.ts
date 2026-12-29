@@ -13,12 +13,13 @@ const desks = VAULTS.map((z, i) => {
     [1.171, .104, .095, .182],
   ][i]
   const desk = BOXES.find(b => b.kind === 'desk' && b.z === z)!
-  return { desk, x, z: z + offset, height, yaw, top: desk.y + desk.h / 2, index: i }
+  return { desk, x, z: z + offset, height, yaw }
 })
 const width = .216, depth = .279
 
-function makePage(stack: typeof desks[number], i: number) {
-  const { x, z, yaw, height, top, index } = stack
+function makePage(stack: typeof desks[number], i: number, index: number, across: boolean) {
+  const { desk, x, z, yaw, height } = stack
+  const top = desk.y + desk.h / 2
   const pose = new Object3D()
   pose.rotation.order = 'YXZ'
   const origin = new Vector3(x, top + height + .002 + i * .00085, z)
@@ -35,12 +36,16 @@ function makePage(stack: typeof desks[number], i: number) {
 
   function launch(player: Vector3, forward: number) {
     if (!perched || moving) return
-    const side = Math.sign(-x)
-    const strength = Math.max(.55, 1.09 - .23 * Math.abs(player.x - pose.position.x))
+    // Vaults run along Z. On a table slide, turn the draft through 90°
+    // and push the top sheets away from the centre of the runner's path.
+    const side = Math.sign(across ? desk.z - z : desk.x - x) || 1
+    const offset = across ? player.z - pose.position.z : player.x - pose.position.x
+    const strength = Math.max(.55, 1.09 - .23 * Math.abs(offset))
     // The bottom page barely lifts. The top page catches the full draft.
     const lift = [1.65, 3.85, 4.65, 5.55][i]
     velocity.set(side * [1.15, .58, -.40, 1.42][i], lift * strength,
       forward * [.14, 2.52, 1.31, 1.25][i])
+    if (across) velocity.set(velocity.z, velocity.y, -.63 * velocity.x)
     spin.set(forward * [2.7, 8.4, -6.1, 4.5][i], side * (i % 2 ? 2.8 : -3.2) + index, side * (i - 1.75) * 2.5)
     moving = true
   }
@@ -58,7 +63,6 @@ function makePage(stack: typeof desks[number], i: number) {
     spin.multiplyScalar(Math.exp(-1.25 * dt))
     a.set(a.x + dt * spin.x, a.y + dt * spin.y, a.z + dt * spin.z)
 
-    const { desk, top } = stack
     // Release only after the page clears the lip. An overhanging page
     // slides off under the torque of its unsupported centre of mass.
     const overX = Math.abs(p.x - desk.x) - desk.w / 2
@@ -104,13 +108,14 @@ function makePage(stack: typeof desks[number], i: number) {
 
 const up = new Vector3()
 
-export function createPaperPhysics(room: Group, art: Art) {
-  // Reuse the printed MEMO atlas and render all twelve documents in one call.
+export function createPaperPhysics(room: Group, art: Art, piles = desks, trigger: 'vault'|'slide' = 'vault') {
+  // Share the memo atlas and one instance batch across all piles in a room.
+  const across = trigger === 'slide'
   const geometry = new PlaneGeometry(width, depth, 1, 6).rotateX(-Math.PI / 2)
   const uv = geometry.attributes.uv
   const [u, v, w, h] = art.map.sheet
   for (let i = 0; i < uv.count; i++) uv.setXY(i, u + uv.getX(i) * w, v + uv.getY(i) * h)
-  const pages = desks.flatMap(s => Array.from({ length: 4 }, (_, i) => makePage(s, i)))
+  const pages = piles.flatMap((s, j) => Array.from({ length: 4 }, (_, i) => makePage(s, i, j, across)))
   const bends = new InstancedBufferAttribute(new Float32Array(pages.length), 1)
   geometry.setAttribute('pageBend', bends)
   const material = new MeshLambertMaterial({ map: art.materials.print.map, color: '#f2f2ef', side: DoubleSide })
@@ -141,21 +146,23 @@ export function createPaperPhysics(room: Group, art: Art) {
     batch.computeBoundingSphere()
   }
   write()
-  let previousZ = Infinity, lastTime = -1, inRange = -1
-  return (player: Vector3, time: number, dt: number, action: string) => {
-    const reset = time < lastTime
+  let previous = Infinity, lastTime = -1, inRange = -1
+  return (player: Vector3, time: number, dt: number, action: string, restart = false) => {
+    const reset = restart || time < lastTime
     if (reset) {
       pages.forEach(page => page.reset())
-      previousZ = Infinity
+      previous = Infinity
       inRange = -1
     }
-    const near = action === 'vault' ? desks.findIndex(({desk}) =>
-      Math.abs(player.z - desk.z) < .66 && Math.abs(player.x - desk.x) < desk.w / 2 + .1) : -1
+    const travel = across ? player.x : player.z
+    const near = action === trigger ? piles.findIndex(({desk,x,z}) => across
+      ? Math.abs(player.x-x) < .88 && Math.abs(player.z-z) < 1 && Math.abs(player.y-desk.y-desk.h/2) < .15
+      : Math.abs(player.z - desk.z) < .66 && Math.abs(player.x - desk.x) < desk.w / 2 + .1) : -1
     if (near !== -1 && near !== inRange) {
-      for (let i = 0; i < 4; i++) pages[near * 4 + i].launch(player, player.z > previousZ ? 1 : -1)
+      for (let i = 0; i < 4; i++) pages[near * 4 + i].launch(player, travel > previous ? 1 : -1)
     }
     lastTime = time
-    previousZ = player.z
+    previous = travel
     inRange = near
     let dirty = reset
     for (const page of pages) if (page.moving && dt > 0) {

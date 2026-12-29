@@ -16,9 +16,9 @@ export const AREAS=[
   {name:'Rooftop AC units',note:'Practice climbing and jumping between units',start:[152.5,0,26.22] as Point},
   {name:'Water break',note:'Fill the water bottle and run it back to your office',start:[-.955,0,26.1] as Point},
   {name:'Server room',note:'Data hall, equipment carts and network racks',start:DATA_SPAWN},
-  {name:'Cytek',note:'Security operations and the scanner course',start:CYTEK_SPAWN},
+  {name:'Cytek',note:'Analyst desks, boardroom and staff kitchen',start:CYTEK_SPAWN},
   {name:'Fadi’s office',note:'Meet Fadi Basma, president of Xceltek',start:[273,0,8] as Point},
-  {name:'Landing practice',note:'Drop from the Cytek platform and roll on impact',start:[268.6,2.8,39] as Point}
+  {name:'Landing practice',note:'Drop from the library mezzanine and roll on impact',start:[268.6,2.8,39] as Point}
 ]
 export const shiftArea=(id:number)=>id===7?8:id===6?7:Math.max(0,id-2)
 export const lifts:Point[]=[[1.36,0,16.84],[9.75,0,27.36],[69,0,-4.32],ROOF_LIFT,[198,0,-6],[259,0,-4.5]]

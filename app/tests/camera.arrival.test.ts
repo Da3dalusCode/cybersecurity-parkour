@@ -132,7 +132,7 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
     [4,4.83,19.88],[5,16.49,21.57],[5,16.5,18.82],[6,16.5,36.92],[7,-7.13,36.76],
     [8,-7.67,22.43],[9,4.83,21.32],[10,69,10.3],[11,85.41,8],[12,84,34.54],[13,53.66,33],
     [20,197.34,36.36],[21,218.66,36.36],[22,218.66,11.64],[23,206.89,11.65],[24,208,58.68],
-    [25,257.65,9],[26,257.65,33],[27,281.85,29.7],[28,282.35,9],[29,269.24,9.4]
+    [25,257.65,9],[26,257.82,31],[27,281.65,30],[28,282.45,9],[29,269.24,9.4]
   ]
   for(const t of STOPS){
     const [x,y,z]=t.point
@@ -150,7 +150,7 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
   assert.equal(arrived(laps.goal,{x:-7,y:0,z:12.5}),false,'lap two starts in the aisle')
 })
 
-test('touching a console still requires the puzzle or scanner',()=>{
+test('console and coffee stops still require their prerequisites',()=>{
   const data=new Shift(6)
   data.started=true;data.stop=3
   data.tick(DT,{x:206.89,y:0,z:11.65})
@@ -158,8 +158,10 @@ test('touching a console still requires the puzzle or scanner',()=>{
   assert.equal(data.stop,3)
   const cyber=new Shift(7)
   cyber.started=true;cyber.stop=2
-  cyber.tick(DT,{x:281.85,y:1.4,z:29.7})
-  assert.equal(cyber.gateError,'missed')
+  cyber.tick(DT,{x:282.45,y:0,z:9})
   assert.equal(cyber.stop,2)
-  assert.equal(cyber.relay,undefined)
+  cyber.tick(DT,{x:281.65,y:0,z:30})
+  assert.equal(cyber.stop,3)
+  cyber.tick(DT,{x:270,y:0,z:8})
+  assert.equal(cyber.stop,3)
 })

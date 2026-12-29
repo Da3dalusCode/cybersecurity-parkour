@@ -10,6 +10,8 @@ import {lightInterior} from './lighting'
 import {createPaperPhysics} from './paperPhysics'
 import {createErrands} from './errands'
 import {createCoffee} from './coffee'
+import {CYTEK_SEATS} from './cytekLayout'
+import {seatedTeam} from './staff'
 import {createCytek} from './cytek'
 import {createExecutive} from './executive'
 import {EXEC_BOXES} from './executiveLayout'
@@ -30,6 +32,7 @@ function makeBuilding(){
   let papers:ReturnType<typeof createPaperPhysics>|undefined
   let errands:ReturnType<typeof createErrands>|undefined
   let executive:Group|undefined,roof:Group|undefined,hall:Group|undefined
+  let team:ReturnType<typeof seatedTeam>|undefined
   let cytek:ReturnType<typeof createCytek>|undefined
   let hallArt:ReturnType<typeof createDataHall>|undefined
   let stations:ReturnType<typeof createStations>|undefined
@@ -62,7 +65,10 @@ function makeBuilding(){
         hall=hallArt.room
         stations=createStations(hall,art,game)
       }
-      if(id===5&&!cytek)cytek=createCytek(art)
+      if(id===5&&!cytek){
+        cytek=createCytek(art)
+        team=seatedTeam(cytek.room,art,CYTEK_SEATS)
+      }
       active=id
       for(const [index,level] of [office?.room,executive,roof,hall,cytek?.room].entries()){
         if(level)index+1===id?site.add(level):level.removeFromParent()
@@ -80,13 +86,16 @@ function makeBuilding(){
     const dt=reset?0:Math.min(t-last,.12)
     previousRun=run;last=t
     track(pos)
+    const sample=state().phase==='replay'?game.tape.current:undefined
+    const reaction=sample?sample.reaction:run.cutaway?undefined:game.reactions.latest
+    const action=sample?.action??game.frame.action
     serve(game,id,state().phase==='replay',state().profile.reduced)
     if(id===1&&office){
       const reduced=state().profile.reduced
-      office.update(pos,t,dt,reduced)
+      office.update(pos,t,dt,reduced,reaction)
       errands?.update(camera,reduced,state().phase==='replay')
       office.cull(camera)
-      papers?.(pos,t,dt,reduced||state().phase==='replay'?'idle':game.frame.action)
+      papers?.(pos,t,dt,reduced?'idle':action)
     }
     if(id===4&&hall){
       const {profile,phase}=state()
@@ -94,7 +103,11 @@ function makeBuilding(){
       hallArt?.update(t,onRoute?run.stop:0,profile.reduced,onRoute&&!!run.outcome)
       stations?.update(camera,profile.reduced,phase==='replay')
     }
-    if(id===5&&cytek)cytek.update(run,state().phase==='replay',camera,state().profile.reduced,game.clock)
+    if(id===5&&cytek){
+      const {profile,phase}=state()
+      team?.(pos,t,dt,reaction,profile.reduced)
+      cytek.update(run,phase==='replay',camera,profile.reduced,t,pos,action,sample?.room)
+    }
     if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
     if(id===2&&bot&&sam){
       const r=game.robot

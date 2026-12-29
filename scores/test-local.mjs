@@ -20,14 +20,9 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
     patch({phase:'running'})
     press('KeyW');press('ShiftLeft')
     for(let i=0;i<2600&&!game.shift.outcome;i++){
-      const relay=game.shift.relay
-      if(relay){
-        for(let j=0;j<4;j++)for(let n=0;n<3&&relay.connected===j;n++)relay.rotate(j)
-        if(!game.shift.connect())throw Error('Relay not connected')
-      }
-      if(i%5===0&&(follow||game.shift.resets)){
+      if(i%5===0){
         ;(game.message.startsWith('Hold Space')?press:lift)('Space')
-        ;(game.message.startsWith('C now')||game.message.startsWith('C to slide')?press:lift)('KeyC')
+        ;(follow&&(game.message.startsWith('C now')||game.message.startsWith('C to slide'))?press:lift)('KeyC')
       }
       game.render(camera,DT)
     }

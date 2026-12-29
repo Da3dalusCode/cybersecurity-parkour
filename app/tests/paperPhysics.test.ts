@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three'
+import { HANDOUTS } from '../src/content/cytekLayout'
 import { BOXES, SPAWN, VAULTS } from '../src/content/layout'
 import type { Art } from '../src/content/finishes'
 import { createPaperPhysics } from '../src/content/paperPhysics'
 import { createController } from '../src/game/controller'
 
-function setup() {
+function setup(slide=false) {
   const room = new Group()
   const update = createPaperPhysics(room, {
     map: { sheet: [.125, .25, .0625, .125] }, materials: { print: { map: null } },
-  } as unknown as Art)
+  } as unknown as Art,slide?HANDOUTS:undefined,slide?'slide':'vault')
   const mesh = room.children[0] as InstancedMesh
   const frames = () => Array.from({ length: mesh.count }, (_, i) => {
     const m = new Matrix4()
@@ -83,4 +84,22 @@ test('only a nearby vault applies the draft, in the direction of travel and with
     return mid
   }
   for (const direction of [-1, 1]) assert.deepEqual(sample(30, direction), sample(120, direction))
+})
+
+test('only a tabletop slide scatters both sets of handouts and a replay can restore them',()=>{
+  const {update,frames,mesh}=setup(true)
+  const before=frames(), p=new Vector3()
+  assert.equal(mesh.count,8)
+  const pass=(y:number,z:number,action:string)=>{
+    for(let i=0;i<54;i++)update(p.set(271.6+i*.1,y,z),i/60,1/60,action)
+  }
+  pass(.76,31,'run')
+  pass(0,31,'slide')
+  pass(.76,33,'slide')
+  assert.deepEqual(frames(),before)
+  pass(.76,31,'slide')
+  const after=frames()
+  for(const i of [3,7])assert.ok(after[i].elements[13]>before[i].elements[13]+.1)
+  update(p,5,0,'idle',true)
+  assert.deepEqual(frames(),before)
 })

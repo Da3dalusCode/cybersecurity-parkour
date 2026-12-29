@@ -1,4 +1,7 @@
-import {isolate} from './relay'
+import {createController} from '../src/game/controller'
+import {WORLD} from '../src/content/building'
+import {CYTEK_SPAWN} from '../src/content/cytekLayout'
+import {idleInput} from '../src/game/input'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
@@ -172,7 +175,6 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
         button('KeyC',id===1?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:game.message.startsWith('C now')||game.message.startsWith('C to slide'))
       }
       if(game.message.startsWith('Press F')&&!s.stopped)request('yell')
-      if(s.relay)isolate()
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
       tick()
     }
@@ -184,24 +186,30 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
     assert.ok(state().profile.records[id].overtime)
     assert.ok(outfitReady(state().profile,6))
     assert.deepEqual(checkRun(id,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
-    if(id===7)assert.deepEqual(s.scans,['clear','clear','clear','clear'])
+    if(id===7)assert.ok(s.tableSlide)
   },true)
   assert.equal(punches(state().profile),8)
   assert.equal(outfitReady(state().profile,7),true)
 })
 
-test('missed scanners break combos, award no bonus and cannot be retried in place',()=>{
+test('a boardroom slide has to be on the table during the meeting leg and cannot be farmed',()=>{
   const s=new Shift(7)
   s.started=true
-  s.tick(DT,{x:259,y:0,z:10})
-  s.stunt('jump',{x:259,y:0,z:12})
-  const score=s.score
-  s.tick(DT,{x:259,y:0,z:20})
-  assert.equal(s.chain,0)
-  s.tick(DT,{x:259,y:1,z:20})
-  assert.deepEqual(s.scans,['alarm'])
-  assert.equal(s.score,score+75)
+  s.stunt('slide',{x:272,y:.76,z:31})
   assert.equal(s.assignment,false)
+  s.tick(DT,{x:259,y:0,z:10})
+  s.tick(DT,{x:259,y:0,z:31})
+  s.stunt('slide',{x:272,y:0,z:34})
+  s.stunt('slide',{x:275,y:0,z:31})
+  s.stunt('slide',{x:279,y:.76,z:31})
+  assert.equal(s.assignment,false)
+  s.stunt('slide',{x:272,y:.76,z:31})
+  assert.equal(s.assignment,true)
+  const score=s.score
+  s.resetAt([259,0,31])
+  s.stunt('slide',{x:272,y:.76,z:31})
+  assert.equal(s.score,score)
+  assert.equal(s.chain,0)
 })
 
 test('the optional high route awards a deck roll or pauses on a missed landing, and both runs post',t=>{
@@ -213,7 +221,6 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
       let injured=false
       sprint()
       for(let n=0;n<2100&&!s.outcome;n++){
-        if(s.relay)isolate()
         if(s.cutaway)request(route==='direct'?'skip':'high')
         if(s.hurt){
           injured=true
@@ -226,72 +233,63 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
         }
         tick()
       }
-      t.diagnostic([route,s.stop,s.scans.join(', '),s.score,s.elapsed.toFixed(2)].join(' · '))
+      t.diagnostic([route,s.stop,s.lastAction,s.score,s.elapsed.toFixed(2)].join(' · '))
       assert.equal(s.outcome,'success')
       assert.equal(s.deckRoll,route==='roll')
       assert.equal(injured,route==='limp')
       assert.equal(state().profile.foot,0)
-      if(route==='direct')directScore=s.score
+      if(route==='direct'){
+        directScore=s.score
+        const playback=game.tape
+        const remarks=new Set<string>()
+        let sliding=false
+        for(let frame=0;frame<playback.duration*30;frame++){
+          const sample=playback.play(frame/30)
+          if(sample.remark)remarks.add(sample.remark.speaker)
+          if(sample.action==='slide'&&sample.reaction?.tableSlide)sliding=true
+        }
+        assert.ok(sliding)
+        assert.deepEqual([...remarks],['Reception','Analyst','Client meeting'])
+        assert.equal(playback.play(0).remark,undefined)
+      }
       if(route==='roll')assert.ok(s.score>directScore,'A clean high route must pay for the detour.')
       if(route==='limp')assert.ok(s.score<directScore)
-      assert.deepEqual(s.scans,['clear','clear','clear','clear'])
+      assert.ok(s.tableSlide)
       assert.deepEqual(checkRun(7,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
     })
   }
 })
 
-test('the lockdown requires the scanner lanes, four switches and a sprint before the shutter closes',()=>{
-  const skip=new Shift(7)
-  skip.started=true
-  skip.tick(DT,{x:259,y:0,z:10})
-  skip.tick(DT,{x:259,y:0,z:31})
-  assert.equal(skip.gateError,'missed')
-  assert.equal(skip.stop,1)
-
-  patch({profile:readProfile()})
-  visit(7,undefined,(game,tick)=>{
-    const r=game.shift
-    sprint()
-    let isolated=false,missed=false,late=false
-    for(let i=0;i<3300&&!r.outcome;i++){
-      if(r.cutaway)request('skip')
-      if(r.relay){
-        assert.equal(isolated,false)
-        assert.equal(r.scans.filter(v=>v==='clear').length,2)
-        const before=r.elapsed
-        clearInput()
-        tick(180)
-        assert.equal(r.elapsed,before)
-        isolate()
-        isolated=true
-        assert.equal(r.connect(),false)
-        assert.equal(r.remaining,9)
-        tick(542)
-        assert.equal(r.gateError,'late')
-        assert.equal(r.stop,3)
-        late=true
+test('both aisles are walkable from the lift through all five stops without a single stunt',()=>{
+  for(const side of [28.5,34]){
+    const s=new Shift(7)
+    const c=createController(WORLD,e=>s.stunt(e.type,c.frame.position))
+    c.reset(CYTEK_SPAWN)
+    s.started=true
+    const p=c.frame.position
+    const receipts:number[][]=[]
+    for(const [x,z] of [[255.91,2],[255.91,6.6],[259,10],[262.22,14],[262.22,27.5],[259,31],
+      [267,31],[269,side],[279.6,side],[281,31],[281,21.5],[278.9,18.9],[278.9,15],[281,8],[270,8]]){
+      let ticks=0
+      while(Math.hypot(p.x-x,p.z-z)>.16&&!s.outcome){
+        assert.ok(ticks++<480,'stuck at '+p.toArray()+' on the way to '+[x,z])
+        const d=Math.hypot(p.x-x,p.z-z)
+        c.step({...idleInput(),x:(x-p.x)/d,z:(z-p.z)/d},DT)
+        const before=s.stop
+        s.tick(DT,p)
+        if(s.stop>before)receipts.push(s.proof[s.proof.length-1])
       }
-      if(r.gateError){
-        if(!late){
-          assert.equal(r.gateError,'beam')
-          assert.equal(r.stop,1)
-          missed=true
-        }
-        tick(71)
-        sprint()
-      }
-      if(missed&&i%5===0){
-        button('Space',game.message.startsWith('Hold Space'))
-        button('KeyC',game.message.startsWith('C now'))
-      }
-      tick()
     }
-    assert.ok(missed&&isolated&&late)
-    assert.equal(r.alarms,2)
-    assert.equal(r.assignment,false)
-    assert.equal(r.outcome,'success')
-    assert.deepEqual(checkRun(7,r.proof),{score:r.score,ms:Math.round(r.elapsed*1000)})
-    assert.equal(checkRun(7,r.proof.filter(a=>a[1]!==events.indexOf('turn3'))),null)
-    assert.equal(checkRun(7,r.proof.filter(a=>a[1]!==events.indexOf('reset'))),null)
-  })
+    assert.equal(s.outcome,'success')
+    assert.equal(s.stop,5)
+    assert.equal(s.assignment,false)
+    assert.equal(s.moves,0)
+    assert.equal(s.injuries,0)
+    assert.deepEqual(checkRun(7,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
+    assert.equal(receipts.length,5)
+    for(const row of receipts){
+      assert.equal(row[1],events.indexOf('checkpoint'))
+      assert.equal(checkRun(7,s.proof.filter(r=>r!==row)),null,'no missing errands')
+    }
+  }
 })

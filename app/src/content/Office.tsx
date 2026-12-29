@@ -5,7 +5,7 @@ import { architecture } from './architecture'
 import { createFinishes, type Art } from './finishes'
 import { furniture } from './furniture'
 import { lightInterior, groundFurniture } from './lighting'
-import { coworkers } from './staff'
+import { coworkers, type Reaction } from './staff'
 import { southWing } from './wing'
 import { officeVisibility } from './visibility'
 import {createCTO} from './cto'
@@ -55,10 +55,10 @@ export function createGround(art:Art) {
   const cull = officeVisibility(room,workers)
   const door = createCTO(room,art)
   room.add(workers)
-  function update(player: Vector3, time: number, dt: number, still=false) {
+  function update(player: Vector3, time: number, dt: number, still=false, reaction?:Reaction) {
     door(player,dt)
     if(still) return
-    animatePeople(player,time,dt)
+    animatePeople(player,time,dt,reaction,still)
   }
   return {room,cull,update}
 }

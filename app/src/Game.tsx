@@ -86,7 +86,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
       patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:m.scale,
         action:f.action,speed:Math.hypot(f.velocity.x,f.velocity.z),elapsed:game.clock,
         caption:game.caption,performing:game.performing,meters:Math.round(Math.hypot(f.position.x-game.goal[0],f.position.z-game.goal[2])),
-        message:game.message, replayTime:game.tape.time,duration:game.tape.duration,room:game.room}})
+        remark:replay?game.tape.current?.remark:game.reactions.remarkAt(game.clock),message:game.message, replayTime:game.tape.time,duration:game.tape.duration,room:game.room}})
     }
   })
   return <>

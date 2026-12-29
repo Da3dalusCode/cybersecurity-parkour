@@ -1,5 +1,5 @@
 import {CanvasTexture,MeshBasicMaterial,SRGBColorSpace} from 'three'
-import {CYTEK_BOXES,GATES} from './cytekLayout'
+import {CYTEK_BOXES} from './cytekLayout'
 import type {UV} from './geometry'
 
 function sheet(w:number,h:number){
@@ -11,229 +11,179 @@ function sheet(w:number,h:number){
   return {map,c:canvas.getContext('2d')!}
 }
 
-// A shared display atlas keeps all the screens, overhead signs and the view
-// of the neighbouring towers in one draw call.
+// One atlas for the windows, room signs, working displays and client documents.
 export function cytekArt(){
-  const {map,c}=sheet(2048,1024)
+  const {map,c}=sheet(2048,2048)
   const uv:Record<string,UV>={}
-  const mint='#6ef5dc',sky='#8db7e1',ink='#0d2135',amber='#ff9542'
+  const ink='#153540',pine='#14695f',mint='#9ddacf',paper='#fffaf1',ochre='#e4ab52'
   function art(id:string,x:number,y:number,w:number,h:number,bg:string,draw:()=>void){
     c.save();c.translate(x,y)
     c.beginPath();c.rect(0,0,w,h);c.clip()
     c.fillStyle=bg;c.fillRect(0,0,w,h)
     draw();c.restore()
-    uv[id]=[(x+2)/2048,1-(y+h-2)/1024,(w-4)/2048,(h-4)/1024]
+    uv[id]=[(x+2)/2048,1-(y+h-2)/2048,(w-4)/2048,(h-4)/2048]
   }
-  function text(s:string,x:number,y:number,size:number,colour:string){
-    c.font='bold '+size+'px Arial';c.fillStyle=colour;c.fillText(s,x,y)
+  function text(s:string,x:number,y:number,size:number,colour:string,bold=true){
+    c.font=(bold?'bold ':'')+size+'px Arial';c.fillStyle=colour;c.fillText(s,x,y)
   }
-  for(let i=0;i<GATES.length;i++){
-    const slide=GATES[i].move==='slide'
-    art('scan'+i,384*i,0,384,128,slide?'#12478b':'#a63c16',()=>{
-      c.scale(.75,1)
-      const col=slide?'#87e5ff':'#ffe2ac'
-      text('0'+(i+1),29,90,74,col)
-      text(slide?'SLIDE':'JUMP',166,92,76,'#ffffff')
-      c.lineWidth=13;c.strokeStyle=col
-      const dir=slide?1:-1
-      c.beginPath()
-      for(const y of [47,80]){
-        c.moveTo(418,y-dir*10);c.lineTo(449,y+dir*10);c.lineTo(480,y-dir*10)
-      }
-      c.stroke()
-    })
+  function rect(x:number,y:number,w:number,h:number,color:string){
+    c.fillStyle=color;c.fillRect(x,y,w,h)
   }
-  art('office',1536,0,512,128,'#143c46',()=>{
-    text('FADI BASMA',24,65,61,'#fff5e4')
-    text('PRESIDENT   /   XCELTEK',26,102,24,mint)
+  function line(xs:number[],color:string,width:number){
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+    for(let i=0;i<xs.length;i+=2)c.lineTo(xs[i],xs[i+1])
+    c.stroke()
+  }
+  art('review',0,0,1024,576,paper,()=>{
+    rect(0,0,1024,75,pine)
+    text('CYTEK',36,51,36,paper)
+    text('CLIENT SERVICES     /     THIRD QUARTER',466,49,24,paper)
+    text('Quarterly service review',44,164,56,ink)
+    text('Support requests closed',45,236,29,pine)
+    for(let i=0;i<6;i++){
+      const x=50+i*84,h=[113,98,148,127,176,192][i]
+      rect(x,468-h,63,h,i<3?'#b8d6ce':pine)
+      text(['Apr','May','Jun','Jul','Aug','Sep'][i],x+12,503,21,ink)
+    }
+    line([44,468,554,468],ink,3)
+    c.lineWidth=24
+    for(const f of [1,.936]){
+      c.strokeStyle=f===1?'#eedbc4':ochre;c.beginPath();c.arc(795,343,108,-Math.PI/2,(2*f-.5)*Math.PI);c.stroke()
+    }
+    text('94%',737,362,56,ink)
+    text('First response on time',669,508,23,ink)
+    rect(0,561,1024,15,ochre)
   })
-  for(let i=0;i<2;i++)art('dash'+i,i*1024,128,1024,512,ink,()=>{
-    c.fillStyle='#173249';c.fillRect(0,0,1024,82)
-    text('CYTEK',29,58,43,mint)
-    text(i?'SENSOR TELEMETRY':'OPERATIONS   /   NETWORK',238,54,28,'#f6f5ed')
-    text('●   LIVE',858,52,26,mint)
-    for(let j=0;j<25;j++){
-      c.fillStyle='#19344c';c.fillRect(35+j*26,118,1.7,352)
-      if(j<14)c.fillRect(35,118+j*27,624,1.7)
+  art('network',1024,0,1024,576,'#0b2737',()=>{
+    rect(0,0,1024,81,ink)
+    text('CYTEK',34,57,40,paper)
+    text('SECURITY OPERATIONS',245,54,28,mint)
+    text('24 HOURS',823,52,24,paper)
+    for(const [i,metric] of ['Endpoints','Network uptime','Open tickets','Avg. response'].entries()){
+      const x=i*245+27
+      rect(x,111,231,117,'#194456')
+      text(metric,x+17,150,23,'#cee4eb',false)
+      text(['1,294','99.99%','18','9 min'][i],x+17,205,43,i===2?ochre:mint)
     }
-    if(i){
-      for(let line=0;line<4;line++){
-        c.beginPath()
-        for(let k=0;k<147;k++){
-          const y=167+line*82+Math.sin(k*.18)*11+Math.sin(9.4*k+line)*4
-          c.lineTo(36+k*4.18,y+Math.sin(k*2)*42*Math.pow(Math.cos(k*.058+line*6),16))
-        }
-        c.lineWidth=3;c.strokeStyle=[mint,sky,amber,mint][line];c.stroke()
-      }
-    }else{
-      for(let j=0;j<41;j++){
-        const x=345+Math.cos(j*.97)*(90+j*4.7),y=299+Math.sin(j*2.41)*(53+j*3)
-        c.beginPath();c.moveTo(x,y);c.lineTo(345,299)
-        c.lineWidth=2;c.strokeStyle='#4b7a9e';c.stroke()
-        c.fillStyle=j%8?mint:amber
-        c.beginPath();c.arc(x,y,4+j%5,0,Math.PI*2);c.fill()
-      }
-      c.fillStyle='#ffffff';c.beginPath();c.arc(345,299,15,0,Math.PI*2);c.fill()
+    text('Network traffic',34,279,26,paper)
+    for(let j=0;j<5;j++)rect(33,315+j*49,604,1.5,'#416479')
+    for(let j=0;j<2;j++){
+      const points=[]
+      for(let i=0;i<152;i++)points.push(33+4*i,472-j*46-Math.sin(i*.17+j)*13-(18+32*j)*Math.sin(i*5)**4-57*Math.sin(i*.027)**6)
+      line(points,j?mint:'#709fd2',3)
     }
-    for(let j=0;j<3;j++){
-      const y=115+j*125
-      c.fillStyle='#15334a';c.fillRect(690,y,300,110)
-      text(['SENSORS','LATENCY','UPTIME'][j],711,y+36,19,sky)
-      text(['04  /  04','14 ms','99.99%'][j],709,y+88,48,mint)
-      for(let k=0;k<8;k++){
-        const h=12+((k*38+j*5)%29)
-        c.fillStyle=k===7?mint:'#388b8b';c.fillRect(907+k*9,y+88-h,6,h)
-      }
+    for(let i=0;i<5;i++)text(['00','06','12','18','24'][i],36+145*i,545,20,'#bccee1')
+    text('Service health',696,279,26,paper)
+    for(let j=0;j<5;j++){
+      const y=332+48*j
+      text(['Backups','Identity','Monitoring','Email','VPN'][j],696,y,21,paper,false)
+      for(let i=0;i<15;i++)rect(841+10*i,y-19,7,22,i===11&&j===3?ochre:mint)
     }
   })
-  art('city',0,640,2048,384,'#a5c5de',()=>{
-    const g=c.createLinearGradient(0,0,0,384)
-    g.addColorStop(0,'#6b9bc3');g.addColorStop(.62,'#ffebce');g.addColorStop(1,'#f7cda6')
-    c.fillStyle=g;c.fillRect(0,0,2048,384)
-    for(let row=0;row<3;row++)for(let i=0;i<24;i++){
-      const x=i*90-43*row,y=175+row*48+Math.sin(i*7.4+row*5)*69+37*Math.cos(i*4)
-      c.fillStyle=['#b9b9bd','#94a7b6','#688498'][row]
-      c.fillRect(x,y,92,300)
-      c.fillRect(x+11,y-11,23,16)
-      c.fillStyle='#274a652b';c.fillRect(x+64,y,29,305)
-      for(let j=0;j<20;j++){
-        c.fillStyle='#e1f6ff48';c.fillRect(x+1,y+7+j*12,61,7)
-        c.fillStyle='#203d553d';c.fillRect(x+66,y+7+j*12,26,7)
-        if((i+j)%6===0){c.fillStyle='#ffeec4ab';c.fillRect(x+14,y+7+j*12,19,7)}
+  const rooms=['Reception','Print room','Client meeting','Break room','Fadi Basma','Staff library','Operations','Client services']
+  for(const [i,name] of rooms.entries())art('room'+i,i%4*512,576+Math.floor(i/4)*128,512,128,ink,()=>{
+    rect(23,24,7,80,ochre)
+    const size=name.length>13?52:58
+    text(name,52,66,size,paper)
+    text(['WELCOME','COPY & SCAN','BOARDROOM A','STAFF KITCHEN','PRESIDENT','MEZZANINE','CYTEK','OFFICE 5B'][i],55,103,20,mint)
+  })
+  art('brand',0,832,1024,256,ink,()=>{
+    for(let i=0;i<3;i++)line([160+i*22,46+i*26,80+i*22,128,160+i*22,210-i*26],i===0?ochre:mint,18)
+    text('CYTEK',262,202,205,paper)
+  })
+  art('report',1024,832,192,256,paper,()=>{
+    rect(0,0,192,39,ink);text('CYTEK',15,29,24,paper)
+    text('Service report',12,78,22,ink)
+    for(let j=0;j<5;j++)rect(12,95+j*11,j===4?117:167,4,'#adbdc2')
+    for(let j=0;j<7;j++)rect(13+23*j,221,15,-25-j*5,j>4?ochre:pine)
+  })
+  art('directory',1216,832,832,256,'#f3eae0',()=>{
+    text('05',36,163,133,pine)
+    rect(229,34,3,183,ochre)
+    text('Cytek',272,79,43,ink)
+    text('Client services   /   Operations',274,139,32,ink,false)
+    text('Office of the President',274,197,32,ink,false)
+  })
+  art('landscape',0,1088,2048,320,'#f1dbc4',()=>{
+    c.fillStyle='#f8b169';c.beginPath();c.arc(1443,151,99,0,Math.PI*2);c.fill()
+    for(let i=0;i<4;i++){
+      c.beginPath();c.moveTo(0,320)
+      for(let j=0;j<205;j++)c.lineTo(j*10,114+48*i+Math.cos(j*.015+i)*42+Math.sin(j*.044-i)*55+Math.cos(j*.071+i)*19)
+      c.lineTo(2048,320);c.fillStyle=['#d69b79','#8eaeaa','#48776e','#264e52'][i];c.fill()
+    }
+  })
+  art('city',0,1408,2048,640,'#a5c5de',()=>{
+    const g=c.createLinearGradient(0,0,0,640)
+    g.addColorStop(0,'#8cbade');g.addColorStop(.52,'#fff3dd');g.addColorStop(1,'#f1dcbb')
+    c.fillStyle=g;c.fillRect(0,0,2048,640)
+    for(let row=0;row<3;row++)for(let i=0;i<22;i++){
+      const x=i*104-49*row,y=287+row*89+Math.sin(i*7.4+row*5)*80+42*Math.cos(i*4)
+      rect(x,y,104,400,['#cdd6da','#abbfcb','#879da9'][row])
+      rect(x+11,y-13,39,14,'#c8d4da');rect(x+72,y,32,390,'#274a652b')
+      for(let j=0;j<22;j++){
+        rect(x+2,y+7+j*16,66,10,'#e1f6ff68')
+        rect(x+76,y+7+j*16,26,10,'#203d553d')
+        if((i+j)%6===0)rect(x+14,y+7+j*16,19,10,'#ffeec4ab')
       }
+      for(let j=1;j<5;j++)rect(x+j*14,y,2,380,'#47657933')
     }
   })
   return {uv,display:new MeshBasicMaterial({map})}
 }
 
-// Bake carpet tiles, pools of light, edge shadows and route markings once.
-// Coordinates are in floor metres to keep the artwork aligned to collision.
+// Floor finishes, daylight and contact shadows share one texture. Align the
+// shadow of every fixture with the collision inventory, including chair legs.
 export function cytekCarpet(){
   const {map,c}=sheet(1216,1600)
   c.scale(32,32);c.translate(-251,6)
-  const mint='#81e6d9'
-  c.fillStyle='#273748';c.fillRect(251,-6,38,50)
+  function fill(x:number,z:number,w:number,d:number,color:string){
+    c.fillStyle=color;c.fillRect(x,z,w,d)
+  }
+  fill(251,-6,38,50,'#a19e96')
   for(let x=251;x<289;x++)for(let z=-6;z<44;z++){
-    const tiles=z<10?['#577184','#526b80','#526679','#566d7e']:['#415469','#46596a','#40536a','#44556d']
-    c.fillStyle=tiles[Math.abs(x*503+z*947+x*z*3)%4]
-    c.fillRect(x,z,.983,.983)
-    c.fillStyle='#14253315'
-    for(let k=0;k<12;k++){
-      if((x+z)%2)c.fillRect(x+k/12,z,.032,1)
-      else c.fillRect(x,z+k/12,1,.032)
+    const tones=z>15&&z<26&&x>=264&&x<276?['#95a8aa','#a5b5b5','#acb9b9']:['#c7c6bd','#bbbdb7','#c2c4be']
+    fill(x,z,.997,.997,tones[Math.abs(x*503+z*947+x*z*3)%3])
+    for(let k=0;k<14;k++){
+      if((x+z)%2)fill(x+k/14,z,.03,1,'#3434370c')
+      else fill(x,z+k/14,1,.03,'#3434370c')
     }
   }
-  function pool(x:number,z:number,r:number,tint:string){
-    const g=c.createRadialGradient(x,z,0,x,z,r)
-    g.addColorStop(0,tint);g.addColorStop(1,'transparent')
-    c.fillStyle=g;c.fillRect(x-r,z-r,2*r,2*r)
-  }
-  function path(colour:string,width:number,...points:number[]){
-    c.beginPath();c.moveTo(points[0],points[1])
-    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
-    if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke()}
-    else{c.closePath();c.fillStyle=colour;c.fill()}
-  }
-  // Separate the tiled operations bays from the darker inlaid runways.
-  for(const x of [253.7,286.3]){
-    for(let z=12;z<=36;z+=6){
-      c.fillStyle='#14293bbe';c.fillRect(x-1.82,z-2.5,3.64,5)
-      c.strokeStyle='#79a5b1';c.lineWidth=.047;c.strokeRect(x-1.77,z-2.45,3.54,4.9)
-      c.fillStyle=mint;c.fillRect(x-.8,z-2.5,1.6,.1)
-    }
-  }
-  for(const x of [251,289])for(let z=-4;z<44;z+=4)pool(x,z,8,'#d9ecff80')
-  // Sun coming through the bays on the west side. Keep the scanner lanes clear.
-  const light=c.createLinearGradient(251,0,263,0)
-  light.addColorStop(0,'#ffefd7a6');light.addColorStop(1,'#ffefd700')
-  c.fillStyle=light
-  for(let z=-8;z<44;z+=2.5){
-    c.beginPath();c.moveTo(251,z);c.lineTo(263,z+5.7)
-    c.lineTo(263,z+7.92);c.lineTo(251,z+2.22);c.fill()
-  }
-  // Walnut reception and the president's rug keep the warmer daylight.
-  for(const z of [3,6,9,12,15])pool(264,z,2.6,'#e694445e')
-  c.fillStyle='#597a78';c.fillRect(264,1,12,14)
-  c.strokeStyle='#d7ba7f';c.lineWidth=.05;c.strokeRect(264.5,1.5,11,13)
-  for(const x of [265,272])for(const z of [4,12])pool(x,z,5.8,'#ffbe7657')
-  for(const s of [-1,1]){
-    path('#334e5d',.22,259+s*2.06,-4.6,259+s*2.06,10.28,259+s*2.43,10.65,259+s*2.43,12.7)
-    path(mint,.065,259+s*2.06,-4.6,259+s*2.06,10.28,259+s*2.43,10.65,259+s*2.43,12.7)
-  }
-  pool(259,4,5.6,'#ffd69c4a')
-  // A chamfered exclusion zone around the drum. The visible footprint of
-  // the pedestal stops at the inner edge of the illuminated perimeter.
-  c.save();c.translate(270,22.2)
-  for(let i=0;i<4;i++){
-    c.rotate(Math.PI/2)
-    path('#102835',0,-5.24,3.94,-3.94,5.24,3.94,5.24,5.24,3.94,0,0)
-    path('#719eaa',.064,-4.96,4.06,-3.96,5.06,3.96,5.06,4.96,4.06)
-    for(let k=-10;k<=10;k++){
-      const x=k*.34
-      path(k%6?'#577685':mint,.142,x-.11,4.42,x+.11,4.81)
-    }
-    pool(0,3.77,3.95,'#30ebdf86')
-    path(mint,.093,-3.85,4.21,3.85,4.21)
-  }
-  c.restore()
-  // The amber west lane turns into the blue crosswalk. A separate red
-  // strip catches the player leaving the raised deck on the east side.
-  path('#162735cc',0,256.42,12.2,261.58,12.2,261.58,28.6,275.6,28.6,
-    275.6,33.4,258.3,33.4,256.42,31.52)
-  path('#334e68',4,259,12.2,259,30.1,259.9,31,275.55,31)
-  path('#ffd583',.098,256.65,12.2,256.65,29.73)
-  path('#ffd583',.098,261.35,12.2,261.35,28.74)
-  path('#98ddff',.1,256.65,29.73,256.65,31.42,258.41,33.18,275.55,33.18)
-  path('#98ddff',.1,261.35,28.78,275.55,28.78)
-  for(let i=-3;i<=3;i++){
-    const z=20+i*2.32
-    c.fillStyle='#0b1b324a';c.fillRect(256.38,z-.2,5.24,.4)
-    for(const x of [256.75,261.25])pool(x,z,1.45,'#ffbb5250')
-  }
-  path('#98ddff',.14,258.59,29.65,258.59,30.95,259.23,31.59,261.14,31.59)
-  path('#98ddff',.17,260.46,30.98,261.16,31.59,260.46,32.20)
-  path('#10293da6',4.9,281,24,281,8,276.1,8)
-  path('#653945b0',4.04,281,24,281,10.54)
-  path('#ff9a69',.14,278.76,24,278.76,10.26)
-  path('#ff9a69',.14,283.24,24,283.24,10.26)
-  path('#98ddff',.15,281,10.12,281,8.54,280.46,8,279.16,8)
-  path('#98ddff',.17,279.8,7.4,279.1,8,279.8,8.6)
-  for(let z=10.9;z<24;z+=.78){
-    for(const s of [-1,1])path('#ff957c',.093,281+s*2.02,z,281+s*2.22,z+.2)
-  }
-  for(const [i,gate] of GATES.entries()){
-    c.save();c.translate(gate.x,gate.z);c.rotate(-gate.angle)
-    const slide=gate.move==='slide',door=i===3
-    const stripe=slide?'#80e7ff':'#ffb143'
-    const distance=door?3.81:i===2?24-gate.z:6
-    const spread=door?1.55:1.84
-    pool(0,0,3.65,slide?'#268fffaa':'#ff7d36b0')
-    for(const side of [-1,1]){
-      c.fillStyle=stripe
-      c.fillRect(side*spread-.05,-distance,.1,distance+(door?.27:2))
-      for(let k=2.35;k<distance-.5;k+=.86){
-        const end=side*(spread-.19)
-        path(stripe,0,end,-k-.54,end-side*.54,-k,end-side*.54,-k-.29,end,-k-.83)
-      }
-    }
-    // Put the takeoff cue far enough back to clear the beam at a sprint.
-    // On the east side the player first needs to land from the control deck.
-    const cue=i===2?1.82:2.18
-    path(stripe,.155,-spread,-cue,spread,-cue)
-    path('#f5ffff',.054,-spread,-cue-.205,spread,-cue-.205)
-    if(!door){
-      c.translate(0,-3.8);c.rotate(Math.PI)
-      c.fillStyle='#d9eff4ba';c.textAlign='center';c.font='bold 1.35px Arial'
-      c.fillText('0'+(i+1),0,.53)
+  function boards(x:number,z:number,w:number,d:number){
+    c.save();c.beginPath();c.rect(x,z,w,d);c.clip()
+    fill(x,z,w,d,'#a07451')
+    for(let j=0;j<d*5;j++)for(let i=-1;i<=w/2;i++){
+      const tone=['#d2ac84','#d8b592','#deb792','#dbb087','#dcb58e'][Math.abs(i*37+j*73+i*j)%5]
+      fill(x+2*i+j%3*.65,z+j*.2,1.996,.196,tone)
     }
     c.restore()
   }
-  for(const x of [259,281])for(let z=2;z<40;z+=8)pool(x,z,4.8,'#91cbff29')
-  // Contact shadows stay visible on the painted lanes in Performance mode.
+  boards(251,-6,38,7)
+  boards(251,1,13,10.4);boards(276,1,13,18.84)
+  boards(269.35,26.1,19.65,10.1)
+  function rug(x:number,z:number,w:number,d:number,tone:string){
+    fill(x,z,w,d,tone)
+    for(let j=0;j<d*20;j++)fill(x,z+j*.05,w,.019,'#fff9db14')
+    c.strokeStyle='#f1dcc398';c.lineWidth=.026;c.strokeRect(x+.16,z+.16,w-.32,d-.32)
+  }
+  rug(251.4,.35,5.07,6.45,'#859c94')
+  rug(269.87,27.22,9.08,7.6,'#819999')
+  rug(266,5.14,7.88,5.86,'#99aaa0')
+  rug(284.18,0,4.13,4.19,'#a97c63')
+  rug(277.53,39.24,9.94,4.05,'#819a96')
+  c.save();c.transform(1,.33,0,1,0,-82.8)
+  for(let j=0;j<19;j++)for(const [offset,width] of [[0,2.19],[2.29,.84]]){
+    const gradient=c.createLinearGradient(251,0,261,0)
+    gradient.addColorStop(0,'#ffefa997');gradient.addColorStop(1,'#fffada00')
+    c.fillStyle=gradient;c.fillRect(251,-9+j*3.333+offset,10,width)
+  }
+  c.restore()
   for(const b of CYTEK_BOXES){
-    if(b.label==='floor'||b.y-b.h*.5>.25)continue
-    c.shadowColor='#070e22df';c.shadowBlur=b.label==='glass'?4:16
-    c.fillStyle='#07122573';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
+    if(b.label==='floor'||b.y-b.h/2>.3)continue
+    const depth=b.kind==='wall'?1:.78
+    for(let i=1;i<=5;i++){
+      const k=.022*i*i*depth
+      fill(b.x-b.w/2-k,b.z-b.d/2-k,b.w+2*k,b.d+2*k,'#3929190d')
+    }
   }
   return map
 }

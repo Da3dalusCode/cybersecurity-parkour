@@ -90,9 +90,7 @@
 .scoreboard .boost{position:relative;background:#ffce52;color:#19253b;padding:.39em .4em .53em;border-radius:.2em}
 .scoreboard .boost .icon{color:inherit}
 .boost i{position:absolute;left:0;bottom:0;height:.22em;width:100%;background:#ff692e;transform-origin:left}
-.scoreboard .limp,.scans [data-result=alarm]{color:#ff9f86}
-.scans [data-result=clear]{color:#7ff6bc}
-.scans b{font:800 1.13em Barlow}
+.scoreboard .limp{color:#ff9f86}
 .injury{display:flex;align-items:center;justify-content:flex-end;background:linear-gradient(90deg,#06102205 23%,#130d1b78 80%);padding:4vw;pointer-events:auto;overflow:auto}
 .injury section{width:min(46vw,32em);color:var(--ink);background:var(--paper);padding:1.55em;border-radius:.52em;box-shadow:0 18px 70px #090d2599;border-top:.48em solid #ec5736}
 .injury header{display:flex;justify-content:space-between;gap:.5em;text-transform:uppercase;letter-spacing:.085em;font-size:.78em;font-weight:800;color:#475370}
@@ -117,3 +115,8 @@
   .injury h2{font-size:2em}.injury button{padding:.68em}
   .call .speaker{bottom:29%}.call .caption{bottom:2%}
 }
+
+.remark{position:absolute;right:var(--edge);top:max(33%,calc(var(--edge) + 11em));background:#fffdf2;color:var(--ink);border-radius:1em 1em 1em .15em;padding:.58em 1em .72em;border:2px solid #132341;box-shadow:0 3px 0 #13234166;font-weight:700;font-size:1.06em;max-width:27vw;line-height:1.2}
+.remark small{display:block;font-weight:800;font-size:.68em;letter-spacing:.1em;text-transform:uppercase;color:#06605e;margin-bottom:.24em}
+@media(pointer:coarse),(max-width:580px){.remark{font-size:1em;top:calc(var(--edge) + 10em);max-width:39vw;padding:.4em .75em .52em}}
+@media(max-height:500px){.remark{font-size:12px;max-width:31vw;top:calc(var(--edge) + 9.4em)}}

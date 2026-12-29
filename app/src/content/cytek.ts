@@ -1,49 +1,139 @@
-import {Group,Mesh,MeshLambertMaterial,MeshBasicMaterial,PlaneGeometry,type PerspectiveCamera} from 'three'
-import {SetBuilder} from './geometry'
+import {Group,Mesh,MeshLambertMaterial,PlaneGeometry,type PerspectiveCamera,type Vector3} from 'three'
+import {SetBuilder,type UV} from './geometry'
 import {employee} from './staff'
-import {keyboard,monitor,mug,officeChair,pencils,phone,potted,softSeat,stack} from './furniture'
+import {fixture,keyboard,monitor,mug,officeChair,pencils,phone,plant,potted,softSeat,stack,taskChair,worktop} from './furniture'
 import {clock} from './architecture'
-import {elevator} from './elevator'
-import {addLockdown} from './lockdown'
-import {addCytekLab} from './cytekLab'
-import {CYTEK_BOXES,FADI_CALL,GATES} from './cytekLayout'
+import {CYTEK_BOXES,CYTEK_SEATS,HANDOUTS} from './cytekLayout'
+import {FADI_CALL,syllables} from './fadiCall'
 import {cytekArt,cytekCarpet} from './cytekArt'
+import {cytekShell} from './cytekShell'
+import {createPaperPhysics} from './paperPhysics'
 import {fadeShadows} from './lighting'
 import type {Art} from './finishes'
 import type {Shift} from '../game/shift'
+import type {Box} from '../game/types'
 
 const half=Math.PI/2,pi=Math.PI
-const ink='#122635',slate='#30475c',silver='#96a5aa',gold='#deb672',mint='#74efdc',walnut='#965e40'
+const ink='#203640',slate='#405961',gold='#deb672',walnut='#965e40',oak='#c89969',paper='#f2eee5'
 
-// Amplitude of the recorded briefing in 50 ms windows. Drives the jaw
-// even when muted, with no audio analyser or extra render pass.
-const syllables='1015765334421000001464289962235654132100015952994993699875422001333799897579348988520000169555557404454863565200003653112995037799999981454146114999798312532110000000'
-function reception(m:SetBuilder,art:Art){
-  const wall=m.at(263.96,0,8,-half)
-  wall.block(0,2.3,0,14,4.6,.12,ink,'trim')
-  for(let i=-42;i<=42;i++){
-    wall.block(i*.164,2.4,.091,.097,4.22,.087,i%3?'#72442d':'#885236','oak')
+function reception(a:SetBuilder,labels:SetBuilder,art:Art,brand:UV){
+  const w=4.8
+  a.bevel(0,.713,0,w,.094,.94,.033,paper)
+  a.block(0,.346,-.031,w-.116,.641,.82,walnut,'oak')
+  a.block(0,.058,0,w-.18,.115,.82,ink)
+  a.block(0,.151,-.437,w-.16,.019,.015,'#ffe9aa','light')
+  for(let i=-26;i<=26;i++)a.block(i*.087,.407,-.463,.058,.516,.064,oak,'oak')
+  a.bevel(0,.405,-.5,1.69,.453,.073,.026,gold)
+  labels.at(259,.405,3.46,pi).label(0,0,0,1.64,.41,brand)
+  const top=a.at(0,.76,0)
+  monitor(top.at(1.66,0,-.12),art,2)
+  keyboard(top.at(1.66,0,.216),art)
+  phone(top.at(2.137,0,.178,-.26))
+  stack(top.at(-1.415,0,-.034,-.18),art,.042)
+  pencils(top.at(-1.866,0,.153))
+  plant(top.at(-2.167,0,-.06))
+  for(let i=0;i<3;i++){
+    const card=top.at(-1.512+i*.161,.01,-.278,i*.08)
+    card.block(0,0,0,.113,.012,.157,paper)
+    card.at(0,.007,0,0,-half).label(0,0,0,.107,.15,art.signs.badge)
   }
-  for(const y of [.23,4.51]){
-    wall.block(0,y,.112,14,.125,.083,slate,'trim')
-    wall.block(0,y,.16,14,.025,.02,'#ffe3a3','light')
-  }
-  const sign=wall.at(-2.74,2.18,.15)
-  sign.block(0,0,0,4.58,1.41,.092,gold)
-  sign.label(0,0,.054,4.54,1.37,art.signs.cytek)
-  const top=m.at(259,.85,4,pi)
-  stack(top.at(-1.12,0,.09,-.13),art,.052)
-  pencils(top.at(-1.32,0,-.17))
-  const badge=top.at(.99,0,.26,.24)
-  badge.bevel(0,.013,0,.256,.023,.146,.008,'#f7f7ea')
-  badge.block(0,.026,-.049,.243,.003,.027,'#258677')
-  badge.block(-.081,.026,.013,.048,.003,.066,slate)
-  for(let j=0;j<3;j++)badge.block(.028,.026,j*.023-.008,j?.1:.13,.003,.008,ink)
-  top.block(0,-.449,.27,2.67,.484,.27,'#76472f','oak')
-  top.block(0,-.432,.409,1.28,.216,.024,ink)
-  top.block(0,-.432,.422,1.18,.026,.009,gold)
 }
 
+function workstation(a:SetBuilder,b:Box,art:Art){
+  const off=b.label==='analyst'?(b.z===18?-1.64:1.64):0
+  const id=Math.round(b.x+b.z)
+  worktop(a,b.w,b.d,b.h,id%2?1:-1,id%3)
+  const desk=a.at(off,b.h,0)
+  for(const s of [-1,1])monitor(desk.at(s*.327,0,-.15,-s*.16),art,(id+2*s+(s>0?1:0))%4)
+  keyboard(desk.at(0,0,.236),art)
+  mug(desk.at(-.551,0,.223,.42),id%2?'#dfb35a':'#ecebd7')
+  if(off){
+    const end=a.at(-off,.76,0)
+    stack(end.at(.065,0,.081,.21),art,.091)
+    pencils(end.at(-.253,0,-.146))
+    phone(end.at(.348,0,-.052,.32))
+    // A felt pinboard backs just the occupied end of each hot desk.
+    desk.block(0,.182,-.388,1.42,.365,.052,'#69938c','fabric')
+    for(const x of [-.67,.67])desk.block(x,.159,-.392,.036,.392,.081,slate)
+    desk.at(.36,.18,-.417,pi,0,.14).print(0,0,0,.18,.234,art.map.sheet)
+    desk.at(-.32,.18,-.417,pi,0,-.075).print(0,0,0,.281,.165,art.map.postcard)
+  }else{
+    stack(desk.at(.939,0,.138,.18),art,.037)
+    phone(desk.at(-.97,0,-.058,-.27))
+    if(b.w>3)plant(desk.at(1.565,0,-.127))
+  }
+}
+
+function meeting(a:SetBuilder,art:Art){
+  // Keep the centre of the oak table clear between the two place settings.
+  for(const x of [-2.19,0,2.19]){
+    a.bevel(x,.046,0,.77,.078,1.48,.031,ink)
+    a.bevel(x,.382,0,.547,.65,1.16,.037,walnut,'oak')
+    a.block(x,.143,0,.551,.022,1.17,gold)
+  }
+  a.bevel(0,.685,0,6.22,.07,1.88,.029,walnut,'oak')
+  a.bevel(0,.729,0,6.4,.062,2,.026,'#d2a576','oak')
+  for(const s of [-1,1]){
+    a.block(0,.761,.41*s,6.34,.003,.008,'#916841','oak')
+    a.block(0,.695,.97*s,6.29,.012,.013,gold)
+    const edge=a.at(0,.76,s*.692,s===1?0:pi)
+    for(const [i,x] of [-2.25,0,2.25].entries()){
+      const place=edge.at(x,0,0)
+      place.bevel(0,.005,0,.826,.009,.479,.004,'#51635f','fabric')
+      if((i===0)===(s>0)){
+        const pc=place.at(0,.012,-.059,.055)
+        pc.bevel(0,.01,0,.407,.021,.268,.009,'#afb5b5')
+        pc.at(0,.021,-.035,0,-half).print(0,0,0,.368,.131,art.map.keyboard)
+        pc.block(0,.021,.076,.119,.002,.067,'#8f9596')
+        const lid=pc.at(0,.021,-.122,0,-.192)
+        lid.bevel(0,.132,0,.41,.274,.017,.008,ink)
+        lid.print(0,.132,.01,.38,.241,art.map['screen'+(i+1)])
+        lid.block(0,.137,-.011,.047,.043,.008,'#c1c9c7')
+      }else{
+        const notes=place.at(-.09,.012,.007,i*.065-.06)
+        notes.block(0,.012,0,.245,.024,.321,s>0?'#d8a154':'#a9684d')
+        notes.at(0,.0245,0,0,-half).print(0,0,0,.222,.302,art.map.sheet)
+        notes.rod([.208,.009,.09],[.184,.009,-.066],.012,ink)
+      }
+      mug(place.at(.544,.001,-.066,.54),i===1?'#d1a464':paper)
+    }
+  }
+  for(const x of [-1.094,1.094]){
+    a.bevel(x,.763,0,.452,.012,.126,.006,'#715135')
+    a.block(x,.77,0,.368,.004,.096,'#494745')
+    for(const s of [-1,1])a.block(x+s*.156,.775,0,.026,.006,.053,'#ece6d7')
+  }
+}
+
+function galley(a:SetBuilder){
+  a.block(0,.408,0,3.02,.788,.89,'#637c70','oak')
+  a.block(0,.071,0,2.86,.139,.86,ink)
+  a.bevel(0,.858,0,3.2,.104,1.03,.022,paper)
+  for(const s of [-1,1]){
+    const row=a.at(0,0,0,s<0?pi:0)
+    for(let i=-2;i<=2;i++){
+      const front=row.at(i*.588,.459,.445)
+      front.block(0,0,0,.576,.68,.04,'#739589','oak')
+      front.block(0,.218,.036,.169,.022,.036,gold)
+    }
+  }
+  plant(a.at(1.311,.91,.038))
+  const bowl=a.at(-1.192,.91,.046)
+  bowl.can(0,.073,0,.104,.14,'#eed8b6',2.09,24)
+  for(let i=0;i<7;i++)bowl.orb(Math.cos(i)*.108,.15+(i%3)*.026,Math.sin(i)*.108,.133,.13,.13,['#b85034','#b4ad51','#eb9d34'][i%3])
+}
+
+function cases(a:SetBuilder,w:number,h:number){
+  a.block(0,.048,0,w-.113,.096,.641,slate)
+  a.block(0,h/2,0,w-.069,h-.114,.704,walnut,'oak')
+  a.block(0,h-.039,0,w,.078,.807,oak,'oak')
+  const n=Math.round(w/.62)
+  for(let i=0;i<n;i++){
+    const front=a.at(((i+.5)/n-.5)*w,h*.5,.37)
+    front.block(0,0,0,w/n-.016,h-.157,.043,oak,'oak')
+    front.block(0,h*.178,.036,.169,.023,.041,ink)
+  }
+}
 function president(m:SetBuilder,art:Art){
   // The desk, reading lamp and wall behind the chair all face the door.
   const desk=m.at(268.45,0,8,half)
@@ -59,7 +149,6 @@ function president(m:SetBuilder,art:Art){
   monitor(desk.at(-.87,.79,.14,pi+.38),art,2)
   phone(desk.at(-1.19,.79,-.21,pi+.3))
   stack(desk.at(1.21,.79,-.12,.1),art,.095)
-  mug(desk.at(.57,.81,-.23,.4),'#fdf1db')
   pencils(desk.at(-1.34,.79,.26))
   const light=desk.at(.97,.79,.19)
   light.can(0,.02,0,.111,.04,gold)
@@ -96,6 +185,77 @@ function president(m:SetBuilder,art:Art){
   clock(library.at(5.74,2.32,.097))
 }
 
+
+function mezzanine(a:SetBuilder,b:Box,art:Art){
+  const {w,d,h}=b
+  switch(b.label){
+    case 'platform':
+      a.block(0,h/2,0,w,h,d,'#b89773','oak')
+      for(let i=-24;i<=24;i++)a.block(i*.16,1.305,-d/2,.098,2.61,.074,walnut,'oak')
+      a.block(0,h-.103,0,w+.015,.206,d+.024,ink)
+      a.block(0,h-.024,0,w+.026,.048,d+.031,'#d4b994','oak')
+      a.block(0,h-.263,-d/2-.042,w,.028,.048,'#ffdaa0','light')
+      break
+    case 'deckStep':
+      a.block(0,h*.5,0,w,h,d,'#9c856b','oak')
+      a.block(0,h-.035,0,w+.02,.07,d+.012,'#e4c19d','oak')
+      a.block(-.254,h-.075,0,.012,.028,d-.05,'#eed3a1','light')
+      break
+    case 'guard':{
+      const side=a.at(0,0,0,w>d?0:half),length=Math.max(w,d)
+      side.plane(0,.47,0,length,.935,'#bbd7d6','glass')
+      side.block(0,.98,0,length,.082,.108,walnut,'oak')
+      side.block(0,.047,0,length,.094,.094,ink)
+      const count=Math.ceil(length/1.21)
+      for(let i=0;i<=count;i++)side.block(length*(i/count-.5),.49,0,.053,.98,.053,ink)
+      break
+    }
+    case 'library':
+      cases(a,w,.693)
+      a.block(0,1.21,-.344,w,1.04,.084,walnut,'oak')
+      for(const y of [1.23,1.751])a.block(0,y,0,w,.061,d,oak,'oak')
+      for(let i=-3;i<=3;i++)a.block(i*1.017,1.21,0,.074,1.068,d,oak,'oak')
+      for(let i=0;i<6;i++){
+        const shelf=a.at((i-2.5)*1.017,i%2?.695:1.261,.2)
+        for(let j=0;j<8;j++){
+          const book=shelf.at((j-3.5)*.108,0,0)
+          const high=.316+.087*Math.cos(i*j+2)
+          book.block(0,high/2,0,.097,high,.283,[ink,slate,'#91755a','#bab09e'][j%4])
+          book.block(0,high*.762,.146,.074,.022,.017,paper)
+        }
+        if(i%3===1)stack(a.at((i-2.5)*1.017,i%2?1.267:.695,.125),art,.17)
+      }
+      break
+  }
+}
+
+function printRoom(s:SetBuilder,a:SetBuilder,art:Art,b:Box){
+  const {x,z,w,h,d}=b
+  if(b.label==='phone'){
+    const shelf=a.at(0,0,0,half)
+    cases(shelf,d,.887)
+    phone(shelf.at(0,.887,.074,-.12))
+    pencils(shelf.at(-.509,.887,-.128))
+    stack(shelf.at(.387,.887,.103,.27),art,.069)
+    return
+  }
+  if(b.label==='copier'){
+    fixture(a.at(0,0,0,half),{...b,label:'printer',x:0,z:0,w:d,d:w},art)
+    return
+  }
+  if(b.label==='files'){
+    cases(a.at(0,0,0,half),d,h)
+    for(const k of [-3.66,-.76,2.98])plant(a.at(0,h,k))
+    stack(a.at(.08,h,1.64,.3),art,.21)
+    return
+  }
+  if(b.label==='supply'){
+    fixture(a.at(0,0,0,pi),{...b,x:0,z:0},art)
+    return
+  }
+  fixture(s,{...b,x,z},art)
+}
+
 export function createCytek(art:Art){
   const room=new Group(),m=new SetBuilder(),screens=new SetBuilder()
   const {display,uv}=cytekArt()
@@ -109,147 +269,102 @@ export function createCytek(art:Art){
   fadi.mesh.position.set(267.72,0,8)
   fadi.mesh.rotation.y=half
   room.add(fadi.mesh)
-  reception(m,art)
   president(m,art)
-  elevator(m.at(259,0,-6),art,5)
-  m.block(270,5.9,19,38,.2,50,ink,'trim')
-  for(let z=-3;z<=42;z+=5){
-    m.block(270,5.63,z,38,.31,.18,slate,'trim')
-    for(const x of [254,259,264,270,276,281,286]){
-      m.block(x,5.44,z,3.5,.14,.86,'#58636c','trim')
-      m.block(x,5.361,z,3.3,.023,.69,'#fff4de','light')
-    }
-  }
-  for(const x of [251,289]){
-    const side=x===251?1:-1
-    const wall=m.at(x,0,19,side*half)
-    wall.block(0,.31,0,50,.62,.25,slate,'trim')
-    wall.block(0,.65,0,50,.065,.54,silver,'trim')
-    for(let i=-25;i<=25;i+=2.5)wall.block(i,3,.03,.104,5.82,.24,ink,'trim')
-    for(const y of [1.26,4.57])wall.block(0,y,0,50,.07,.16,slate,'trim')
-    screens.at(x-side*6,0,19,side*half).label(0,2,0,94,17.62,uv.city)
-    wall.plane(0,3,0,50,5.7,'#89c8ed','glass')
-  }
-  for(const z of [-6,44]){
-    const wall=m.at(270,0,z,z===44?pi:0)
-    wall.block(0,2.9,-.1,38,5.8,.2,ink,'trim')
-    for(let i=-18;i<=18;i+=2)wall.block(i,2.9,.01,.047,5.8,.04,slate,'trim')
-    if(z===-6)wall.label(0,3,.05,5.8,1.71,art.signs.cytek)
-    for(const x of [-15,0,15])for(const y of [1.4,1.52,4.54]){
-      if(!x&&z===-6)continue
-      wall.block(x,y,.048,4.67,.033,.017,y===1.4?mint:slate,y===1.4?'light':'trim')
-    }
-    if(z===44)for(const x of [-8,8])
-      screens.at(270+x,0,z,pi).label(0,3,.06,8.6,4.3,uv[x>0?'dash0':'dash1'])
-  }
-  m.block(270,4.66,8,12.36,.12,14.38,slate,'trim')
-  for(const z of [4,8,12])m.block(270,4.58,z,4,.04,.47,'#ffebc7','light')
-  screens.at(277,0,8,half).label(0,4.29,0,3.44,.86,uv.office)
-  m.at(270,0,15).label(0,3.33,.15,5.02,1.48,art.signs.cytek)
-  m.at(276.09,0,5.72,half).label(0,1.6,.016,.81,.311,art.signs.fadi)
+  cytekShell(m,screens,uv,art)
+  // Keep furniture in regional batches so the renderer can cull whole
+  // rooms. The tiny labels, contacts and illuminated parts are shared.
+  const regions=Array.from({length:6},()=>m.part({shareDetails:true}))
+  const zone=(x:number,z:number)=>regions[(z<14?0:z<27?2:4)+(x<264?0:1)]
   for(const b of CYTEK_BOXES){
-    const {x,z,w,d,h}=b
-    const a=m.at(x,0,z)
+    const {x,z,w,d,h}=b,base=b.y-h/2
+    const s=zone(x,z),a=s.at(x,base,z)
     switch(b.label){
-      case 'glass':{
-        const span=Math.max(w,d),p=a.at(0,0,0,w>d?0:half)
-        p.plane(0,h/2,0,span,h,'#97cede','glass')
-        for(const y of [.13,1.37,1.47,4.36])p.block(0,y,0,span,y===1.37||y===1.47?.029:.23,.123,slate)
-        for(let j=0;j<=Math.ceil(span/2.5);j++)
-          p.block(span*(j/Math.ceil(span/2.5)-.5),h/2,0,.074,h,.146,ink)
+      case 'reception':reception(a,screens,art,uv.brand);break
+      case 'analyst':case 'pod':case 'private':workstation(a,b,art);break
+      case 'boardroom':meeting(a,art);break
+      case 'signingDesk':{
+        const desk=a.at(0,0,0,half)
+        worktop(desk,d,w,h,1)
+        const top=desk.at(0,h,0)
+        top.block(0,.006,0,1.01,.012,.574,'#486061','fabric')
+        top.rod([.302,.016,.071],[.282,.016,-.116],.014,gold)
+        stack(top.at(-.779,0,.17,.13),art,.069)
+        pencils(top.at(-.93,0,-.227))
+        mug(top.at(.72,0,.118),paper)
         break
       }
-      case 'guard':{
-        const rail=a.at(0,1.4,0,w>d?0:half)
-        for(const i of [-1,0,1])rail.block(i*1.95,.44,0,.087,.88,.1,slate)
-        rail.block(0,.12,0,4,.24,.12,ink)
-        rail.block(0,.9,0,4,.074,.12,silver)
-        rail.block(0,.82,0,4,.028,.071,mint,'light')
-        rail.plane(0,.52,0,4,.67,'#bce1fe','glass')
+      case 'sideboard':{
+        const base=a.at(0,0,0,-half)
+        cases(base,d,h)
+        for(const p of [-2.51,2.51])plant(base.at(p,h,0))
+        for(let j=0;j<4;j++)mug(base.at(.397*j,h,.139),paper)
+        stack(base.at(-1.14,h,0),art,.128)
         break
       }
-      case 'relayStep':
-      case 'relayDeck':
-        a.block(0,h/2,0,w,h,d,slate)
-        a.block(0,h-.031,0,w,.062,d,'#374f62')
-        a.block(-w/2,h-.022,0,.078,.048,d-.04,b.label==='relayDeck'?mint:silver,'light')
-        break
-      case 'platform':
-      case 'deckStep':
-        a.block(0,h/2,0,w,h,d,slate)
-        a.block(0,h-.021,0,w+.002,.045,d+.002,silver)
-        if(b.label==='platform'){
-          for(const s of [-1,1])a.block(0,h+.004,s*2.27,5.94,.007,.17,'#ffb445','light')
-          a.at(0,0,0,pi).label(0,h*.53,2.41,3.82,1.13,art.signs.cytek)
-        }
+      case 'phone':case 'copier':case 'files':case 'sorter':case 'supply':printRoom(s,a,art,b);break
+      case 'sofa':softSeat(a.at(0,0,0,z===6||z===12.8||z>35?pi:0));break
+      case 'lowTable':
+        a.bevel(0,h-.035,0,w,.07,d,.029,oak,'oak')
+        for(const k of [-.706,.706])a.block(k,.17,0,.12,.34,.641,ink)
+        stack(a.at(.126,h,0,.23),art,.048)
+        plant(a.at(-.638,h,0))
         break
       case 'plant':potted(a);break
-      case 'sofa':softSeat(a.at(0,0,0,z>8?pi:0));break
-      case 'scannerDesk':
-      case 'bench':{
-        const span=Math.max(w,d),depth=Math.min(w,d)
-        const p=a.at(0,0,0,w>d?0:half)
-        p.bevel(0,h-.045,0,span,.09,depth,.026,b.label==='bench'?'#bd8967':silver,'oak')
-        for(const s of [-1,1]){
-          p.block(s*(span*.5-.15),h/2,0,.129,h-.07,depth*.87,slate)
-          p.block(0,h-.18,s*(depth/2-.097),span-.21,.19,.14,ink)
-          p.block(0,h-.143,s*(depth/2-.02),span-.31,.023,.031,mint,'light')
-        }
-        p.block(0,h*.47,0,span-.28,h*.67,.14,slate)
+      case 'lunch':fixture(s,b,art);break
+      case 'guest':taskChair(a,2);break
+      case 'backsplash':a.block(0,h/2,0,w,h,d,'#e1d5c0','trim');break
+      case 'island':galley(a);break
+      case 'brewer':case 'uppers':case 'fridge':
+        fixture(s.at(x,0,z,-half),{...b,label:b.label==='brewer'?'counter':b.label,x:0,z:0,w:d,d:w},art)
         break
-      }
-      case 'terminal':
-        a.block(0,.5,0,w*.83,1,d*.78,ink)
-        a.bevel(0,1.16,0,w,.66,d,.043,slate)
-        screens.at(x,1.15,z,x<270?half:-half).label(0,0,.407,.79,.41,uv.dash0)
-        a.block(0,1.47,0,w+.02,.031,d+.014,mint,'light')
-        break
-      case 'operations':
-      case 'console':{
-        const side=b.label==='operations',angle=side?(x<270?half:-half):pi
-        const p=a.at(0,0,0,angle)
-        const width=side?d:w
-        p.block(0,.37,0,width-.07,.71,.91,slate)
-        p.block(0,.753,0,width,.07,1.12,ink)
-        p.block(0,.72,.56,width,.03,.02,mint,'light')
-        for(let i=-1;i<=1;i++){
-          const nx=i*(width/3-.02)
-          p.block(nx,1,0,.09,.43,.09,silver)
-          p.block(nx,1.19,0,1.05,.58,.084,ink)
-          screens.at(x,0,z,angle).label(nx,1.19,.044,1,.50,uv['dash'+(i===0?1:0)])
-          p.at(nx,.792,.26,0,-half).print(0,0,0,.48,.14,art.map.keyboard)
-        }
-        break
-      }
+      case 'library':case 'platform':case 'deckStep':case 'guard':mezzanine(a,b,art);break
     }
   }
-  const syncLockdown=addLockdown(m,screens,uv,room,art)
-  const syncLab=addCytekLab(m,screens,uv,room,art)
-  const beams=GATES.map((g,i)=>{
-    const p=m.at(g.x,0,g.z,g.angle),bar=new SetBuilder()
-    const jump=g.move==='jump',tint=jump?'#ff8138':'#4fdcff'
-    for(const s of [-1,1]){
-      p.block(s*2.1,1.62,0,.32,3.24,.32,ink)
-      p.block(s*2.1,1.56,-.17,.062,2.98,.023,tint,'light')
-      p.block(s*2.1,.17,0,.43,.34,.45,slate)
-      bar.block(s*2.1,3.04,-.178,.235,.235,.026,'#ffffff','light')
+  for(const {x,y,z,facing,id} of CYTEK_SEATS){
+    const chair=zone(x,z).at(x,y,z,facing)
+    if(x>269&&z>28&&z<34)officeChair(chair,'#654f42',true)
+    else taskChair(chair,id)
+  }
+  for(const z of [37.63,40.37]){
+    const rail=m.at(260,0,z)
+    for(let i=0;i<=14;i++)rail.block(i*.5,.466+i*.2,0,.043,.934,.053,ink)
+    rail.at(3.5,2.348,0,0,0,Math.atan(.4)).block(0,0,0,7.611,.076,.098,oak,'oak')
+  }
+  // Only the loose top sheets move. The two report stacks are batched
+  // with the table, well inside its ends and clear of laptops and mugs.
+  for(const {desk,x,z,yaw,height} of HANDOUTS){
+    stack(zone(x,z).at(x,desk.y+desk.h/2,z,yaw),art,height)
+  }
+  const flutter=createPaperPhysics(room,art,HANDOUTS,'slide')
+  const labels={...art.materials,signage:display}
+  for(const [i,region] of regions.entries())room.add(region.finish('Cytek · furniture '+i,art.materials))
+  room.add(m.finish('Cytek · interior',art.materials),screens.finish('Cytek · graphics',labels))
+  const papers=new SetBuilder()
+  papers.at(257.428,.853,30.876,half,-half).label(0,0,0,.265,.353,uv.report)
+  const printout=papers.finish('Client report',labels)
+  papers.at(282.45,.776,31,half,-half).label(0,0,0,.265,.353,uv.report)
+  const contract=papers.finish('Signature copy',labels)
+  mug(papers,'#f7e1bf')
+  const coffee=papers.finish('Fadi’s coffee',art.materials)
+  coffee.rotation.y=-half
+  room.add(printout,contract,coffee)
+  let previousRun:Shift|undefined,previousTime=0,playingBack=false
+  function update(run:Shift,replay:boolean,camera:PerspectiveCamera,reduced=false,time=run.elapsed,
+    player?:Vector3,action='idle',replayTask?:number){
+    const stop=run.cytek?(replay?(replayTask??25)-25:run.stop):0
+    if(player){
+      const reset=run!==previousRun||playingBack!==replay
+      const now=reduced?0:time
+      flutter(player,now,reset?0:Math.max(0,now-previousTime),reduced?'idle':action,reset)
+      previousTime=now
+      previousRun=run
+      playingBack=replay
     }
-    p.block(0,3.16,0,4.48,.25,.33,ink)
-    screens.at(g.x,0,g.z,g.angle+pi).label(0,i===3?3.45:3.08,i===3?.422:.178,2.65,.662,uv['scan'+i])
-    for(const y of jump?[.33,.61]:[1.1,1.38,1.66,1.94,2.22]){
-      bar.block(0,y,0,3.91,.045,.049,'#ffffff','light')
-      for(const s of [-1,1])p.block(s*1.931,y,0,.122,.15,.15,silver)
-    }
-    const light=new MeshBasicMaterial({color:tint})
-    const scanner=bar.finish('Scanner '+i,{...art.materials,light})
-    scanner.position.set(g.x,0,g.z);scanner.rotation.y=g.angle
-    room.add(scanner)
-    return {light,tint,scanner}
-  })
-  room.add(m.finish('Cytek · interior',art.materials),screens.finish('Cytek · displays',{...art.materials,signage:display}))
-  function update(run:Shift,replay:boolean,camera:PerspectiveCamera,reduced=false,time=run.elapsed){
-    syncLab(run,reduced)
-    syncLockdown(run,replay,reduced,time)
+    printout.visible=stop<2
+    contract.visible=stop===2
+    coffee.visible=stop!==4
+    if(stop===5)coffee.position.set(268.22,.79,7.43)
+    else coffee.position.set(283.106,1.028,8)
     fadi.detail(camera.position.distanceToSquared(fadi.mesh.position))
     const calling=run.cytek&&run.cutaway>0&&!replay
     const t=calling?FADI_CALL-run.cutaway:time
@@ -259,11 +374,6 @@ export function createCytek(art:Art){
     const nod=reduced?0:.015*Math.sin(2.6*t)+open*.003
     fadi.look.rotation.set(-.035+nod,-.08+nod*.76,-.113+nod*.55)
     fadi.lids.scale.y=1-.94*Math.max(0,1-Math.abs(t%3.64-1.85)*10)
-    beams.forEach(({light,tint,scanner},i)=>{
-      const state=replay?undefined:run.scans[i]
-      scanner.visible=state!=='clear'&&!(i===3&&!run.cytek)
-      light.color.set(state==='alarm'?'#ff3246':tint)
-    })
   }
   return {room,update}
 }

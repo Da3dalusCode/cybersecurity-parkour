@@ -1,5 +1,6 @@
 import {Bone, Group, MathUtils, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3} from 'three'
 import {Tailor, blend, type Skin, type Point} from '../character/modelMesh'
+import {reactionTrack,type Reaction} from './staffReactions'
 
 // The front-row coworkers have individually skinned faces, hands and garments.
 // The seated pose is their bind pose. Coordinates are centimetres relative to the chair.
@@ -593,36 +594,56 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
   scene.add(root)
   let follow=0
   let gaze=reader?-.095:-.31
-  function react(target:Vector3,time:number,dt:number){
+  const response=reactionTrack({x,y,z,id,facing:rest})
+  function react(target:Vector3,time:number,dt:number,reaction?:Reaction,reduced=false){
     const dx=target.x-x,dz=target.z-z
     const delta=Math.atan2(dx,dz)-rest
     const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
+    const pose=response(turn,time,reaction,reduced)
+    const focus=pose?.focus??0,jolt=pose?.jolt??0
+    const yaw=pose?.yaw??0,tilt=pose?.tilt??0,lean=pose?.lean??0
     // She glances up from the memo when he reaches the cubicle. The typist
     // stays on his keyboard and reacts with a delayed sidelong look.
     const weight=clamp((13.7-dx*dx-dz*dz)/5.4)*clamp((2.41-Math.abs(turn))/.79)*(reader?1:.81)
     const alpha=1-Math.exp(-Math.min(.08,dt)*4.3)
     follow+=(weight-follow)*alpha
-    gaze+=(MathUtils.lerp(reader?-.095:-.31,MathUtils.clamp(turn,-.88,.88),follow)-gaze)*alpha
+    const watch=MathUtils.lerp(reader?-.095:-.31,MathUtils.clamp(turn,-.88,.88),follow)
+    const alert=focus>0?1-Math.exp(-Math.min(.08,dt)*(4.3+25*focus)):alpha
+    gaze+=(MathUtils.lerp(watch,yaw*.86,focus)-gaze)*alert
     const phase=time+(reader?0:1.73)
     const inhale=Math.sin(phase*2.36)
     const blink=clamp(Math.abs(((phase+.34)%3.66)-2.71)*13)
     const nod=.012*inhale+.015*Math.sin(phase*1.62)
-    bones.chest.rotation.x=(reader?.037:.101)+inhale*.006-(reader?.042:.017)*follow
-    bones.chest.rotation.y=.053*gaze
-    pivot.rotation.set((reader?.292:.082)-(reader?.315:.136)*follow+nod,gaze-.03*Math.sin(phase*1.1),reader?.032-.094*follow:-.019,'YXZ')
-    if(reader)bones.memo.rotation.x=.084*follow+.023*Math.sin(phase*1.4)
+    bones.chest.rotation.x=(reader?.037:.101)+inhale*.006-(reader?.042:.017)*follow-lean
+    bones.chest.rotation.y=.053*gaze+.14*yaw*focus
+    bones.chest.rotation.z=tilt*.33
+    const pitch=(reader?.292:.082)-(reader?.315:.136)*follow+nod
+    pivot.rotation.set(MathUtils.lerp(pitch,pose?.pitch??0,focus)+lean*.66,
+      gaze-.03*Math.sin(phase*1.1),(reader?.032-.094*follow:-.019)+tilt,'YXZ')
+    // The memo and both hands share a pivot on the line between the elbows.
+    // Bring the whole page up as a shield, then peek over the top edge.
+    const paper=reader?.084*follow+.023*Math.sin(phase*1.4)-.39*jolt-.2*(pose?.raise??0):0
+    if(reader)bones.memo.rotation.x=paper
     const scan=reader?.19*Math.sin(phase*3.71):.1*Math.sin(phase*1.87)
-    look.value.set(scan*(1-follow)+1.26*MathUtils.clamp(turn-gaze,-1,1)*follow,follow*.58-(reader?.51:.19))
+    const idle=scan*(1-follow)+1.26*MathUtils.clamp(turn-gaze,-1,1)*follow
+    look.value.set(MathUtils.lerp(idle,MathUtils.clamp(yaw-gaze,-.88,.88),focus),
+      MathUtils.lerp(follow*.58-(reader?.51:.19),-(pose?.pitch??0),focus))
     for(const side of ['r','l']){
       const s=side==='r'?-1:1
-      bones[side+'lid'].scale.y=.072+(.71+.16*follow)*blink
-      bones[side+'brow'].position.y=.1348+(s<0?.005:.001)*follow
-      bones[side+'elbow'].rotation.x=reader?.013*inhale+.067*follow:-.001+.002*inhale
+      const lift=pose&&(pose.spread||s===pose.side)?pose.raise:0
+      bones[side+'lid'].scale.y=.072+(.71+.16*follow+.15*focus)*Math.min(blink,1-(pose?.blink??0))
+      bones[side+'brow'].position.y=.1348+(s<0?.005:.001)*follow+.008*jolt+focus*(s<0?.006:.002)
+      const elbow=bones[side+'elbow']
+      if(reader)elbow.rotation.x=paper
       if(!reader) {
         const tap=phase*14.32+s*6.4
-        bones[side+'wrist'].rotation.x=.003-.004*Math.sin(tap)
+        elbow.rotation.set(-.001+.002*inhale-.12*jolt-lift,s*.14*lift,
+          -s*(pose?.spread??0)+(lift&&pose?pose.wave:0),'ZXY')
+        bones[side+'wrist'].rotation.set(.003-.004*Math.sin(tap)-.24*lift,s*.15*lift,
+          lift&&pose?pose.wave*.55:0)
         for(let j=0;j<4;j++){
-          bones[side+'digit'+j].rotation.x=-.137*(1+Math.sin(tap+j*2.38))
+          const curl=-.137*(1-focus)*(1+Math.sin(tap+j*2.38))
+          bones[side+'digit'+j].rotation.set(curl-.42*lift,s*(j-1.5)*.055*lift,0)
         }
       }
     }

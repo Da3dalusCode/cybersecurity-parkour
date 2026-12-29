@@ -1,11 +1,13 @@
 import {Group,Vector3} from 'three'
 import type {Art} from './finishes'
-import {ATTENDEES,DAIS,MEETING,STAFF} from './layout'
+import {OFFICE_SEATS} from './officeSeats'
 import {deskActor} from './colleagues'
 import type {Point} from '../game/types'
 import {Figure,dye,type Ring,type Sweep} from './staffSculpt'
 import {fadiSuit} from './fadiSuit'
 import {portrait,team,feminine} from './staffFaces'
+import {reactionTrack,type Reaction,type Seat} from './staffReactions'
+export type {Reaction,Seat} from './staffReactions'
 
 function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
   const {skin,shirt,accent}=team[id]
@@ -284,35 +286,39 @@ export function employee(id:number,art:Art){
   return {...actor,id}
 }
 
-type Actor=ReturnType<typeof employee>&{facing:number}
 export function coworkers(scene:Group,art:Art) {
+  return seatedTeam(scene,art,OFFICE_SEATS)
+}
+
+type Actor=ReturnType<typeof employee>&{facing:number;react:ReturnType<typeof reactionTrack>}
+const sides=[-1,1]
+export function seatedTeam(scene:Group,art:Art,seats:Seat[]) {
   const actors:Actor[]=[]
   const foreground:ReturnType<typeof deskActor>[]=[]
-  function place(x:number,y:number,z:number,facing:number,id:number) {
+  for(const seat of seats){
+    const {x,y,z,facing,id}=seat
+    if(id<2){
+      foreground.push(deskActor(scene,x,y,z,facing,id))
+      continue
+    }
     const actor=employee(id,art)
     actor.mesh.position.set(x,y,z)
     actor.mesh.rotation.y=facing
     actor.look.rotation.order='YXZ'
     scene.add(actor.mesh)
-    actor.detail(x*x+(z-12.5)**2)
-    actors.push({...actor,facing})
+    actors.push({...actor,facing,react:reactionTrack(seat,seats)})
   }
-  for(const [x,z,s,id] of MEETING)place(x,DAIS,z,s*Math.PI/2,id)
-  for(const [x,y,z,id] of ATTENDEES)place(x,y,z,Math.PI,id)
-  place(18.97,.371,-12.14,Math.PI,10)
-  for(const [x,z,s,id] of STAFF) {
-    if(id<2)foreground.push(deskActor(scene,x,0,z,s*Math.PI/2,id))
-    else place(x,0,z,s*Math.PI/2,id)
-  }
-  const update=(target:Vector3,time:number,dt:number)=>{
-    for(const react of foreground)react(target,time,dt)
+  const update=(target:Vector3,time:number,dt:number,reaction?:Reaction,reduced=false)=>{
+    for(const react of foreground)react(target,time,dt,reaction,reduced)
     const ease=1-Math.exp(-Math.min(dt,.06)*5)
-    for(const {mesh,look,lids,glance,right,left,facing,id,detail,spine,fingers} of actors){
+    for(const {mesh,look,lids,glance,right,left,facing,id,detail,spine,fingers,react} of actors){
       const dx=target.x-mesh.position.x,dz=target.z-mesh.position.z
       const dist=dx*dx+dz*dz
       detail(dist)
       const a=Math.atan2(dx,dz)-facing
       const angle=Math.atan2(Math.sin(a),Math.cos(a))
+      const pose=react(angle,time,reaction,reduced)
+      const focus=pose?.focus??0,jolt=pose?.jolt??0,yaw=pose?.yaw??0
       const near=Math.max(0,1-dist/37)
       const interest=near*Math.max(0,Math.min(1,2.4-Math.abs(angle)))*(id===7?.34:id===2?.64:1)
       const meeting=id>=6&&id<=9,phone=id===2,coffee=id===10
@@ -321,27 +327,44 @@ export function coworkers(scene:Group,art:Art) {
       const follow=Math.min(.73,Math.max(-.73,angle))*interest
       const watch=work*(1-interest)+follow*(phone?.06:.79)
       const breath=Math.sin(1.53*time+id*1.7)
-      spine.rotation.x=.011*breath+(meeting?.031:.012)
-      spine.rotation.z=.018*Math.sin(id)+.008*Math.sin(.93*time+id)
-      spine.rotation.y+=((phone?.012:.021*Math.cos(id))+follow*.049-spine.rotation.y)*ease
-      look.rotation.y+=(watch+.02*Math.sin(.92*time+id)-look.rotation.y)*ease
-      look.rotation.x+=(down-(down+.061)*interest+.018*Math.sin(time*1.65+1.7*id)-look.rotation.x)*ease
-      look.rotation.z+=(.032*Math.sin(time*1.3+1.1*id)+interest*.047*Math.sign(angle)-look.rotation.z)*ease
+      const lean=(pose?.lean??0)*(phone?.17:coffee?.63:1)
+      const alert=focus>0?1-Math.exp(-Math.min(dt,.06)*(5+focus*25)):ease
+      const tilt=(pose?.tilt??0)*(phone?.11:1)
+      spine.rotation.x=.011*breath+(meeting?.031:.012)-lean
+      spine.rotation.z=.018*Math.sin(id)+.008*Math.sin(.93*time+id)+tilt*.37
+      const rotate=(phone?.012:.021*Math.cos(id))+follow*.049+(phone?0:.18)*focus*yaw
+      spine.rotation.y+=(rotate-spine.rotation.y)*alert
+      const pitch=down-(down+.061)*interest+.018*Math.sin(time*1.65+1.7*id)
+      const aim=focus*(phone?.12:1)
+      look.rotation.y+=((watch+.02*Math.sin(.92*time+id))*(1-aim)+aim*yaw*.86-look.rotation.y)*alert
+      look.rotation.x+=(pitch*(1-aim)+aim*(pose?.pitch??0)+lean*.72-look.rotation.x)*alert
+      look.rotation.z+=(.032*Math.sin(time*1.3+1.1*id)+interest*.047*Math.sign(angle)+tilt-look.rotation.z)*alert
       const beat=(time+id*1.39)%(3.75+.1*(id%5))
-      lids.scale.y=1-.94*Math.max(0,1-Math.abs(beat-1.68)*11)
+      lids.scale.y=1+.09*focus-.94*Math.max(0,1-Math.abs(beat-1.68)*11,pose?.blink??0)
       const scan=.145*Math.sin(time*2.8+id)
       const glanceTo=interest*Math.max(-.88,Math.min(.88,angle-look.rotation.y))+(1-interest)*scan
-      glance.x+=(glanceTo-glance.x)*ease*1.7
-      glance.y+=(interest*.35-.11-glance.y)*ease
+      const glanceAt=Math.max(-.81,Math.min(.81,yaw-look.rotation.y))
+      glance.x+=(glanceTo*(1-focus)+glanceAt*focus-glance.x)*Math.min(1,alert*1.7)
+      glance.y+=((interest*.35-.11)*(1-focus)-focus*(pose?.pitch??0)-glance.y)*alert
       if(coffee){
-        left.rotation.x=right.rotation.x=-.06*Math.sin(time*.78)
+        // Equal rotations keep both hands on the mug.
+        left.rotation.x=right.rotation.x=-.06*Math.sin(time*.78)-jolt*.19
       }else{
         const action=meeting?.0015:.007
-        if(!phone) right.rotation.x=-action*(.5+.5*Math.sin((meeting?2:19)*time+id))
-        left.rotation.x=-action*(.5+.5*Math.sin((meeting?1.6:15)*time+id*3))
-        if(id===7)left.rotation.y=.035+.047*Math.sin(time*6+id)
+        for(const side of sides){
+          if(phone&&side<0)continue
+          const arm=side<0?right:left
+          const writing=id===7&&side>0
+          const tap=side<0?(meeting?2:19)*time+id:(meeting?1.6:15)*time+id*3
+          const lift=pose&&(pose.spread||side===pose.side)?pose.raise:0
+          // Keep each elbow planted. Lift the hand clear of the desk before
+          // fanning outward, away from the chin and nearby monitor.
+          arm.rotation.set(-action*(.5+.5*Math.sin(tap))-lift-jolt*(writing?.06:.11),
+            writing?.035+.047*Math.sin(time*6+id):side*lift*.09,
+            -side*(pose?.spread??0)+(lift&&pose?pose.wave:0),'ZXY')
+        }
         if(dist<60)for(let k=0;k<fingers.length;k++){
-          fingers[k].rotation.x=-.104*(1+Math.sin(time*(13+k%2)+k*2.2+id))
+          fingers[k].rotation.x=-.104*(1-focus)*(1+Math.sin(time*(13+k%2)+k*2.2+id))
         }
       }
     }

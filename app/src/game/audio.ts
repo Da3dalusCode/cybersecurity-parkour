@@ -32,7 +32,7 @@ class OfficeAudio {
       const ctx=this.ctx
       this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing'].map(async id=>{
         try{
-          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=2':''))
+          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=3':''))
           if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
         }catch{ /* Captions remain visible if audio can't load. */ }
         return null
@@ -143,10 +143,6 @@ class OfficeAudio {
     this.cue(1290,180,.073,.49,0,true)
     this.cue(185,53,.18,.5,.03)
     this.cue(760,155,.48,.18,.16)
-  }
-  scan(clear:boolean){
-    if(clear)this.consoleKey()
-    else for(const dt of [0,.16])this.cue(275,132,.135,.23,dt)
   }
   memo(){this.cue(2700,6500,.22,.22,0,true);this.cue(1120,1740,.12,.09,.02)}
   errand(id:number) {

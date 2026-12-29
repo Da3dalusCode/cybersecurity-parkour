@@ -24,7 +24,7 @@ Choose **Start shift** or press **Enter**. The timer starts when you move. The s
 
 Run within arm’s reach of the steaming takeaway cup on an espresso cart for 25% more speed for five seconds. Each floor has one cart, a step off the main route. Cups disappear when collected and stay gone across resets. The kitchen stop still serves a fresh mug on the second lap.
 
-**Landing practice** starts on the Cytek observation deck. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. Finish a shift to clear the limp, or choose care from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. The injury carries over through restarts. Recovery uses the shift clock.
+**Landing practice** starts on the Cytek library mezzanine. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. Finish a shift to clear the limp, or choose care from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. The injury carries over through restarts. Recovery uses the shift clock.
 
 Try **Rooftop AC units** to practice mantling. Move toward the first unit and hold Jump. Release forward once Andrew grabs the lip. Sprint across the top and jump just before the far edge to clear the 3.94 m gap. The same grab works on solid desks, counters, crates and equipment with space to stand. Screens, rails and thin dividers cannot support a mantle.
 
@@ -52,13 +52,15 @@ On a touchscreen, drag the left stick to move and push it to the edge to sprint.
 1. **Morning rounds** takes you from the sales floor through the copy room and kitchen to the meeting and back to your desk. Jump from the top step onto the conference table. Slide under the standing desk on the way home.
 2. **South wing** runs through reception, training, the recording balcony and dispatch. Slide under the equipment stand and scan the shipment.
 3. **Sam’s robot** starts in the executive gallery. Step into the circle by the prototype. Sam calls for help from his private office at the back of the floor. The call pauses the clock and Space skips it. Chase the prototype through the three power stations. Get within three metres and press F or tap Yell to trigger the voice override. The game uses a button input and never requests the microphone.
-4. **Cytek lockdown** starts with a breach alert from Xceltek president Fadi Basma. Hold Jump to clear the orange lasers and slide under the blue ones. Climb to the control deck. Tap the switches or press **1–4** to rotate the wires and route the signal to the shield. The clock pauses until you press **Enter** or choose **Start 9s sprint**. Run off the deck, jump the east scanner and slide under the shutter before it seals Fadi’s office. An alarm restarts the current leg. Each gate pays 200 points once, containment pays 400 and finishing without an alarm or reset pays another 500.
+4. **The client report** starts with a call from Fadi Basma at Cytek reception. Pick up the report at the copier, get the client's signature in the boardroom, grab a coffee in the kitchen and deliver both to Fadi. You can walk the whole route. For the 500-point challenge, jump onto the conference table and slide across it during the meeting.
 5. **On the roof** starts near the outdoor lunch tables. Take the steps to the weather mast, climb the exchanger, slide under the pipes, read the meter and get back to the elevator.
 6. **Server room** takes you into a shaking data center. Check the cluster, confirm replication and return the spare host to service. At the migration console, choose three batches with **1** and **2**, undo with **Z** and confirm with **Enter**. Tap the on-screen controls on mobile. Aim for equal load, then get to the last console to verify it. **Reduce motion** disables the shaking.
 
-During Fadi’s call, press **H** or tap **High route** to take a detour after the first scanner. Follow the markers up the stairs, take the memo, sprint off the deck and hold C in the air. A clean roll within five seconds of the pickup earns 1,500 extra points. Release C before sliding under the blue beam. Skip the call or let it finish for the direct route.
+During Fadi’s call, press **H** or tap **Library route** for a detour after the copier. Follow the stairs, take the memo, sprint off the mezzanine and hold C in the air. A clean roll within five seconds of the pickup earns 1,500 extra points. Release C before the table slide. Skip the call or let it finish for the direct route.
 
-**Next shift** or Enter continues the campaign. All eight shifts, including the bonus runs, are available from **Choose shift** immediately. The title screen selects your first unfinished shift when you return. Close-ups, the Cytek control panel and the migration planner pause the timer. Press Space or tap Skip during a close-up to get moving again.
+In the front office, South wing and Cytek, people react to nearby stunts and yells. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
+
+**Next shift** or Enter continues the campaign. All eight shifts, including the bonus runs, are available from **Choose shift** immediately. The title screen selects your first unfinished shift when you return. Close-ups and the migration planner pause the timer. Press Space or tap Skip during a close-up to get moving again.
 
 ## Bonus runs and progression
 
@@ -80,7 +82,7 @@ The overlay shows bones in turquoise, joint limits in gold, body collision capsu
 - The browser constructs the office and skinned characters locally. The geometry and movement controller share a layout in metres. The gameplay clock advances at 60 Hz, with two collision substeps. Traversal curves drive the root across furniture. Blended poses, limb IK, stance locks and inertial corrections drive the skeleton.
 - Impact reactions use constrained body segments and localized forces anchored to the player controller. Contact uses simplified shapes. The solver does not simulate individual clothing vertices or every finger against the room.
 - Auto graphics adapts resolution. Performance disables the lens pass and live shadows and uses lower resolution. Quality favors detail. Reduce motion cuts impact shake and speed zoom.
-- Six local MP3s provide Andrew’s three takes of “CYBERSECURITY!”, Sam’s call for help, Fadi’s breach alert and the successful rebalance announcement. The browser mixes dialogue and effects using Web Audio. Playback needs no API key or voice service.
+- Six local MP3s provide Andrew’s three takes of “CYBERSECURITY!”, Sam’s call for help, Fadi’s phone call and the successful rebalance announcement. The browser mixes dialogue and effects using Web Audio. Playback needs no API key or voice service.
 - The menu illustration in `app/public/desk-vault.webp` is separate from the real-time game. The reference photographs are not distributed.
 
 ## Hosting

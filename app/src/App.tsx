@@ -153,9 +153,9 @@ function Result(){
       <span><small>Score</small><b>{r.score.toLocaleString()}</b></span><span><small>Time</small><b>{timeText(r.elapsed)}</b></span>
       <span><small>Best chain</small><b>×{r.longest}</b></span>
     </div>
-    {r.deckRoll&&<div className="deck-win">✓ High route · Deck roll +{DECK_BONUS} pts</div>}
+    {r.deckRoll&&<div className="deck-win">✓ Library roll +{DECK_BONUS} pts</div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
-    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.assignment?'“I was going to open that for you.”':'“Well, the alarms work.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
       {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
       {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' stops. '+(r.overtime?'Each memo adds one second.':'Try the desks to cut your time.')}</p>
@@ -185,7 +185,7 @@ function Paper(){
     return ()=>el.close()
   },[])
   const title=panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
-    phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.cytek?'Breach contained':shift.robot?'Robot offline':'Shift complete':'Time’s up'
+    phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.cytek?'Report delivered':shift.robot?'Robot offline':'Shift complete':'Time’s up'
   return <dialog ref={ref} id="paper" className={panel==='shifts'||panel==='lift'?'picker':phase==='result'&&!panel?'result':''} onCancel={e=>e.preventDefault()} aria-label={title}>
     <div className="paper-top"><small>{panel?'Xceltek  /  Staff handbook':lab?'Movement lab':shift.roam?'Free roam':shift.config.name}</small>
       <Circle icon="close" label="Close" click={escapeMenu}/></div>

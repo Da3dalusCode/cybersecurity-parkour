@@ -5,13 +5,15 @@ import {applyGesture} from '../character/gesture'
 import {createImpacts} from '../character/impacts'
 import {SPAWN,VAULTS,WING_TASKS,TASKS} from '../content/layout'
 import {arrived} from './arrival'
-import {DECK_BONUS,FADI_CALL,GATES,toGate} from '../content/cytekLayout'
+import {FADI_CALL} from '../content/fadiCall'
+import {DECK_BONUS,BOARDROOM,onTable} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
 import {createController} from './controller'
 import {sound,shouts} from './audio'
 import {Chase,heading,clearance} from './camera'
 import {clearInput,readInput,idleInput,look} from './input'
 import {TRIALS} from './lab'
+import {Reactions} from './reactions'
 import {Tape,securityView} from './replay'
 import {robotAt,SAM_CALL} from './robotRoute'
 import {makeWaterBottle} from '../character/motionCup'
@@ -28,6 +30,7 @@ export class Engine {
   readonly impacts=createImpacts(this.avatar.root,this.avatar.bones,BOXES)
   readonly controller=createController(BOXES,event=>this.handle(event),()=>this.robot)
   readonly frame=this.controller.frame
+  readonly reactions=new Reactions()
   readonly chase=new Chase()
   tape=new Tape(this.avatar)
   shift=state().shift
@@ -62,6 +65,7 @@ export class Engine {
   // A restart replaces run data without rebuilding the office, rig, shadow maps
   // and GPU programs, so replay -> next shift has the same cost as a reset.
   restart(){
+    this.reactions.reset(true)
     this.shift=state().shift
     if(this.area===6)this.shift.water=0
     this.lab=state().lab
@@ -130,23 +134,22 @@ export class Engine {
     const stalled=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<1.6 && this.frame.grounded && this.shift.started
     if(this.shift.cytek){
       if(this.shift.waypoint){
-        if(this.shift.detour===0)return 'High route · Head to the stairs.'
-        if(this.shift.detour===1)return 'Grab the deck memo. Sprint off the edge.'
+        if(this.shift.detour===0)return 'Take the stairs to the library.'
+        if(this.shift.detour===1)return 'Grab the memo at the top.'
         if(this.frame.action==='fall')return slide+' now to roll for '+DECK_BONUS+' pts!'
-        return this.frame.grounded&&this.frame.position.y>2?'Sprint off the edge. Roll as you land.':'Back to the scanner lane.'
+        return this.frame.position.y>2?'Sprint off the edge. Roll as you land.':'Head for the boardroom.'
       }
-      const i=this.shift.stop-1,g=GATES[i]
-      if(!g)return this.shift.goal.hint
-      const d=toGate(g,this.frame.position)
-      if(this.shift.scans[i]||d<0)return ['Vault the desk to reach the crosswalk.','Up the stairs to the control panel.','Turn into the office. Get ready to slide.','Deliver the report to Fadi.'][i]
-      if(i===2&&z>21.5&&this.frame.position.y>.5)return 'Sprint off the deck. Jump the orange beam next.'
-      // Let the roll finish and the runner turn before asking for a new press.
-      if(i===1&&this.shift.detour>=3&&
-        (this.frame.action==='roll'||!sliding&&this.frame.velocity.x<4&&d>2))
-        return 'Release '+slide+' for the next beam.'
-      const pace=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)
-      if(d<Math.max(1.22,pace*.565))return g.move==='jump'?'Hold '+jump+' to clear the beam!':slide+' now to duck the beam!'
-      if(i===3)return 'Slide under the closing shutter!'
+      if(index===27){
+        if(sliding)return ''
+        if(!this.shift.tableSlide&&this.frame.grounded&&onTable(this.frame.position))return touch?'Slide now for the table bonus!':'C now to slide across the table!'
+        const ahead=BOARDROOM.x-BOARDROOM.w/2-x
+        if(ahead<0)return 'Take the report to the client.'
+        // After a library landing, let the runner turn into the room before
+        // asking for a jump. A jump while still turning carries into a chair.
+        const linedUp=this.frame.velocity.x>3.4||!this.frame.grounded||ahead<1.1
+        if(linedUp&&ahead<3.65&&Math.abs(z-BOARDROOM.z)<1.2&&this.frame.action!=='roll')
+          return 'Hold '+jump+' to get onto the table!'
+      }
       return this.shift.goal.hint
     }
     if(this.shift.finale){
@@ -217,9 +220,11 @@ export class Engine {
     if(x>4.75)return slide+' now to slide under the standing desk!'
     return this.shift.goal.room==='CTO office'?'Run through the sliding door.':''
   }
-  reset(test=0,keepInput=false) {
+  reset(test=0) {
     this.pendingPose=false;this.poseStart=-10
-    if(!keepInput&&(test || this.clock>0))clearInput()
+    if(test || this.clock>0)clearInput()
+    this.reactions.reset()
+    if(this.shift.cytek)this.cup=this.shift.stop===4
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
     const at=preset?.start ?? this.lastSpot
@@ -242,6 +247,7 @@ export class Engine {
     if(this.performing||this.pendingPose)return
     if(this.clock-this.shoutAt<(force?this.voiceLength+.10:1.85))return
     this.shoutAt=this.clock;this.shoutId++
+    if(force&&!this.lab)this.reactions.trigger('yell',this.frame.position,this.clock)
     void sound.yell(this.shoutId)
   }
   private handle(ev:MoveEvent){
@@ -256,7 +262,10 @@ export class Engine {
     if(type==='land')this.chase.shake=Math.max(this.chase.shake,(ev.strength??0)*.32)
     const nearRobot=this.shift.taskIndex===14&&this.frame.position.z<23
     if(!nearRobot&&['jump','slide','vault','climb','wallrun','walljump','roll'].includes(type))this.yell()
-    if(!this.lab)this.shift.stunt(type,this.frame.position)
+    if(!this.lab){
+      this.shift.stunt(type,this.frame.position)
+      this.reactions.trigger(type,this.frame.position,this.clock)
+    }
     sound.step(ev)
   }
   knock(severe:number) {
@@ -271,6 +280,7 @@ export class Engine {
     const p=this.frame.position
     const target=new Vector3(p.x,p.y+1.46,p.z)
     const offset=new Vector3()
+    if(!this.lab)this.reactions.trigger('yell',p,this.clock)
     this.poseStart=this.clock
     this.pendingPose=false
     this.shoutAt=this.clock
@@ -324,11 +334,9 @@ export class Engine {
       if(!this.caption)this.yell(true)
       sound.shutdown()
     }
-    const scan=s.cytek?s.stop-1:-1, previous=s.scans[scan],boost=s.boostUntil
+    const boost=s.boostUntil
     s.tick(DT,p,shutdown)
     if(s.boostUntil!==boost)sound.coffee()
-    if(previous!==s.scans[scan]&&s.scans[scan])sound.scan(s.scans[scan]==='clear')
-    if(s.gateError){this.shoutAt=-10;return}
     if(s.migrating){
       release()
       patch({request:null})
@@ -365,23 +373,21 @@ export class Engine {
       this.lastSpot=stopPoint
       const best=state().profile.records[s.id].splits[before]
       if(best)s.splitDelta=s.elapsed-best
-      if(s.taskIndexBefore()===1)this.cup=true
+      if(s.taskIndexBefore()===1||s.taskIndexBefore()===28)this.cup=true
       if(s.taskIndexBefore()===3)this.cup=false
       if(s.finale){
         this.shoutAt=-10
         if(!state().profile.reduced)sound.clusterCheck()
         else sound.stamp()
         s.interaction=s.outcome?(state().profile.reduced?3.5:5):state().profile.reduced?0:1.65
-      }else if(s.relay){
-        this.shoutAt=-10
-        sound.consoleKey()
-        release()
-        patch({request:null})
       }else if(s.taskIndexBefore()===25){
         this.shoutAt=-10
+        this.reactions.reset()
         sound.briefing()
         s.cutaway=FADI_CALL
-      }else if(s.taskIndexBefore()===10){
+      }else if(s.taskIndexBefore()===26)sound.errand(0)
+      else if(s.taskIndexBefore()===28)sound.errand(1)
+      else if(s.taskIndexBefore()===10){
         this.shoutAt=-10
         sound.alarm()
         if(!state().profile.reduced)s.cutaway=SAM_CALL
@@ -403,7 +409,9 @@ export class Engine {
       }
     }
     if(s.robot)this.robot=robotAt(s.taskIndex,s.elapsed-s.lastStamp,s.stopped)
-    if(s.started&&!s.roam)this.tape.record(s.elapsed,s.taskIndex,this.caption?(this.performing?-1:this.shoutId):0,this.motion.cup,s.lastStamp,s.stopped,this.performing)
+    if(s.started&&!s.roam)this.tape.record(s.elapsed,s.taskIndex,this.caption?(this.performing?-1:this.shoutId):0,
+      this.motion.cup,s.lastStamp,s.stopped,this.performing,this.frame.action,this.clock,
+      this.reactions.latest,this.reactions.remarkAt(this.clock))
     if(s.outcome&&!s.interaction)finish()
   }
   advance(input:Input) {
@@ -519,7 +527,7 @@ export class Engine {
       }
       this.tape.time+=Math.min(delta,.12)*(slow?.5:1)
       const sample=this.tape.play(this.tape.time)
-      this.clock=sample.time
+      this.clock=sample.clock
       this.motion.cup.visible=sample.cup
       this.motion.cup.quaternion.fromArray(sample.pose,sample.pose.length-4)
       if(sample.shout!==0 && sample.shout!==this.replayId) {
@@ -535,18 +543,6 @@ export class Engine {
     }
     if(phase!=='running'||this.shift.migrating)return
     const dt=Math.min(delta,.12)
-    if(this.shift.relay)return
-    if(this.shift.gateError){
-      this.accumulated=0
-      this.shift.retryDelay-=dt
-      if(this.shift.retryDelay<=0||request?.type==='reset'){
-        this.shift.resetAt(this.lastSpot)
-        this.reset(0,true)
-        patch({request:null})
-        this.chase.apply(cam,this.frame,dt,profile.reduced)
-      }
-      return
-    }
     if(this.shift.hurt){
       this.accumulated=0
       this.footView(cam,dt,profile.reduced)
@@ -621,7 +617,7 @@ export class Engine {
     this.chase.advance(dt,profile.reduced)
     if(!this.chase.canAssist)this.auto=false
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
-    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating&&!this.shift.relay&&!this.shift.gateError){
+    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
       this.advance(readInput(this.chase.inputYaw))
       this.accumulated-=DT
     }

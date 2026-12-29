@@ -4,13 +4,19 @@ import {STOPS} from './shift'
 import {clearance} from './camera'
 import {ceilingAt} from '../content/building'
 import type { Andrew } from '../character/model'
-import type { Point } from './types'
+import type {Reaction} from '../content/staffReactions'
+import type {Remark} from './reactions'
+import type { Action, Point } from './types'
 
 // 30 poses per second, 90 s rolling tape. Capture the actual post-IK,
 // post-impact pose so a replay never has to resimulate contacts.
 const RATE=30, MAX=RATE*90
 type Sample = {
   pose: Float32Array
+  action: Action
+  clock: number
+  reaction?: Reaction
+  remark?: Remark
   room: number
   shout: number
   cup: boolean
@@ -24,10 +30,12 @@ export class Tape {
   private first=0
   private next=0
   time=0
+  current?:Sample
   constructor(private avatar: Andrew){}
   get duration(){return Math.max(0,(this.frames.length-1)/RATE)}
   private sample(i:number){return this.frames[(this.first+i)%MAX]}
-  record(t:number, room:number, shout:number, prop:Object3D,stamp=0,stopped=false,performance=false) {
+  record(t:number, room:number, shout:number, prop:Object3D,stamp:number,stopped:boolean,performance:boolean,
+         action:Action,clock:number,reaction?:Reaction,remark?:Remark) {
     if(t+1e-6<this.next)return
     this.next=t+1/RATE
     const {root,skeleton,bones}=this.avatar
@@ -36,12 +44,13 @@ export class Tape {
       s=this.frames[this.first]
       this.first=(this.first+1)%MAX
     }else{
-      s={pose:new Float32Array(14+skeleton.bones.length*4),room,shout,cup:prop.visible,time:t,stamp,stopped,performance}
+      s={action,clock,pose:new Float32Array(14+skeleton.bones.length*4),room,shout,cup:prop.visible,time:t,stamp,stopped,performance}
       this.frames.push(s)
     }
     s.time=t;s.room=room;s.shout=shout;s.cup=prop.visible
     s.stamp=stamp;s.stopped=stopped
     s.performance=performance
+    s.action=action;s.clock=clock;s.reaction=reaction;s.remark=remark
     root.position.toArray(s.pose)
     root.quaternion.toArray(s.pose,3)
     bones.hips.position.toArray(s.pose,7)
@@ -64,6 +73,7 @@ export class Tape {
     })
     root.updateMatrixWorld()
     this.time=t
+    this.current=a
     return a
   }
 }

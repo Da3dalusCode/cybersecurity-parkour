@@ -1,11 +1,10 @@
-import {isolate} from './relay'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three'
 import { BOXES } from '../src/content/layout'
 import { Engine, DT } from '../src/game/engine'
 import { checkRun } from '../../scores/replay'
-import { FADI_CALL } from '../src/content/cytekLayout'
+import { FADI_CALL } from '../src/content/fadiCall'
 import { SAM_CALL } from '../src/game/robotRoute'
 import { clearInput, press, lift } from '../src/game/input'
 import { TRIALS } from '../src/game/lab'
@@ -193,12 +192,6 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
           request('yell');requested++
         }
       }
-      if(shift.relay){
-        const time=shift.elapsed
-        tick()
-        assert.equal(shift.elapsed,time)
-        isolate()
-      }
       if(shift.migrating){
         const time=shift.elapsed
         tick()
@@ -250,7 +243,9 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     assert.deepEqual(checkRun(id,shift.proof),{score:shift.score,ms:Math.round(shift.elapsed*1000)},shift.config.name+' scores')
     if(shift.cytek){
       assert.ok(alarm>=Math.floor(FADI_CALL/DT)-1)
-      assert.deepEqual(shift.scans,['clear','clear','clear','clear'])
+      assert.ok(shift.tableSlide)
+      assert.ok(game.cup,'Andrew carries Fadi’s coffee')
+      assert.equal(shift.splits.length,5)
       assert.equal(shift.assignment,true)
     }
     if(shift.robot){
