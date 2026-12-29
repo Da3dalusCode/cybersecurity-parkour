@@ -67,7 +67,7 @@ class SideRig {
 export function createMotion(root: Group, bones: Bones) {
   const { hips, spine, chest, neck, head } = bones
   const limbs = sides.map(side => new SideRig(bones, side))
-  const { cup, dispose } = makeCup(bones.rightHand)
+  const { cup, setTea, dispose } = makeCup(bones.rightHand)
   const targets: Record<string, Vector3> = {}
   for (const limb of limbs) {
     targets[limb.name + 'Hand'] = limb.handGoal
@@ -751,5 +751,5 @@ export function createMotion(root: Group, bones: Bones) {
   }
 
   const setCup = (held: boolean) => { holding = held }
-  return { step, reset, targets, setCup, cup, dispose }
+  return { step, reset, targets, setCup, setTea, cup, dispose }
 }

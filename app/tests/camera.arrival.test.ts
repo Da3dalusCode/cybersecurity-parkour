@@ -150,7 +150,7 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
   assert.equal(arrived(laps.goal,{x:-7,y:0,z:12.5}),false,'lap two starts in the aisle')
 })
 
-test('console and coffee stops still require their prerequisites',()=>{
+test('console and tea stops still require their prerequisites',()=>{
   const data=new Shift(6)
   data.started=true;data.stop=3
   data.tick(DT,{x:206.89,y:0,z:11.65})

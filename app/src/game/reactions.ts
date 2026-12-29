@@ -47,7 +47,7 @@ const remarks={
   desk:['Morning, Andrew.','That was my lunch.','I’m moving desks.'],
   slide:['Is this on the agenda?','I’ll mark you present.','That’s going in the minutes.'],
   meeting:['We booked this room.','Can we mute Andrew?','Let’s take five.'],
-  break:['I just wiped that.','Watch the coffee!','I’ll eat in my car.'],
+  break:['I just wiped that.','Watch the mugs!','I’ll eat in my car.'],
   yell:['Indoor voice, Andrew.','Yes, we heard you.','You’re still on speaker.'],
   fall:['Are you okay?','The same foot?','I’m calling someone.'],
   roll:['Nice save.','We do have stairs.','Ten out of ten.'],

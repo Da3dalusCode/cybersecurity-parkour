@@ -106,7 +106,7 @@ function makeBuilding(){
     if(id===5&&cytek){
       const {profile,phase}=state()
       team?.(pos,t,dt,reaction,profile.reduced)
-      cytek.update(run,phase==='replay',camera,profile.reduced,t,pos,action,sample?.room)
+      cytek.update(run,phase==='replay',camera,profile.reduced,t,pos,action,game.replayDelivered?undefined:sample?.room)
     }
     if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
     if(id===2&&bot&&sam){

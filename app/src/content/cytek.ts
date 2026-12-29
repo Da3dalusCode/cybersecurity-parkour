@@ -134,6 +134,82 @@ function cases(a:SetBuilder,w:number,h:number){
     front.block(0,h*.178,.036,.169,.023,.041,ink)
   }
 }
+
+function teaCounter(a:SetBuilder,labels:SetBuilder,teaLabel:UV,art:Art){
+  cases(a,4.16,.855)
+  a.bevel(0,.89,0,4.16,.07,.82,.016,'#e8ddca')
+  a.block(0,1.281,-.391,4.16,.71,.041,'#b7b2a7')
+  for(let row=0;row<4;row++)for(let j=-5;j<=5;j++){
+    a.block(j*.378,1.022+row*.178,-.366,.37,.17,.012,row%2?'#edebe2':'#e2e3d8')
+  }
+  const top=a.at(0,.925,0)
+  // A glazed kettle with a brass lid, arch handle and open whistling spout.
+  const pot=top.at(-1.42,0,.037,.78)
+  const jade='#197568',bronze='#d4a358'
+  pot.contact(0,0,0,.622,.565)
+  pot.can(0,.021,0,.177,.042,ink,1,20)
+  pot.loft([[.038,.157,.157],[.062,.19,.19],[.12,.202,.202],
+    [.194,.18,.18],[.247,.124,.124],[.26,.082,.082]],jade,22)
+  pot.can(0,.07,0,.194,.009,bronze,1,22)
+  pot.can(0,.264,0,.114,.031,bronze,.69,20)
+  pot.can(0,.289,0,.022,.035,ink,1.28,12)
+  pot.orb(0,.309,0,.084,.037,.069,walnut)
+  pot.wire([[-.154,.21,0],[-.173,.317,0],[-.112,.439,0],[0,.465,0],
+    [.112,.439,0],[.173,.317,0],[.154,.21,0]],.017,ink,18,6)
+  pot.wire([[-.11,.437,0],[0,.465,0],[.11,.437,0]],.025,walnut,10,8)
+  const spout=pot.at(.13,.139,0,0,0,-.838)
+  spout.can(0,.1,0,.067,.22,jade,.44,16)
+  spout.can(0,.207,0,.036,.02,bronze,1,16)
+  spout.can(0,.218,0,.027,.005,ink,1,14)
+  // The tray raises the saucer to the existing pickup height.
+  const tray=top.at(-.92,0,.134)
+  tray.bevel(0,.041,0,.386,.082,.336,.023,walnut,'oak')
+  tray.can(0,.091,0,.086,.02,paper,1.21,20)
+  tray.can(0,.101,0,.104,.004,bronze,1,20)
+  const tin=top.at(-.51,0,.083,.42)
+  tin.bevel(0,.144,0,.26,.288,.172,.011,'#134d45')
+  tin.bevel(0,.29,0,.265,.029,.177,.009,bronze)
+  labels.at(-.51,.925,.083,.42).label(0,.145,.088,.242,.272,teaLabel)
+  // Wrapped tea bags beside the tin.
+  for(let i=0;i<3;i++){
+    const sachet=top.at(-.59+.054*i,.007,.271,.14*i)
+    sachet.block(0,.006*i,0,.085,.009,.106,i===1?jade:paper)
+    sachet.block(0,.006*i+.005,.029,.074,.002,.014,bronze)
+  }
+  const sink=top.at(.406,0,.043)
+  sink.bevel(0,.011,0,.84,.022,.505,.01,'#a4acad')
+  sink.bevel(0,.024,0,.76,.014,.434,.006,'#667379')
+  sink.can(0,.034,0,.053,.007,'#c6c9c4')
+  sink.wire([[0,0,-.317],[0,.237,-.317],[0,.326,-.219],
+    [0,.326,-.086],[0,.263,-.04]],.023,'#a0a8ab',14,7)
+  const oven=top.at(1.541,0,.015)
+  oven.bevel(0,.202,0,.817,.405,.536,.034,'#dddfd9')
+  oven.block(-.075,.211,.269,.586,.321,.016,ink)
+  oven.block(.304,.211,.269,.113,.314,.019,slate)
+  oven.print(.304,.306,.282,.102,.061,art.map.countdown)
+  oven.wire([[.162,.083,.276],[.162,.1,.32],[.162,.31,.32],[.162,.329,.276]],.018,'#c2c5c4')
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)oven.block(.27+i*.034,.116+j*.048,.283,.025,.022,.01,paper)
+  plant(top.at(.975,0,-.118))
+}
+
+function teaCup(a:SetBuilder){
+  a.contact(0,0,0,.203,.177)
+  a.can(0,.008,0,.037,.016,paper,1,18)
+  a.loft([[.009,.036,.036],[.031,.051,.051],[.091,.059,.059],[.112,.061,.061]],'#fff7df',20)
+  a.can(0,.113,0,.062,.005,gold,1,20)
+  a.can(0,.116,0,.055,.002,'#b45c14',1,20)
+  a.wire([[-.047,.082,0],[-.086,.096,0],[-.099,.075,0],[-.081,.048,0],[-.045,.038,0]],.008,paper,10,6)
+  // The bag sits just under the surface. Its string runs over the rim to a folded paper tag.
+  const bag=a.at(.016,.118,.011,-.44)
+  bag.block(0,0,0,.036,.002,.044,'#d49545')
+  bag.block(0,.001,.014,.035,.002,.005,'#ecc891')
+  a.wire([[.018,.12,.025],[.038,.125,.04],[.048,.12,.048],[.055,.073,.049]],.0017,'#fff6ce',7,4)
+  const tag=a.at(.056,.061,.05,.8,0,.093)
+  tag.block(0,0,0,.043,.045,.004,'#155b4d')
+  tag.block(0,-.012,0,.043,.006,.006,gold)
+  tag.at(0,.005,0,0,0,.6).orb(0,0,0,.013,.023,.008,'#e9ce78')
+}
+
 function president(m:SetBuilder,art:Art){
   // The desk, reading lamp and wall behind the chair all face the door.
   const desk=m.at(268.45,0,8,half)
@@ -314,8 +390,9 @@ export function createCytek(art:Art){
       case 'guest':taskChair(a,2);break
       case 'backsplash':a.block(0,h/2,0,w,h,d,'#e1d5c0','trim');break
       case 'island':galley(a);break
-      case 'brewer':case 'uppers':case 'fridge':
-        fixture(s.at(x,0,z,-half),{...b,label:b.label==='brewer'?'counter':b.label,x:0,z:0,w:d,d:w},art)
+      case 'brewer':teaCounter(a.at(0,0,0,-half),screens.at(x,0,z,-half),uv.tea,art);break
+      case 'uppers':case 'fridge':
+        fixture(s.at(x,0,z,-half),{...b,x:0,z:0,w:d,d:w},art)
         break
       case 'library':case 'platform':case 'deckStep':case 'guard':mezzanine(a,b,art);break
     }
@@ -341,17 +418,17 @@ export function createCytek(art:Art){
   room.add(m.finish('Cytek · interior',art.materials),screens.finish('Cytek · graphics',labels))
   const papers=new SetBuilder()
   papers.at(257.428,.853,30.876,half,-half).label(0,0,0,.265,.353,uv.report)
-  const printout=papers.finish('Client report',labels)
+  const printout=papers.finish('Incident response report',labels)
   papers.at(282.45,.776,31,half,-half).label(0,0,0,.265,.353,uv.report)
   const contract=papers.finish('Signature copy',labels)
-  mug(papers,'#f7e1bf')
-  const coffee=papers.finish('Fadi’s coffee',art.materials)
-  coffee.rotation.y=-half
-  room.add(printout,contract,coffee)
+  teaCup(papers)
+  const tea=papers.finish('Fadi’s tea',art.materials)
+  tea.rotation.y=-half
+  room.add(printout,contract,tea)
   let previousRun:Shift|undefined,previousTime=0,playingBack=false
   function update(run:Shift,replay:boolean,camera:PerspectiveCamera,reduced=false,time=run.elapsed,
     player?:Vector3,action='idle',replayTask?:number){
-    const stop=run.cytek?(replay?(replayTask??25)-25:run.stop):0
+    const stop=run.cytek?(replay&&replayTask!==undefined?replayTask-25:run.stop):0
     if(player){
       const reset=run!==previousRun||playingBack!==replay
       const now=reduced?0:time
@@ -362,9 +439,9 @@ export function createCytek(art:Art){
     }
     printout.visible=stop<2
     contract.visible=stop===2
-    coffee.visible=stop!==4
-    if(stop===5)coffee.position.set(268.22,.79,7.43)
-    else coffee.position.set(283.106,1.028,8)
+    tea.visible=stop!==4
+    if(stop===5)tea.position.set(268.22,.79,7.43)
+    else tea.position.set(283.106,1.028,8)
     fadi.detail(camera.position.distanceToSquared(fadi.mesh.position))
     const calling=run.cytek&&run.cutaway>0&&!replay
     const t=calling?FADI_CALL-run.cutaway:time

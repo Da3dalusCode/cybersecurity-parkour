@@ -4,14 +4,14 @@ export const CYTEK_SPAWN:Point=[259,0,-2]
 export const CYTEK_TASKS:Task[]=[
   {room:'Cytek · Reception',title:'Take Fadi’s call',point:[259,0,10],radius:1.15,fixtures:['phone'],
     camera:[256,3.8,12],hint:'Vault the reception desk or walk around it.'},
-  {room:'Print room',title:'Collect the client report',point:[259,0,31],radius:1.15,fixtures:['copier'],
-    camera:[255,4.7,32],hint:'Head past the analysts to the copier.'},
+  {room:'Print room',title:'Pick up the report',point:[259,0,31],radius:1.15,fixtures:['copier'],
+    camera:[255,4.7,32],hint:'Pick up the incident response report at the copier.'},
   {room:'Client meeting',title:'Get the report signed',point:[281,0,31],radius:1.15,fixtures:['signingDesk','client'],
     camera:[284,4.2,28],hint:'Jump onto the conference table or take either aisle.'},
-  {room:'Break room',title:'Grab Fadi’s coffee',point:[281,0,8],radius:1.15,fixtures:['brewer'],
-    camera:[285,4.2,6],hint:'Head past the kitchen island to the coffee machine.'},
+  {room:'Break room',title:'Get Fadi’s tea',point:[281,0,8],radius:1.15,fixtures:['brewer'],
+    camera:[285,4.2,6],hint:'Look for the kettle past the kitchen island.'},
   {room:'President’s office',title:'Deliver to Fadi',point:[270,0,8],radius:1,fixtures:['president'],
-    camera:[266,3.4,4],hint:'Bring the signed report and coffee to Fadi.'}
+    camera:[266,3.4,4],hint:'Bring the signed report and tea to Fadi.'}
 ]
 export const HIGH_ROUTE:Point[]=[[259,0,39],[268.4,2.8,39],[268.4,0,31]]
 export const DECK_MEMO:Point=[268.4,4.26,39]

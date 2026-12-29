@@ -1,5 +1,22 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, type Bone } from 'three'
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, type Bone, type Group } from 'three'
 import { SetBuilder } from '../content/geometry'
+
+// Batch the infusion, string and folded paper tag in place of the coffee.
+function teaBag(){
+  const tea=new SetBuilder()
+  tea.can(0,.047,0,.0465,.002,'#f3a337',1,32)
+  tea.can(0,.048,0,.043,.001,'#b96113',1,32)
+  // Drape over the back rim, clear of both the handle and the printed X.
+  const rim=tea.at(0,0,0,2.54)
+  rim.wire([[.012,.045,.018],[.006,.055,.038],[.003,.063,.047],
+    [.002,.064,.051],[.001,.061,.054],[-.001,.045,.054],[-.002,.013,.053]],.00135,'#89612f',20,5)
+  const tag=rim.at(-.002,0,.053,0,.053,-.1)
+  tag.block(0,-.002,0,.028,.028,.002,'#086253')
+  tag.fold([-.014,.012,0],[.014,.012,0],[0,.02,0],'#086253')
+  tag.block(0,.01,.0012,.006,.0016,.001,'#ffe7b5')
+  tag.at(0,-.002,.0014,0,0,-.63).ball(0,0,0,.012,.021,.002,'#ffc649')
+  return tea
+}
 
 /** Ivory ceramic mug. Local -X points toward the right wrist. The drink
  * surface is separate so the brewer can fill an identical copy on its tray. */
@@ -51,7 +68,16 @@ export function makeCup(hand:Bone) {
   cup.rotation.x=Math.PI/2
   cup.visible=false
   hand.add(cup)
-  return {cup,dispose(){
+  let tea:Group|undefined
+  function setTea(enabled:boolean){
+    if(enabled&&!tea){
+      tea=teaBag().finish('Tea',glaze)
+      cup.add(tea)
+    }
+    coffee.visible=!enabled
+    if(tea)tea.visible=enabled
+  }
+  return {cup,setTea,dispose(){
     hand.remove(cup)
     cup.traverse(obj=>{if(obj instanceof Mesh)obj.geometry.dispose()})
     ceramic.dispose()

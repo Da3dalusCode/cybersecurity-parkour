@@ -18,7 +18,7 @@ export const SHIFTS = [
   { name: 'Sam’s robot', brief: 'An executive demo goes wrong. Cut three circuits, then yell the shutdown command.', route: [10,11,12,13,14], limit: 0, pages: 0, par: 34 },
   { name: 'On the roof', brief: 'Cross the terrace and service deck. Reset the AC and check the solar array.', route: [15,16,17,18,19], limit: 0, pages: 0, par: 40 },
   { name: 'Server room', brief: 'The whole building is shaking. Race through the data hall and rebalance the clusters.', route: [20,21,22,23,24], limit: 0, pages: 0, par: 38 },
-  { name: 'The client report', brief: 'Get a report signed at Cytek and bring Fadi his coffee. The meeting is already in progress.', route: [25,26,27,28,29], limit: 0, pages: 0, par: 28 },
+  { name: 'Incident response', brief: 'Get the incident response report signed at Cytek. Bring Fadi the report and a cup of tea.', route: [25,26,27,28,29], limit: 0, pages: 0, par: 28 },
 ] as const
 // Keep stable IDs for existing local saves and the online boards.
 export const CAMPAIGN=[0,3,4,7,5,6] as const
@@ -335,7 +335,7 @@ export class Shift {
       'Robot loose!','Power cut','Relay tripped','Override armed','Robot offline',
       'Reserved','Wind logged','AC online','Meter read','Lift called',
       'Host A at 98%','Replicas in sync','Host C online','VMs migrated','Cluster healthy',
-      'Call received','Report collected','Report signed','Coffee for Fadi','Report delivered'][this.taskIndexBefore()],this.stopped?0:250)
+      'Call received','Report collected','Report signed','Tea for Fadi','Report delivered'][this.taskIndexBefore()],this.stopped?0:250)
     if (this.stop===this.config.route.length) {
       this.timeBonus=Math.max(0,Math.ceil((this.config.par*1.6-this.elapsed)*25))
       this.score+=this.timeBonus+(this.assignment?500:0)
@@ -345,7 +345,7 @@ export class Shift {
   taskIndexBefore() { return this.config.route[Math.max(0,this.stop-1)] }
   get stamps() {
     return [
-      {label:this.cytek?'Report delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
+      {label:this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
       {label:'Finish in '+this.config.par+'s',ok:this.outcome==='success' && this.elapsed<=this.config.par},
       {label:ASSIGNMENTS[this.id]+' · 500 pts',ok:this.assignment}
     ]

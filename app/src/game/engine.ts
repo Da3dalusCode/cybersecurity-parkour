@@ -86,6 +86,9 @@ export class Engine {
     this.motion.dispose()
     this.avatar.dispose()
   }
+  get replayDelivered(){
+    return this.shift.cytek&&this.shift.outcome==='success'&&this.tape.time>=this.tape.duration
+  }
   get goal():Point {
     if(this.shift.waterRoute)return WATER[this.shift.water]
     if(this.shift.waypoint)return this.shift.waypoint
@@ -224,7 +227,8 @@ export class Engine {
     this.pendingPose=false;this.poseStart=-10
     if(test || this.clock>0)clearInput()
     this.reactions.reset()
-    if(this.shift.cytek)this.cup=this.shift.stop===4
+    this.motion.setTea(this.shift.cytek)
+    if(this.shift.cytek)this.cup=this.shift.taskIndex===29&&!this.shift.outcome
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
     const at=preset?.start ?? this.lastSpot
@@ -375,6 +379,11 @@ export class Engine {
       if(best)s.splitDelta=s.elapsed-best
       if(s.taskIndexBefore()===1||s.taskIndexBefore()===28)this.cup=true
       if(s.taskIndexBefore()===3)this.cup=false
+      if(s.taskIndexBefore()===29){
+        this.cup=false
+        this.motion.setCup(false)
+        this.motion.cup.visible=false
+      }
       if(s.finale){
         this.shoutAt=-10
         if(!state().profile.reduced)sound.clusterCheck()
@@ -386,7 +395,7 @@ export class Engine {
         sound.briefing()
         s.cutaway=FADI_CALL
       }else if(s.taskIndexBefore()===26)sound.errand(0)
-      else if(s.taskIndexBefore()===28)sound.errand(1)
+      else if(s.taskIndexBefore()===28)sound.tea()
       else if(s.taskIndexBefore()===10){
         this.shoutAt=-10
         sound.alarm()
@@ -528,7 +537,7 @@ export class Engine {
       this.tape.time+=Math.min(delta,.12)*(slow?.5:1)
       const sample=this.tape.play(this.tape.time)
       this.clock=sample.clock
-      this.motion.cup.visible=sample.cup
+      this.motion.cup.visible=sample.cup&&!this.replayDelivered
       this.motion.cup.quaternion.fromArray(sample.pose,sample.pose.length-4)
       if(sample.shout!==0 && sample.shout!==this.replayId) {
         this.replayId=this.shoutId=sample.shout;this.shoutAt=this.clock

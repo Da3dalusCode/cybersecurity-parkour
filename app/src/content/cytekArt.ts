@@ -35,23 +35,32 @@ export function cytekArt(){
     c.stroke()
   }
   art('review',0,0,1024,576,paper,()=>{
-    rect(0,0,1024,75,pine)
+    rect(0,0,1024,75,ink)
     text('CYTEK',36,51,36,paper)
-    text('CLIENT SERVICES     /     THIRD QUARTER',466,49,24,paper)
-    text('Quarterly service review',44,164,56,ink)
-    text('Support requests closed',45,236,29,pine)
-    for(let i=0;i<6;i++){
-      const x=50+i*84,h=[113,98,148,127,176,192][i]
-      rect(x,468-h,63,h,i<3?'#b8d6ce':pine)
-      text(['Apr','May','Jun','Jul','Aug','Sep'][i],x+12,503,21,ink)
+    text('CASE   /   IR-041',226,48,23,mint)
+    line([770,37,781,48,801,25],mint,6)
+    text('CONTAINED',820,49,25,paper)
+    text('Incident response report',42,164,60,ink)
+    text('Phishing incident',45,239,42,pine)
+    text('A fake invoice reached the finance team.',46,290,29,ink,false)
+    text('An employee flagged it before anyone paid.',46,332,29,ink,false)
+    // Invoice and a sealed envelope, legible even from across the room.
+    rect(740,216,193,111,'#a4d0c6')
+    rect(763,174,147,114,ink)
+    rect(768,179,137,104,'#eaf4ed')
+    for(let i=0;i<3;i++)rect(785,196+15*i,i===2?58:93,6,pine)
+    c.beginPath();c.moveTo(740,217);c.lineTo(836,279);c.lineTo(933,217)
+    c.lineTo(933,327);c.lineTo(740,327);c.fillStyle=pine;c.fill()
+    line([740,327,814,266,836,279,858,266,933,327],mint,4)
+    c.beginPath();c.arc(922,318,43,0,Math.PI*2);c.fillStyle=ochre;c.fill()
+    text('!',912,341,59,ink)
+    rect(45,385,932,3,'#d3dcd5')
+    for(const [i,caption] of ['Emails received','Emails removed','Payments made'].entries()){
+      const x=47+i*319
+      if(i)rect(x-33,414,2,114,'#d3dcd5')
+      text(i===2?'0':'12',x,479,72,i?pine:ink)
+      text(caption,x,521,28,ink)
     }
-    line([44,468,554,468],ink,3)
-    c.lineWidth=24
-    for(const f of [1,.936]){
-      c.strokeStyle=f===1?'#eedbc4':ochre;c.beginPath();c.arc(795,343,108,-Math.PI/2,(2*f-.5)*Math.PI);c.stroke()
-    }
-    text('94%',737,362,56,ink)
-    text('First response on time',669,508,23,ink)
     rect(0,561,1024,15,ochre)
   })
   art('network',1024,0,1024,576,'#0b2737',()=>{
@@ -92,12 +101,32 @@ export function cytekArt(){
     text('CYTEK',262,202,205,paper)
   })
   art('report',1024,832,192,256,paper,()=>{
-    rect(0,0,192,39,ink);text('CYTEK',15,29,24,paper)
-    text('Service report',12,78,22,ink)
-    for(let j=0;j<5;j++)rect(12,95+j*11,j===4?117:167,4,'#adbdc2')
-    for(let j=0;j<7;j++)rect(13+23*j,221,15,-25-j*5,j>4?ochre:pine)
+    rect(0,0,192,34,ink);text('CYTEK',13,24,19,paper)
+    text('IR-041',134,22,12,mint)
+    text('Incident response',12,63,18,ink)
+    text('report',12,84,18,ink)
+    rect(12,97,168,4,ochre)
+    text('Phishing incident',12,123,15,pine)
+    text('Fake invoice sent to Finance',12,141,12,ink,false)
+    text('12 emails removed',12,165,13,ink)
+    text('0 payments made',12,184,13,ink)
+    rect(12,222,164,1,ink)
+    text('Client signature',12,237,10,pine)
   })
-  art('directory',1216,832,832,256,'#f3eae0',()=>{
+  art('tea',1216,832,224,256,'#134d45',()=>{
+    rect(8,8,208,240,'#f6d193')
+    rect(12,12,200,232,'#134d45')
+    for(const s of [-1,1]){
+      c.beginPath();c.ellipse(112+s*25,60,32,13,s*.64,0,2*Math.PI)
+      c.fillStyle=s>0?'#f6d193':mint;c.fill()
+    }
+    c.textAlign='center'
+    text('TEA',112,151,82,paper)
+    text('EARL GREY',112,196,31,'#f6d193')
+    text('BLACK TEA',112,224,15,paper)
+  })
+  art('directory',1440,832,608,256,'#f3eae0',()=>{
+    c.scale(608/832,1)
     text('05',36,163,133,pine)
     rect(229,34,3,183,ochre)
     text('Cytek',272,79,43,ink)

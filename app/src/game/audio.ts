@@ -32,7 +32,7 @@ class OfficeAudio {
       const ctx=this.ctx
       this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing'].map(async id=>{
         try{
-          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=3':''))
+          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=4':''))
           if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
         }catch{ /* Captions remain visible if audio can't load. */ }
         return null
@@ -139,6 +139,13 @@ class OfficeAudio {
       this.cue(1100,type==='slide'?650:260,type==='slide'?.55:.33,.22,.02,true)
   }
   coffee(){this.cue(310,1540,.41,.13);this.cue(480,2200,.29,.11,.1,true)}
+  tea(){
+    // A small porcelain clink as the cup comes off the saucer.
+    this.cue(910,300,.07,.19,0,true)
+    this.cue(2340,2330,.27,.086)
+    this.cue(3590,3570,.15,.055)
+    this.cue(2352,2340,.17,.055,.106)
+  }
   ouch(){
     this.cue(1290,180,.073,.49,0,true)
     this.cue(185,53,.18,.5,.03)

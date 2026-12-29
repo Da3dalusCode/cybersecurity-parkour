@@ -181,7 +181,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     const {shift}=game
     const points=new Set<number>(),modes=new Set<string>(),foot=new Vector3()
     press('KeyW');press('ShiftLeft')
-    let requested=0,braking=0,alarm=0
+    let requested=0,braking=0,alarm=0,carriedTea=false
     for(let i=0;i<shift.config.par/DT&&!shift.outcome;i++){
       if(i%5===0){
         setKey('Space',game.message.startsWith('Hold Space'))
@@ -206,6 +206,11 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
       tick()
       assert.equal(floorAt(game.frame.position.x),id-2)
       modes.add(game.robot.mode)
+      if(shift.cytek&&game.motion.cup.visible){
+        assert.equal(shift.taskIndex,29)
+        assert.ok(game.motion.cup.getObjectByName('Tea')?.visible)
+        carriedTea=true
+      }
       if(shift.cytek&&shift.cutaway>0&&shift.cutaway<FADI_CALL){
         assert.equal(shift.elapsed,shift.lastStamp)
         foot.set(267.84,1.25,8).project(cam)
@@ -244,7 +249,9 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     if(shift.cytek){
       assert.ok(alarm>=Math.floor(FADI_CALL/DT)-1)
       assert.ok(shift.tableSlide)
-      assert.ok(game.cup,'Andrew carries Fadi’s coffee')
+      assert.ok(carriedTea,'Andrew carries Fadi’s tea')
+      assert.equal(game.cup,false,'The tea was delivered')
+      assert.equal(game.motion.cup.visible,false)
       assert.equal(shift.splits.length,5)
       assert.equal(shift.assignment,true)
     }
@@ -264,6 +271,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
       playback.add(game.robot.mode)
     }
     assert.deepEqual(playback,modes)
+    if(shift.cytek)assert.equal(game.motion.cup.visible,false,'The replay also ends with one cup on the desk')
     assert.equal(state().phase,'result')
     assert.equal(shift.score,score)
   })
