@@ -18,7 +18,7 @@ npm run preview -- --host 127.0.0.1 --port 4177 --strictPort
 
 Open [the local build](http://127.0.0.1:4177/cybersecurity-parkour/) in a browser with WebGL 2 and hardware acceleration. For development, `npm run dev` serves the source at the path printed by Vite.
 
-Choose **Start shift** or press **Enter**. The timer starts when you move. The sticky note shows your next stop. Keep holding forward through the automatic turns, or turn off **Auto turn** in Settings. **Sam’s robot** jumps straight into the executive demo.
+Choose **Start shift** or press **Enter**. The timer starts when you move. The sticky note shows your next stop. Follow the yellow arrow into the floor ring. You can also walk right up to the marked equipment. Keep holding forward through the automatic turns, steer to take over, or turn off **Auto turn** in Settings. **Sam’s robot** jumps straight into the executive demo.
 
 **Explore building** has eleven starting points. Take the elevator or use **Change floor** to move between the office, executive suite, roof, server room and Cytek. There are 75 lost memos in a free-roam session. Changing floors preserves the collection. Returning to the title starts a new hunt. Try **Water break** to deliver the orange bottle for 500 points, or step straight into Andrew’s or Fadi’s office.
 
@@ -35,7 +35,7 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | Space | Jump. Hold for height and to catch a reachable ledge on the way up or down. |
 | Space beside a wall | Sprint along the wall and jump to run along it. Tap again to kick away. |
 | C or Ctrl | Slide while moving. Hold on landing from a long fall to roll. |
-| Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. If capture is unavailable or switched off, the camera follows your movement. |
+| Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. Turn off Mouse look to drag instead. A and D move sideways without turning the camera. |
 | E near an elevator | Choose a destination in free roam. You can also pause and select **Change floor**. |
 | G | Face the current objective |
 | F | Yell “CYBERSECURITY!” between stunts |

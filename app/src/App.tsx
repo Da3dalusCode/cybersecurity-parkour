@@ -80,7 +80,7 @@ function Settings(){
   const {profile:p}=useSession()
   return <>
     <div className="settings">
-      {([['sound','Game sound','Voices, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off for automatic follow.'],['assists','Auto turn','Face the next errand at each stop'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
+      {([['sound','Game sound','Voices, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off to drag instead.'],['assists','Auto turn','Face the next stop when running straight'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
         <button role="switch" aria-checked={p[k]} key={k} onClick={()=>configure({[k]:!p[k]})}><span><b>{a}</b><small>{b}</small></span><i/></button>)}
     </div>
     <div className="wardrobe"><b>Andrew’s quarter zip</b>

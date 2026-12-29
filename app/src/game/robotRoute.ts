@@ -1,4 +1,5 @@
 import {MathUtils} from 'three'
+import {ROBOT_HOME} from '../content/executiveLayout'
 import type {RobotMode} from '../character/robot'
 
 const {smoothstep,clamp}=MathUtils
@@ -10,7 +11,8 @@ const turn=(from:number,to:number,f:number)=>from+Math.atan2(Math.sin(to-from),M
 // Each restored interlock diverts the runaway prototype to the next one.
 // The path is a pure function of the checkpoint and its age for CCTV playback.
 export function robotAt(index:number,age:number,shutdown=false){
-  let x=69,y=0,z=10.3,yaw=Math.PI,speed=0
+  let [x,y,z]=ROBOT_HOME
+  let yaw=Math.PI,speed=0
   const mode:RobotMode=shutdown?'off':index>10?'runaway':'idle'
   if(mode==='idle')return {x,y,z,yaw,speed,mode,air:0}
   const leg=index-11

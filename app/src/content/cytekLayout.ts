@@ -2,15 +2,15 @@ import type {Box,Point,Task} from '../game/types'
 
 export const CYTEK_SPAWN:Point=[259,0,-2]
 export const CYTEK_TASKS:Task[]=[
-  {room:'Cytek · reception',title:'Take Fadi’s call',point:[259,0,10],radius:1.15,
+  {room:'Cytek · reception',title:'Take Fadi’s call',point:[259,0,10],radius:1.15, fixtures:['terminal'],
     camera:[256,3.8,12],hint:'Vault the counter to answer the call.'},
-  {room:'West scanner',title:'Jump the firewall',point:[259,0,31],radius:1.15,
+  {room:'West scanner',title:'Jump the firewall',point:[259,0,31],radius:1.15, fixtures:['terminal'],
     camera:[255,4.7,32],hint:'Jump over the orange beam.'},
-  {room:'Control deck',title:'Isolate the breach',point:[281,1.4,31],radius:1.15,
+  {room:'Control deck',title:'Isolate the breach',point:[281,1.4,31],radius:1.15, fixtures:['relay'],
     camera:[284,4.7,28],hint:'Slide under the blue beam.'},
-  {room:'Emergency exit',title:'Outrun lockdown',point:[281,0,8],radius:1.15,
+  {room:'Emergency exit',title:'Outrun lockdown',point:[281,0,8],radius:1.15, fixtures:['terminal'],
     camera:[285,4.2,6],hint:'Jump the last orange beam.'},
-  {room:'President’s office',title:'Slide to Fadi',point:[270,0,8],radius:1,
+  {room:'President’s office',title:'Slide to Fadi',point:[270,0,8],radius:1, fixtures:['president'],
     camera:[266,3.4,4],hint:'Slide under the shutter into Fadi’s office.'}
 ]
 export const FADI_CALL=8.32

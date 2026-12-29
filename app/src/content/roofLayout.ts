@@ -1,16 +1,17 @@
 import type { Box, Point, Task } from '../game/types'
 
 export const ROOF_SPAWN: Point = [118,0,-3]
+export const ROOF_LIFT: Point = [118,0,-6]
 export const ROOF_TASKS: Task[] = [
-  { room:'Sky terrace',title:'Reserve the patio',point:[118,0,12],radius:1.3,
+  { room:'Sky terrace',title:'Reserve the patio',point:[118,0,12],radius:1.3, fixtures:['menu'],
     camera:[114,3.5,13.7],hint:'Sprint over both picnic tables.' },
-  { room:'Weather mast',title:'Check wind speed',point:[118,1.44,31.75],radius:1.3,
+  { room:'Weather mast',title:'Check wind speed',point:[118,1.44,31.75],radius:1.3, fixtures:['weather'],
     camera:[111,5.85,33.2],hint:'Take the stairs to the service deck.' },
-  { room:'Cooling plant',title:'Reset the AC',point:[146,1.44,31.75],radius:1.3,
+  { room:'Cooling plant',title:'Reset the AC',point:[146,1.44,31.75],radius:1.3, fixtures:['panel'],
     camera:[141.25,6.1,36.75],hint:'Jump onto the wide unit, then slide under the pipes.' },
-  { room:'Solar array',title:'Read the meter',point:[146,0,-3],radius:1.3,
+  { room:'Solar array',title:'Read the meter',point:[146,0,-3],radius:1.3, fixtures:['meter'],
     camera:[152,5.7,2.9],hint:'Run down the ramp. Slide under the pipe.' },
-  { room:'Elevators',title:'Catch the lift',point:ROOF_SPAWN,radius:1.3,
+  { room:'Elevators',title:'Catch the lift',point:ROOF_LIFT,radius:2.2,
     camera:[116,4.1,-7.5],hint:'Sprint over the skylights to the lift.' },
 ]
 
@@ -34,7 +35,8 @@ for(const z of [2.45,7.48])place('picnic','desk',118,0,z,2.85,.77,.89)
 place('vent','obstacle',118,1.44,25.2,2.83,.73,.9)
 place('exchanger','desk',128.8,1.44,31.75,3.08,.95,3.5)
 place('vent','obstacle',146,0,7,3.28,.79,.84)
-for(const x of [136.8,131.9,127])place('skyLight','desk',x,0,-3,1.18,.58,3.15)
+// Keep all three vaults on the line from the meter to the elevator lobby.
+for(const [x,z] of [[136.8,-3.8],[131.9,-4.1],[127,-4.35]])place('skyLight','desk',x,0,z,1.18,.58,3.15)
 function crossing(x:number,y:number,z:number,alongX:boolean) {
   place('coolant','low',x,y+1.07,z,alongX?.83:3.42,.23,alongX?3.42:.83)
   for(const s of [-1,1])place('stanchion','prop',x+(alongX?0:s*1.58),y,z+(alongX?s*1.58:0),.18,1.07,.18)

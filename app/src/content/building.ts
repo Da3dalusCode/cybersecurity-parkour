@@ -1,5 +1,5 @@
 import {BOXES,SPAWN,WING_SPAWN,WING_CEILING,CEILING} from './layout'
-import {ROOF_BOXES,ROOF_SPAWN} from './roofLayout'
+import {ROOF_BOXES,ROOF_SPAWN,ROOF_LIFT} from './roofLayout'
 import {EXEC_BOXES,EXEC_SPAWN} from './executiveLayout'
 import {CYTEK_BOXES,CYTEK_SPAWN} from './cytekLayout'
 import {DATA_BOXES,DATA_SPAWN} from './dataLayout'
@@ -21,7 +21,7 @@ export const AREAS=[
   {name:'Landing practice',note:'Drop from the Cytek platform and roll on impact',start:[268.6,2.8,39] as Point}
 ]
 export const shiftArea=(id:number)=>id===7?8:id===6?7:Math.max(0,id-2)
-export const lifts:Point[]=[[1.36,0,16.84],[9.75,0,27.36],[69,0,-4.32],[118,0,-6],[198,0,-6],[259,0,-4.5]]
+export const lifts:Point[]=[[1.36,0,16.84],[9.75,0,27.36],[69,0,-4.32],ROOF_LIFT,[198,0,-6],[259,0,-4.5]]
 export function atLift(x:number,z:number){return lifts.some(pt=>Math.hypot(x-pt[0],z-pt[2])<2.2)}
 export const floorAt=(x:number)=>x>240?5:x>180?4:x>100?3:x>40?2:1
 export const ceilingAt=(x:number,z:number)=>x>240?5.8:x>180?6.2:x>100?11:x>40?6.25:z>18?WING_CEILING:CEILING

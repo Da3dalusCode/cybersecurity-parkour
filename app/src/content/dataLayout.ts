@@ -2,15 +2,15 @@ import type {Box,Point,Task} from '../game/types'
 
 export const DATA_SPAWN:Point=[198,0,-3]
 export const DATA_TASKS:Task[]=[
-  {room:'Server room · A01',title:'Inspect the cluster',point:[198,0,35],radius:1.05,camera:[195.3,4,33],
+  {room:'Server room · A01',title:'Inspect the cluster',point:[198,0,35],radius:1.05, fixtures:['console'],camera:[195.3,4,33],
     hint:'Sprint over the carts. Follow aisle A to the alarm.'},
-  {room:'Storage · C01',title:'Check replication',point:[218,0,35],radius:1.05,camera:[216,3.6,38],
+  {room:'Storage · C01',title:'Check replication',point:[218,0,35],radius:1.05, fixtures:['console'],camera:[216,3.6,38],
     hint:'Check that the replicas are in sync before moving data.'},
-  {room:'Compute · C02',title:'Restore host C',point:[218,0,13],radius:1.05,camera:[215.2,3.6,15],
+  {room:'Compute · C02',title:'Restore host C',point:[218,0,13],radius:1.05, fixtures:['console'],camera:[215.2,3.6,15],
     hint:'Bring the spare host out of maintenance.'},
-  {room:'Compute · B01',title:'Migrate workloads',point:[208,0,13],radius:1.05,camera:[210.4,3.6,10.4],
+  {room:'Compute · B01',title:'Migrate workloads',point:[208,0,13],radius:1.05, fixtures:['console'],camera:[210.4,3.6,10.4],
     hint:'Use the console to spread the load across all three hosts.'},
-  {room:'Core · B02',title:'Verify the balance',point:[208,0,58],radius:1.05,camera:[205.3,4.3,56],
+  {room:'Core · B02',title:'Verify the balance',point:[208,0,58],radius:1.05, fixtures:['console'],camera:[205.3,4.3,56],
     hint:'Reach the last console to confirm all three hosts are healthy.'}
 ]
 export const DATA_BOXES:Box[]=[]

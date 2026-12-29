@@ -13,6 +13,7 @@ export interface Task {
   title: string
   point: Point // feet on the floor at goal
   radius: number
+  fixtures?: string[] // also accept contact with these nearby objects
   hint: string
   camera: Point // CCTV position for replay
   room: string

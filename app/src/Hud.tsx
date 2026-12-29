@@ -26,7 +26,8 @@ function Mobile(){
     <div className="stick" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);move(e)}} onPointerMove={move}
       onLostPointerCapture={()=>{steer(0,0);if(knob.current)knob.current.style.transform=''}}><div ref={knob}/></div>
     <div className="touch-actions">
-      <button aria-label="Recenter" onClick={()=>request('center')}><Icon name="reset"/></button>
+      <button aria-label="Recenter" onPointerDown={e=>{if(e.button===0)request('center')}}
+        onClick={e=>{if(e.detail===0)request('center')}}><Icon name="reset"/></button>
       <button aria-label="Yell" onClick={()=>request('yell')}><Icon name="sound"/></button>
       {['KeyC','Space'].map((key,i)=><button key={key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press(key)}}
         onLostPointerCapture={()=>lift(key)}><Icon name={i?'jump':'slide'}/>{i?'Jump':'Slide'}</button>)}

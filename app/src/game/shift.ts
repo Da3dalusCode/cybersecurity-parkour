@@ -5,6 +5,7 @@ import {DATA_TASKS} from '../content/dataLayout'
 import {COFFEE,inReach} from '../content/coffeeLayout'
 import {CYTEK_TASKS,EXIT_SECONDS,RETRY_SECONDS,DECK_BONUS,DECK_MEMO,GATES,HIGH_ROUTE,toGate} from '../content/cytekLayout'
 import {Relay} from './relay'
+import {arrived} from './arrival'
 import type { MoveEvent, Point } from './types'
 
 export const INTERACTION_TIME=.92
@@ -41,7 +42,7 @@ export const ASSIGNMENTS=[
   'Beat lockdown without tripping an alarm or resetting'
 ]
 export const STOPS=[...TASKS,...WING_TASKS,...EXEC_TASKS,...ROOF_TASKS,...DATA_TASKS,...CYTEK_TASKS]
-const lapLine={...TASKS[3],point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
+const lapLine={...TASKS[3],fixtures:undefined,point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
 export const MEMOS: Point[] = [
   [0,1.35,8], [0,1.35,3.3], [0,1.35,-1.4], [0,.95,-7.8],
   [4.9,.95,-11.6], [9,1.75,-12.9], [13.2,.95,-11.6],
@@ -54,7 +55,7 @@ export const MEMOS: Point[] = [
   [76.2,1.44,8],[80.1,1.4,8],[84,1.5,13.24],[84,1.85,25.38],[65.4,1.4,33],
   [55,1.4,27.4],[55,1.4,21.5],[55,1.4,15.6],[69.7,2.13,21.45],[50.17,2,20.6],
   [118,1.46,2.45],[118,1.5,7.48],[118,2.45,25],[128.8,2.82,31.75],[141.4,1.93,31.75],
-  [146,1.87,25.3],[146,.52,14],[146,1.55,6],[136,1.42,-3],[121,.93,-3],
+  [146,1.87,25.3],[146,.52,14],[146,1.55,6],[136,1.42,-4],[121,.93,-5.41],
   [198,1.55,5],[198,1.3,12],[198,1.6,19],[198,1.5,26],[204,1.56,35],[211,1.6,35],
   [218,1.4,27],[218,1.54,20],[213,1.4,13],[208,1.34,19],[208,.55,24],[208,1.56,29],
   [208,2.11,39],[208,1.56,46],[208,1.35,51],
@@ -371,9 +372,8 @@ export class Shift {
     const scanned=this.checkGate(p)
     if(scanned||this.collected.size!==before)this.mark('checkpoint',p)
     if(this.gateError)return
-    const {point:[x,y,z],radius}=this.goal
     if(!this.stopped){
-      if ((this.taskIndex!==23||!this.migrated)&&(Math.abs(p.y-y)>1.65 || (p.x-x)**2+(p.z-z)**2>radius*radius || this.needsPapers)) return
+      if ((this.taskIndex!==23||!this.migrated)&&(!arrived(this.goal,p)||this.needsPapers)) return
       if(this.cytek&&this.stop>0&&this.scans[this.stop-1]!=='clear')return
       if(this.taskIndex===27&&(p.y<1.28||p.y>1.7))return
       if(this.taskIndex===23&&!this.migrated){

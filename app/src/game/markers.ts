@@ -7,14 +7,6 @@ import {WORLD as BOXES,floorAt} from '../content/building'
 import {MEMOS} from './shift'
 import type {Engine} from './engine'
 
-// The approach zone is on the floor, while the pin points to the device
-// or door beside it. Keep the robot's head visible from the approach.
-const landmarks:Record<number,number[]> = {
-  10:[69,3.04,10.3],11:[86.03,2.14,8],12:[84,3.5,35.15],13:[53.05,2.14,33],
-  14:[55,2.68,9.8],15:[115.6,1.86,12.63],16:[116.54,4.76,33.68],
-  17:[147.63,3.32,32.08],18:[147.48,2.15,-5.07],19:[118,2.48,-7.52]
-}
-
 function texture(size:number,paint:(c:CanvasRenderingContext2D)=>void) {
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
@@ -56,7 +48,9 @@ export function createMarkers(){
   const stack = new InstancedMesh(new PlaneGeometry(.207,.207),new MeshBasicMaterial({map:memo,side:DoubleSide,alphaTest:.55}),MEMOS.length)
   stack.frustumCulled=false
   const paper=new Object3D()
-  const halo=new Mesh(new RingGeometry(.87,.94,64),new MeshBasicMaterial({color:'#ffd341',side:DoubleSide,depthWrite:false}))
+  // Draw after opaque paving. Depth testing still hides the far edge when
+  // it meets a wall or a fixture, without the floor painting over the ring.
+  const halo=new Mesh(new RingGeometry(.93,1,64),new MeshBasicMaterial({color:'#ffd341',transparent:true,depthWrite:false}))
   halo.rotation.x=-Math.PI/2
   const shadowMap=texture(96,c=>{
     const g=c.createRadialGradient(48,48,1,48,48,47)
@@ -99,6 +93,7 @@ export function createMarkers(){
     contact.instanceMatrix.needsUpdate=true
     const target=game.goal
     halo.position.set(target[0],shift.needsPapers?target[1]-.3:target[1]+.018,target[2])
+    halo.scale.setScalar(game.goalRadius)
     edges.visible=debug&&!replay
     stack.visible=!lab&&!replay&&!shift.interaction&&!shift.cutaway&&!shift.hurt&&!game.performing
     halo.visible=stack.visible&&(!shift.roam||shift.waterRoute)&&!shift.stopped
@@ -121,9 +116,7 @@ export function createMarkers(){
     const el=document.getElementById('pin')
     if(el){
       el.hidden=shift.taskIndex===14&&Math.hypot(p.x-55,p.z-9.8)<3.35
-      const feature=shift.waterRoute?undefined:landmarks[shift.taskIndex]
-      if(feature)local.fromArray(feature)
-      else local.set(target[0],target[1]+2.01,target[2])
+      local.set(target[0],target[1]+2.01,target[2])
       local.project(camera)
       const behind=local.z>1 || local.z< -1
       let x=local.x,y=local.y
@@ -132,8 +125,16 @@ export function createMarkers(){
       const edge=x>0?'right':'left'
       el.dataset.dir=off?edge:'down'
       const toX=(Math.max(-.85,Math.min(.85,x))+1)*50
-      const toY=(1-Math.max(-.52,Math.min(.48,y)))*50
-      el.style.left=toX+'%';el.style.top=toY+'%'
+      // A centered chase view can put the destination directly behind the
+      // runner. Keep its arrow above his head while preserving the bearing.
+      if(!off&&Math.abs(x)<.14){
+        game.avatar.bones.head.getWorldPosition(local)
+        local.y+=.24
+        local.project(camera)
+        y=Math.max(y,local.y+.07)
+      }
+      const toY=(1-Math.max(-.52,Math.min(.71,y)))*50
+      el.style.left=toX+'%';el.style.top='max(3.1rem,'+toY+'%)'
     }
   }
   function dispose(){

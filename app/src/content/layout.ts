@@ -8,37 +8,37 @@ export const DAIS = .64
 export const WING_CEILING = 5.6
 export const WING_SPAWN: Point = [6.25,0,17.1]
 export const WING_TASKS: Task[] = [
-  { title:'Grab a visitor badge',room:'Reception',point:[6.25,0,23.2],radius:1.24,
+  { title:'Grab a visitor badge',room:'Reception',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
     hint:'Sprint over the reception counter.',camera:[9.44,3.56,19.32] },
-  { title:'Check the projector',room:'Training room',point:[16.5,.64,23.2],radius:1.24,
+  { title:'Check the projector',room:'Training room',point:[16.5,.64,23.2],radius:1.24, fixtures:['lectern','presentation'],
     hint:'Take the steps into the training room.',camera:[19.88,4.46,19.92] },
-  { title:'Start the recording',room:'AV balcony',point:[16.5,1.28,35.5],radius:1.24,
+  { title:'Start the recording',room:'AV balcony',point:[16.5,1.28,35.5],radius:1.24, fixtures:['studio'],
     hint:'Vault the desk and slide under the AV stand.',camera:[20.08,5.05,35.71] },
-  { title:'Scan a shipment',room:'Shipping',point:[-6.5,0,35.5],radius:1.24,
+  { title:'Scan a shipment',room:'Shipping',point:[-6.5,0,35.5],radius:1.24, fixtures:['scan'],
     hint:'Take the ramp and vault the mail cart.',camera:[-7.84,4.24,39.92] },
-  { title:'Collect the manifest',room:'Receiving',point:[-6.5,0,23.2],radius:1.24,
+  { title:'Collect the manifest',room:'Receiving',point:[-6.5,0,23.2],radius:1.24, fixtures:['manifest'],
     hint:'Slide under the bench or run along the wall.',camera:[-8.56,4.29,21.81] },
-  { title:'Return to reception',room:'Reception',point:[6.25,0,23.2],radius:1.24,
+  { title:'Return to reception',room:'Reception',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
     hint:'Chain the two vaults on the way back.',camera:[6.12,3.82,26.56] },
 ]
 export const TASKS: Task[] = [
   {
-    title: 'Pick up printout', room: 'Copy room', point: [0, 0, -11.6], radius: 1.35,
+    title: 'Pick up printout', room: 'Copy room', point: [0, 0, -11.6], radius: 1.35, fixtures:['printer'],
     hint: 'Sprint at the desks to vault, or take the aisle.',
     camera: [4.8, 3.65, -4.8],
   },
   {
-    title: 'Grab a coffee', room: 'Break room', point: [16.5, 0, -11.6], radius: 1.35,
+    title: 'Grab a coffee', room: 'Break room', point: [16.5, 0, -11.6], radius: 1.35, fixtures:['counter'],
     hint: 'Jump beside the long wall to run over the bins.',
     camera: [18.8, 3.56, -6.55],
   },
   {
-    title: 'Start the meeting', room: 'Conference room', point: [16.5, DAIS, 12.5], radius: 1.35,
+    title: 'Start the meeting', room: 'Conference room', point: [16.5, DAIS, 12.5], radius: 1.35, fixtures:['screen'],
     hint: 'Up the stairs. Jump onto the table and slide across.',
     camera: [20.65, 3.86, 13.7],
   },
   {
-    title: 'Back to your desk', room: 'CTO office', point: [-6.53,0,12.5], radius: .62,
+    title: 'Back to your desk', room: 'CTO office', point: [-6.53,0,12.5], radius: 1.04, fixtures:['ctoMain','ctoReturn'],
     hint: 'Go through the sliding door to Andrew’s office.',
     camera: [-4.65,3.42,10.04],
   },

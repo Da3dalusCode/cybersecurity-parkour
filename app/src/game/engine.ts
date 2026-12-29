@@ -3,13 +3,14 @@ import {createAndrew} from '../character/model'
 import {createMotion} from '../character/motion'
 import {applyGesture} from '../character/gesture'
 import {createImpacts} from '../character/impacts'
-import {SPAWN,VAULTS} from '../content/layout'
+import {SPAWN,VAULTS,WING_TASKS,TASKS} from '../content/layout'
+import {arrived} from './arrival'
 import {DECK_BONUS,FADI_CALL,GATES,toGate} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
 import {createController} from './controller'
 import {sound,shouts} from './audio'
 import {Chase,heading,clearance} from './camera'
-import {clearInput,readInput,idleInput} from './input'
+import {clearInput,readInput,idleInput,look} from './input'
 import {TRIALS} from './lab'
 import {Tape,securityView} from './replay'
 import {robotAt,SAM_CALL} from './robotRoute'
@@ -84,11 +85,26 @@ export class Engine {
   get goal():Point {
     if(this.shift.waterRoute)return WATER[this.shift.water]
     if(this.shift.waypoint)return this.shift.waypoint
+    if(this.leavingReception)return WING_TASKS[0].point
     const p=this.frame.position
     if(this.turnHome&&!this.shift.needsPapers)return SPAWN
     return this.shift.needsPapers?this.shift.nearest(p.x,p.z):this.shift.goal.point
   }
   private get turnHome(){return this.shift.id===1&&this.shift.taskIndex===3&&!this.throughHall}
+  // A badge can be picked up at the front of the counter. Clear the desk
+  // before turning toward the training room or the route hits the glass.
+  private get leavingReception(){
+    const p=this.frame.position
+    return this.shift.taskIndex===5&&p.x<9&&p.z<21.96
+  }
+  get goalRadius(){
+    const s=this.shift
+    if(s.waterRoute)return s.water===0?.73:s.water===1?.59:.85
+    if(s.waypoint)return .54
+    if(s.needsPapers)return .78
+    if(this.turnHome)return 1.35
+    return s.goal.radius
+  }
   get voiceLength(){return this.performing||this.shoutId===-1?1.32:(shouts[(this.shoutId-1)%shouts.length]??shouts[0]).duration}
   get caption(){return !this.shift.cutaway&&this.clock-this.shoutAt<this.voiceLength}
   get message(){
@@ -146,6 +162,7 @@ export class Engine {
     }
     if(this.shift.wing){
       if(sliding)return ''
+      if(this.leavingReception)return 'Vault the counter or walk around it.'
       if(index===6&&z>=31.5||index===8&&z<=29.6)return 'Head for the yellow circle.'
       if(index===6&&z>28.05&&z<31.5)return slide+' now to slide under the AV stand!'
       if(index===8&&z<32.86&&z>29.6)return slide+' now to slide under the sorting bench!'
@@ -207,11 +224,13 @@ export class Engine {
     const preset=TRIALS[test-1]
     const at=preset?.start ?? this.lastSpot
     const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
-    const angle=preset?.direction ?? (this.lab?0:this.shift.roam&&!this.shift.waterRoute?roamAngle:heading({x:at[0],z:at[2]},this.goal))
+    // At a reset the previous frame may still be in front of reception.
+    const target=this.leavingReception?this.shift.goal.point:this.goal
+    const angle=preset?.direction ?? (this.lab?0:this.shift.roam&&!this.shift.waterRoute?roamAngle:heading({x:at[0],z:at[2]},target))
     this.controller.reset(at,Math.PI-angle)
     this.motion.reset();this.impacts.reset()
     // Compose each test from a clear angle in that aisle.
-    const camAngle=preset ? angle+[.22,1.26,1.26,1.59,1.26,1.26,.45,0,-1.95][test-1]:angle
+    const camAngle=preset ? angle+[0,1.26,1.26,1.59,1.26,1.26,-.25,0,-1.95][test-1]:angle
     this.chase.reset(camAngle,!!preset)
     this.lastDirection=angle
     this.auto=true
@@ -296,7 +315,7 @@ export class Engine {
     if(this.performing)applyGesture(this.avatar,this.clock-this.poseStart)
     root.updateMatrixWorld()
   }
-  private updateShift(input:Input) {
+  private updateShift(input:Input,passedReception:boolean) {
     const s=this.shift,p=this.frame.position
     if(input.x||input.z||input.jump||input.slide)s.started=true
     const before=s.stop, count=s.collected.size, wasMissing=s.needsPapers, stopPoint=s.goal.point
@@ -318,7 +337,7 @@ export class Engine {
     if(s.roam&&s.started&&p.y<.72&&!this.performing){
       const at=(goal:Point,r:number)=>Math.hypot(p.x-goal[0],p.z-goal[2])<=r
       if(s.water<0&&at(WATER[0],1.25))s.water=0
-      if(s.waterRoute&&at(this.goal,s.water===0?.73:s.water===1?.59:.85)){
+      if(s.waterRoute&&(at(this.goal,this.goalRadius)||s.water===2&&arrived(TASKS[3],p))){
         this.lastSpot=this.goal
         s.water++
         if(s.water===1){
@@ -327,7 +346,7 @@ export class Engine {
           s.note('Bottle filled')
         }
         if(s.waterRoute){
-          if(state().profile.assists){
+          if(state().profile.assists&&this.chase.canAssist){
             this.lastDirection=heading(p,this.goal)
             this.chase.turn(this.lastDirection)
             this.auto=true
@@ -376,9 +395,9 @@ export class Engine {
     if(turned)s.detour++
     const clearedAisle=this.turnHome&&!s.needsPapers&&(p.z>11.93||p.x< -3.92&&p.z>10)
     if(clearedAisle){this.throughHall=true;this.lastSpot=SPAWN}
-    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned)&&!s.outcome) {
+    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned||passedReception)&&!s.outcome) {
       this.lastDirection=heading(p,this.goal)
-      if(state().profile.assists) {
+      if(state().profile.assists&&this.chase.canAssist) {
         this.chase.turn(this.lastDirection)
         this.auto=true
       }
@@ -427,10 +446,11 @@ export class Engine {
     if(this.shift.taskIndex===14 && (this.shift.stopped || this.auto && Math.hypot(p.x-55,p.z-9.8)<2.44)){
       input.x=input.z=0
     }
+    const atCounter=this.leavingReception
     this.controller.step({...input,boost:s.boost>0,penalty:this.lab?0:speedPenalty(state().profile.foot)/100},DT)
     if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
     this.pose()
-    if(!this.lab)this.updateShift(input)
+    if(!this.lab)this.updateShift(input,atCounter&&!this.leavingReception)
     if(this.landedHard){
       this.landedHard=false
       const foot=state().profile.foot
@@ -586,6 +606,8 @@ export class Engine {
         }
         case 'reset':if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}break
         case 'center':{
+          // Discard any last swipe delta queued in the same frame as Recenter.
+          look.x=0
           this.lastDirection=this.lab||(this.shift.roam&&!this.shift.waterRoute)?Math.PI-this.frame.yaw:heading(this.frame.position,this.goal)
           this.chase.turn(this.lastDirection);this.auto=true
           break
@@ -596,7 +618,8 @@ export class Engine {
         case 'cup':if(this.lab)this.cup=!this.cup;break
       }
     }
-    this.chase.advance(dt,profile.reduced,!this.lab&&!state().touch)
+    this.chase.advance(dt,profile.reduced)
+    if(!this.chase.canAssist)this.auto=false
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
     while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating&&!this.shift.relay&&!this.shift.gateError){
       this.advance(readInput(this.chase.inputYaw))

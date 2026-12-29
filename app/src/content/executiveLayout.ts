@@ -1,14 +1,15 @@
 import type {Box, Point, Task} from '../game/types'
 
+export const ROBOT_HOME:Point=[69,0,10.3]
 export const EXEC_SPAWN: Point=[69,0,-1.6]
 export const EXEC_TASKS: Task[]=[
   {title:'Check the robot',room:'Prototype gallery',point:[69,0,8],radius:1.65,camera:[72.85,3.15,10.9],
     hint:'Sam’s calling from his office. Check the robot.'},
-  {title:'Cut motor power',room:'East gallery',point:[84,0,8],radius:1.45,camera:[87.1,3.72,4],
+  {title:'Cut motor power',room:'East gallery',point:[84,0,8],radius:1.45, fixtures:['fuse'],camera:[87.1,3.72,4],
     hint:'It’s loose! Chase it over the display tables.'},
-  {title:'Trip the relay',room:'Observation deck',point:[84,1.28,33],radius:1.45,camera:[80.12,4.84,36],
+  {title:'Trip the relay',room:'Observation deck',point:[84,1.28,33],radius:1.45, fixtures:['fuse'],camera:[80.12,4.84,36],
     hint:'Up the steps. Slide under the maintenance bench.'},
-  {title:'Arm the override',room:'Demo studio',point:[55,0,33],radius:1.45,camera:[49.6,4.08,28],
+  {title:'Arm the override',room:'Demo studio',point:[55,0,33],radius:1.45, fixtures:['fuse'],camera:[49.6,4.08,28],
     hint:'Follow the robot down the ramp. Jump onto the long table.'},
   {title:'Stop the robot',room:'West gallery',point:[55,0,9.8],radius:3.35,camera:[51,3.89,5.9],
     hint:'Get close. Yell the voice command to shut it down.'}

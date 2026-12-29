@@ -1,7 +1,6 @@
 import {Box3, MathUtils, PerspectiveCamera, Ray, Vector3} from 'three'
 import {WORLD as BOXES,ceilingAt,floorAt} from '../content/building'
 import {look,turning,stickAngle} from './input'
-import {captured} from './mouse'
 import type {MotionFrame,Point} from './types'
 
 // Angle around +Y, increasing clockwise from north when viewed from above.
@@ -15,7 +14,7 @@ const stops=BOXES.filter(b=>!b.ramp && b.y+b.h/2>.85 && b.label!=='ceiling')
 // and fall back to the full list if the sight line crosses a boundary.
 const byFloor=Array.from({length:6},(_,i)=>stops.filter(b=>floorAt(b.min.x)<=i&&floorAt(b.max.x)>=i))
 const ray=new Ray(), hit=new Vector3()
-const homeZoom=2.41, homePitch=.285
+const homeZoom=2.86, homePitch=.365
 const benches=BOXES.filter(b=>b.kind==='low'&&!b.label?.startsWith('cto'))
 export function clearance(from:Vector3,offset:Vector3) {
   const length=offset.length()
@@ -45,46 +44,57 @@ export class Chase {
   private turning=false
   private turnFrom=0
   private turnTime=0
-  private followAngle:number|null=null
-  private basis=0
-  private manual=false
+  private manualFor=0
+  private recentLook=0
+  private nudge=0
+  private carry=0
   shake=0
   reset(angle:number,sideView=false) {
     this.ready=false;this.aim=this.yaw=angle;this.pitch=homePitch
     this.distance=sideView?3.05:homeZoom
     this.turning=false;this.shake=0;this.lift=0;this.speed=0
-    this.followAngle=null;this.manual=false
+    this.manualFor=this.recentLook=this.nudge=this.carry=0
   }
   turn(angle:number) {
-    this.followAngle=null;this.manual=false
+    this.manualFor=this.recentLook=this.nudge=this.carry=0
     this.aim=angle
     this.turnFrom=this.yaw
     this.turning=true
     this.turnTime=0
   }
-  // While the camera is rounding a corner, forward already means the next hallway.
-  get inputYaw(){return this.turning?this.aim:this.followAngle===null?this.yaw:this.basis}
-  advance(dt:number,reduced:boolean,follow=false) {
-    const turn=turning()*dt*2.65+look.x
-    if(turn!==0){
-      this.turning=false;this.aim=this.yaw=wrap(this.yaw+turn)
-      this.manual=true;this.followAngle=null
+  // An assisted corner only owns the view while the player is running forward.
+  get canAssist(){return this.manualFor<=0 && Math.abs(stickAngle()??0)<.25}
+  get inputYaw(){return this.turning?this.aim:wrap(this.yaw+this.carry)}
+  advance(dt:number,reduced:boolean) {
+    this.manualFor=Math.max(0,this.manualFor-dt)
+    const key=turning()
+    // A one-pixel mouse wobble must not cancel a 90 degree turn mid-jump.
+    // Only filter during an automatic pan. Ordinary mouse look is one-to-one.
+    this.nudge=this.turning?this.nudge+look.x:look.x
+    const takeOver=this.turning&&(key!==0||Math.abs(this.nudge)>.014||Math.abs(stickAngle()??0)>=.25)
+    if(takeOver){
+      // Forward was pointing down the next aisle. Hand it back gradually
+      // while the view itself responds to deliberate aiming immediately.
+      this.carry=wrap(this.aim-this.yaw)
+      this.turning=false
+      this.manualFor=.4
+    }
+    if(!this.turning){
+      const turn=key*dt*2.65+this.nudge
+      // Tiny motion just before a corner still moves the view, but should
+      // not silently switch off the upcoming turn. Accumulate slow aiming.
+      this.recentLook=this.recentLook*Math.exp(-6*dt)+turn
+      if(key||turn!==0&&Math.abs(this.recentLook)>.014)this.manualFor=.4
+      this.aim=this.yaw=wrap(this.yaw+turn)
+      this.nudge=0
+      const step=dt*8
+      this.carry-=MathUtils.clamp(this.carry,-step,step)
     }
     if(this.turning){
       this.turnTime+=dt
       const u=Math.min(1,this.turnTime/(reduced?.14:.47))
       this.yaw=this.turnFrom+wrap(this.aim-this.turnFrom)*u*u*(3-2*u)
       if(u===1){ this.yaw=this.aim;this.turning=false }
-    }
-    // Preserve the heading at the start of a lateral input. Reinterpreting
-    // a held A/D relative to a turning camera would send the player in circles.
-    const a=follow&&!captured()&&!this.turning?stickAngle():null
-    if(a===null || Math.abs(a)<.035){this.followAngle=null;this.manual=false}
-    else if(!this.manual){
-      if(this.followAngle===null)this.basis=this.yaw
-      this.followAngle=a
-      this.aim=wrap(this.basis+a)
-      this.yaw=wrap(this.yaw+wrap(this.aim-this.yaw)*(1-Math.exp(-7*dt)))
     }
     this.pitch=MathUtils.clamp(this.pitch+look.y,-.27,1.11)
     this.distance=MathUtils.clamp(this.distance+look.zoom,1.5,5.7)
@@ -96,14 +106,11 @@ export class Chase {
     const speed=Math.min(1,Math.hypot(v.x,v.z)/6.8)
     this.speed=MathUtils.damp(this.speed,speed,5,dt)
     const c=Math.cos(this.yaw), s=Math.sin(this.yaw)
-    const aspect=Math.min(1,cam.aspect/1.22)
     const run=reduced?0:this.speed
     const distance=this.distance+run*.19
     const horizontal=distance*Math.cos(this.pitch)
-    // A hand-held, shoulder-height view. Leave the next desk visible to Andrew's right.
-    const offset=.27*aspect, right=.41*aspect
     const duck=f.action==='slide'||f.action==='roll'||f.action==='recover'
-    const target=p.y+(duck?.64:1.02)
+    const target=p.y+(duck?.64:1.12)
     this.elevation=this.ready?MathUtils.damp(this.elevation,target,14,dt):target
     // Drop to a floor-height tracking shot as the boom passes under a bench.
     let under=0,base=0
@@ -119,12 +126,13 @@ export class Chase {
       if(k>under){under=k;base=floor}
     }
     const lookY=MathUtils.lerp(this.elevation,base+(duck?.57:.82),under)
-    this.focus.set(p.x+c*offset,Math.min(ceiling-.3,lookY),p.z+s*offset)
+    // Keep the optical axis on the movement line, even during a slide or zoom.
+    this.focus.set(p.x,Math.min(ceiling-.3,lookY),p.z)
     const height=MathUtils.clamp(this.focus.y+distance*Math.sin(this.pitch),.28,ceiling-.19)
     const rise=p.x<15&&p.z<16?MathUtils.smoothstep(p.x-s*horizontal,8.35,11)*.63:0
     const y=MathUtils.lerp(height,base+.45+rise,under)
     const trail=horizontal*(1-.20*under)
-    const dx=-s*trail+c*right, dz=c*trail+s*right
+    const dx=-s*trail, dz=c*trail
     this.arm.set(dx,y-this.focus.y,dz)
     const cap0=clearance(this.focus,this.arm)
     let lift=0
