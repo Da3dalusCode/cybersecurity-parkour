@@ -256,7 +256,8 @@ export function createErrands(room:Group,art:Art,game:Engine) {
     const cupReady=(!done(1)||current===1)&&Math.abs(pos.x-16.5)<11&&pos.z< -4
     sheet.visible=id===0||printReady
     lamp.visible=sheet.visible&&!still&&Math.sin((shot?t:clock)*23)>.1
-    cup.visible=id===1||cupReady
+    // Free roam puts a collectible takeaway cup on this same drip tray.
+    cup.visible=id===1||cupReady&&!r.roam
     scanner.visible=id===7||Math.hypot(pos.x+6.5,pos.z-35.5)<11
     beam.visible=pass.visible=brew.visible=false
     // The other room changes play in the chase camera, without stopping

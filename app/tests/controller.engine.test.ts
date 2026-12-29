@@ -1,3 +1,4 @@
+import {isolate} from './relay'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three'
@@ -192,6 +193,12 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
           request('yell');requested++
         }
       }
+      if(shift.relay){
+        const time=shift.elapsed
+        tick()
+        assert.equal(shift.elapsed,time)
+        isolate()
+      }
       if(shift.migrating){
         const time=shift.elapsed
         tick()
@@ -243,7 +250,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     assert.deepEqual(checkRun(id,shift.proof),{score:shift.score,ms:Math.round(shift.elapsed*1000)},shift.config.name+' scores')
     if(shift.cytek){
       assert.ok(alarm>=Math.floor(FADI_CALL/DT)-1)
-      assert.deepEqual(shift.scans,['clear','clear','clear'])
+      assert.deepEqual(shift.scans,['clear','clear','clear','clear'])
       assert.equal(shift.assignment,true)
     }
     if(shift.robot){

@@ -1,11 +1,12 @@
+import {isolate} from './relay'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {checkRun} from '../../scores/replay'
 import {DT,Engine} from '../src/game/engine'
-import {clearInput,lift,press} from '../src/game/input'
+import {clearInput,lift,press,steer} from '../src/game/input'
 import {configure,decideCare,home,patch,pause,request,resume,start,state} from '../src/game/session'
-import {COFFEE_SECONDS,SHIFT_ORDER,Shift,readProfile,punches,outfitReady} from '../src/game/shift'
+import {events,COFFEE_SECONDS,SHIFT_ORDER,Shift,readProfile,punches,outfitReady} from '../src/game/shift'
 
 function visit(id:number,area:number|undefined,run:(engine:Engine,tick:(frames?:number)=>void,camera:PerspectiveCamera)=>void,overtime=false){
   configure({sound:false,mouse:false,assists:true,reduced:false})
@@ -38,24 +39,42 @@ test('all eight routes open on a fresh save, but Overtime follows a finish on th
   }
 })
 
-test('coffee accelerates a real sprint, wears off on game time and cannot be farmed by resetting',()=>{
+test('coffee accelerates a real sprint, wears off on game time and cannot be farmed by resetting',t=>{
   const p=readProfile()
-  patch({profile:p})
+  const touch=state().touch
+  t.after(()=>patch({touch}))
+  patch({profile:p,touch:true})
   visit(0,8,(game,tick)=>{
-    sprint()
+    // Pass the cart in the normal lane, then cut half a step toward the cup
+    // using the same analog input as the mobile stick. No pickup key.
+    steer(0,-1)
+    tick(162)
+    assert.equal(game.shift.boost,0)
+    assert.ok(game.frame.position.z>14)
+    request('reset');tick()
+    const approach=()=>{
+      const {x,z}=game.frame.position
+      steer(z>6&&x>258.43?.12:0,-1)
+      tick()
+    }
+    steer(0,-1)
     tick(43)
     const speed=()=>Math.hypot(game.frame.velocity.x,game.frame.velocity.z)
     assert.equal(speed(),6.8)
-    for(let i=0;i<160&&!game.shift.boost;i++)tick()
+    for(let i=0;i<160&&!game.shift.boost;i++)approach()
     assert.equal(game.shift.boost,COFFEE_SECONDS)
     tick(10)
     assert.equal(speed(),8.5)
     const left=game.shift.boost
     pause();tick(60);resume()
     assert.equal(game.shift.boost,left)
-    clearInput();tick(310)
+    clearInput();tick(289)
+    assert.equal(game.shift.boost,DT)
+    tick()
     assert.equal(game.shift.boost,0)
-    request('reset');tick();sprint();tick(162)
+    tick(20)
+    request('reset');tick()
+    for(let i=0;i<162;i++)approach()
     assert.equal(game.shift.boost,0)
     assert.equal(speed(),6.8)
     assert.equal(game.shift.coffees.size,1)
@@ -153,17 +172,19 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
         button('KeyC',id===1?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:game.message.startsWith('C now')||game.message.startsWith('C to slide'))
       }
       if(game.message.startsWith('Press F')&&!s.stopped)request('yell')
+      if(s.relay)isolate()
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
       tick()
     }
     const report=[s.config.name,s.outcome,s.stop,s.collected.size,s.elapsed.toFixed(2),s.timer.toFixed(2)].join(' ')
     t.diagnostic(report)
     assert.equal(s.outcome,'success',report)
+    assert.equal(s.coffees.size,0,'straight route should leave optional cups on the cart · '+report)
     assert.equal(s.firstPunch,!punched)
     assert.ok(state().profile.records[id].overtime)
     assert.ok(outfitReady(state().profile,6))
     assert.deepEqual(checkRun(id,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
-    if(id===7)assert.deepEqual(s.scans,['clear','clear','clear'])
+    if(id===7)assert.deepEqual(s.scans,['clear','clear','clear','clear'])
   },true)
   assert.equal(punches(state().profile),8)
   assert.equal(outfitReady(state().profile,7),true)
@@ -192,6 +213,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
       let injured=false
       sprint()
       for(let n=0;n<2100&&!s.outcome;n++){
+        if(s.relay)isolate()
         if(s.cutaway)request(route==='direct'?'skip':'high')
         if(s.hurt){
           injured=true
@@ -212,8 +234,64 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
       if(route==='direct')directScore=s.score
       if(route==='roll')assert.ok(s.score>directScore,'A clean high route must pay for the detour.')
       if(route==='limp')assert.ok(s.score<directScore)
-      assert.deepEqual(s.scans,['clear','clear','clear'])
+      assert.deepEqual(s.scans,['clear','clear','clear','clear'])
       assert.deepEqual(checkRun(7,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
     })
   }
+})
+
+test('the lockdown requires the scanner lanes, four switches and a sprint before the shutter closes',()=>{
+  const skip=new Shift(7)
+  skip.started=true
+  skip.tick(DT,{x:259,y:0,z:10})
+  skip.tick(DT,{x:259,y:0,z:31})
+  assert.equal(skip.gateError,'missed')
+  assert.equal(skip.stop,1)
+
+  patch({profile:readProfile()})
+  visit(7,undefined,(game,tick)=>{
+    const r=game.shift
+    sprint()
+    let isolated=false,missed=false,late=false
+    for(let i=0;i<3300&&!r.outcome;i++){
+      if(r.cutaway)request('skip')
+      if(r.relay){
+        assert.equal(isolated,false)
+        assert.equal(r.scans.filter(v=>v==='clear').length,2)
+        const before=r.elapsed
+        clearInput()
+        tick(180)
+        assert.equal(r.elapsed,before)
+        isolate()
+        isolated=true
+        assert.equal(r.connect(),false)
+        assert.equal(r.remaining,9)
+        tick(542)
+        assert.equal(r.gateError,'late')
+        assert.equal(r.stop,3)
+        late=true
+      }
+      if(r.gateError){
+        if(!late){
+          assert.equal(r.gateError,'beam')
+          assert.equal(r.stop,1)
+          missed=true
+        }
+        tick(71)
+        sprint()
+      }
+      if(missed&&i%5===0){
+        button('Space',game.message.startsWith('Hold Space'))
+        button('KeyC',game.message.startsWith('C now'))
+      }
+      tick()
+    }
+    assert.ok(missed&&isolated&&late)
+    assert.equal(r.alarms,2)
+    assert.equal(r.assignment,false)
+    assert.equal(r.outcome,'success')
+    assert.deepEqual(checkRun(7,r.proof),{score:r.score,ms:Math.round(r.elapsed*1000)})
+    assert.equal(checkRun(7,r.proof.filter(a=>a[1]!==events.indexOf('turn3'))),null)
+    assert.equal(checkRun(7,r.proof.filter(a=>a[1]!==events.indexOf('reset'))),null)
+  })
 })

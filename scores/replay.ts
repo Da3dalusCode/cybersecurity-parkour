@@ -28,6 +28,15 @@ export function checkRun(id:number, proof:unknown){
     }else if(Math.hypot(last[0]-x,last[2]-z)>dt*12.5+.54||Math.abs(last[1]-y)>dt*16+1.5)return null
     // Add the same fixed steps, including those between events, so the
     // rounding of time bonuses is identical at exact frame boundaries.
+    if(kind==='turn1'||kind==='turn2'||kind==='turn3'||kind==='turn4'){
+      const turn=key-events.indexOf('turn1')
+      if(!run.relay||frame!==t||x!==last[0]||y!==last[1]||z!==last[2]||
+        run.relay.turns[turn]===3)return null
+      run.relay.rotate(turn)
+      if(run.relay.connected===4&&!run.connect())return null
+      continue
+    }
+    if(run.relay||run.gateError&&kind!=='reset')return null
     if(run.migrating){
       if((kind!=='moveA'&&kind!=='moveB')||frame!==t||x!==last[0]||y!==last[1]||z!==last[2])return null
       run.plan(kind==='moveA'?0:1)
@@ -52,7 +61,7 @@ export function checkRun(id:number, proof:unknown){
     }else{
       if(frame-(lastMove.get(key)??-100)<(kind==='jump'?10:kind==='walljump'?4:kind==='stumble'||kind==='recover'?1:8))return null
       lastMove.set(key,frame)
-      run.stunt(kind,p)
+      run.stunt(kind==='duck'?'slide':kind,p)
     }
     if(run.proof.length!==before+1||run.proof[before][1]!==key)return null
     last=[x,y,z]

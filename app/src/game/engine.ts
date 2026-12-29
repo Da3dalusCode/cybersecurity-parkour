@@ -122,12 +122,15 @@ export class Engine {
       const i=this.shift.stop-1,g=GATES[i]
       if(!g)return this.shift.goal.hint
       const d=toGate(g,this.frame.position)
-      if(this.shift.scans[i]||d<0)return 'Head for the yellow circle.'
+      if(this.shift.scans[i]||d<0)return ['Vault the desk to reach the crosswalk.','Up the stairs to the control panel.','Turn into the office. Get ready to slide.','Deliver the report to Fadi.'][i]
+      if(i===2&&z>21.5&&this.frame.position.y>.5)return 'Sprint off the deck. Jump the orange beam next.'
       // Let the roll finish and the runner turn before asking for a new press.
-      if(g.move==='slide'&&this.shift.detour>=3&&
+      if(i===1&&this.shift.detour>=3&&
         (this.frame.action==='roll'||!sliding&&this.frame.velocity.x<4&&d>2))
         return 'Release '+slide+' for the next beam.'
-      if(d<(this.shift.boost>0?3.8:3.2))return g.move==='jump'?'Hold '+jump+' to clear the beam!':slide+' now to duck the beam!'
+      const pace=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)
+      if(d<Math.max(1.22,pace*.565))return g.move==='jump'?'Hold '+jump+' to clear the beam!':slide+' now to duck the beam!'
+      if(i===3)return 'Slide under the closing shutter!'
       return this.shift.goal.hint
     }
     if(this.shift.finale){
@@ -197,9 +200,9 @@ export class Engine {
     if(x>4.75)return slide+' now to slide under the standing desk!'
     return this.shift.goal.room==='CTO office'?'Run through the sliding door.':''
   }
-  reset(test=0) {
+  reset(test=0,keepInput=false) {
     this.pendingPose=false;this.poseStart=-10
-    if(test || this.clock>0)clearInput()
+    if(!keepInput&&(test || this.clock>0))clearInput()
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
     const at=preset?.start ?? this.lastSpot
@@ -305,7 +308,8 @@ export class Engine {
     const scan=s.cytek?s.stop-1:-1, previous=s.scans[scan],boost=s.boostUntil
     s.tick(DT,p,shutdown)
     if(s.boostUntil!==boost)sound.coffee()
-    if(!previous&&s.scans[scan])sound.scan(s.scans[scan]==='clear')
+    if(previous!==s.scans[scan]&&s.scans[scan])sound.scan(s.scans[scan]==='clear')
+    if(s.gateError){this.shoutAt=-10;return}
     if(s.migrating){
       release()
       patch({request:null})
@@ -349,6 +353,11 @@ export class Engine {
         if(!state().profile.reduced)sound.clusterCheck()
         else sound.stamp()
         s.interaction=s.outcome?(state().profile.reduced?3.5:5):state().profile.reduced?0:1.65
+      }else if(s.relay){
+        this.shoutAt=-10
+        sound.consoleKey()
+        release()
+        patch({request:null})
       }else if(s.taskIndexBefore()===25){
         this.shoutAt=-10
         sound.briefing()
@@ -506,6 +515,18 @@ export class Engine {
     }
     if(phase!=='running'||this.shift.migrating)return
     const dt=Math.min(delta,.12)
+    if(this.shift.relay)return
+    if(this.shift.gateError){
+      this.accumulated=0
+      this.shift.retryDelay-=dt
+      if(this.shift.retryDelay<=0||request?.type==='reset'){
+        this.shift.resetAt(this.lastSpot)
+        this.reset(0,true)
+        patch({request:null})
+        this.chase.apply(cam,this.frame,dt,profile.reduced)
+      }
+      return
+    }
     if(this.shift.hurt){
       this.accumulated=0
       this.footView(cam,dt,profile.reduced)
@@ -534,9 +555,10 @@ export class Engine {
       if(high||request?.type==='skip')patch({request:null})
       if(this.shift.cutaway>0){
         if(this.shift.cytek){
-          cam.position.set(269.43,1.29,cam.aspect<1?8:8.19)
-          cam.lookAt(267.83,1.17,8)
-          cam.fov=39/Math.min(1,Math.max(.62,cam.aspect))
+          const close=profile.reduced?.5:1-this.shift.cutaway/FADI_CALL
+          cam.position.set(269.43-.17*close,1.29,cam.aspect<1?8:8.19-.09*close)
+          cam.lookAt(267.83,1.19+.035*close,8)
+          cam.fov=(38-4*close)/Math.min(1,Math.max(.62,cam.aspect))
         }else{
           cam.position.set(67.62,1.60,36.45)
           cam.lookAt(67.35,1.37,38.28)
@@ -576,7 +598,7 @@ export class Engine {
     }
     this.chase.advance(dt,profile.reduced,!this.lab&&!state().touch)
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
-    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
+    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating&&!this.shift.relay&&!this.shift.gateError){
       this.advance(readInput(this.chase.inputYaw))
       this.accumulated-=DT
     }

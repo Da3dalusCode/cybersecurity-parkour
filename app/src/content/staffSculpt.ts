@@ -68,7 +68,7 @@ export class Figure {
   influence = 1
   private colour = new Color()
   private v = new Vector3()
-  private get count() { return this.positions.length/3 }
+  get count() { return this.positions.length/3 }
   private push(v:Vector3,c:Color) {
     this.positions.push((v.x*this.scale.x+this.offset.x)*.001,(v.y*this.scale.y+this.offset.y)*.001,(v.z*this.scale.z+this.offset.z)*.001)
     this.colours.push(c.r,c.g,c.b)
@@ -145,6 +145,25 @@ export class Figure {
     this.loft([[-h,.01,.01],[-h*.72,w*.72,d*.72],[0,w,d],[h*.72,w*.72,d*.72],[h,.01,.01]]
       .map(([dy,rx,rz])=>[y+dy,rx,rz,z,x]),colour,sides)
   }
+  // A continuous surface shares normals across rows. Reverse the columns
+  // when mirroring a panel so the visible side still faces outwards.
+  panel(rows:Point[][],colour:Pigment,shade?:(c:Color,row:number,i:number)=>void){
+    const start=this.count,n=rows[0].length
+    for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
+      const c=this.colour.set(colour)
+      shade?.(c,j,i)
+      this.push(this.v.set(...rows[j][i]),c)
+    }
+    const grid=(out:number[],step:number)=>{
+      for(let j=0;j<rows.length-1;j+=step)for(let i=0;i<n-1;i+=step){
+        const a=start+j*n+i,b=a+Math.min(step,n-1-i)
+        const dy=Math.min(step,rows.length-1-j)*n
+        out.push(a,b,a+dy,b,b+dy,a+dy)
+      }
+    }
+    grid(this.faces,1)
+    grid(this.distant,2)
+  }
   // Double-sided curved strips for fabric edges and eyelids.
   strip(a:Point[],b:Point[],colour:Pigment) {
     const c=new Color(colour)
@@ -208,13 +227,16 @@ export class Figure {
       return make('finger '+i,[origin[0]-p[0],origin[1]-p[1],origin[2]-p[2]],arm===2?right:left)
     })
     mesh.updateMatrixWorld(true)
-    const skeleton=new Skeleton([root,look,right,left,lids,spine,...fingers])
+    const bones=[root,look,right,left,lids,spine,...fingers]
+    const jaw=id===14?make('jaw',[0,64,15],look):undefined
+    if(jaw)bones.push(jaw)
+    const skeleton=new Skeleton(bones)
     mesh.bind(skeleton)
     data.addEventListener('dispose',()=>skeleton.dispose())
     function detail(distance2:number){
       if(distance2>32)data.setDrawRange(count,low)
       else if(distance2<27)data.setDrawRange(0,count)
     }
-    return {mesh,look,left,right,lids,glance,spine,fingers,detail}
+    return {mesh,look,left,right,lids,glance,spine,fingers,detail,jaw}
   }
 }

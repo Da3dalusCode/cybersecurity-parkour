@@ -4,7 +4,9 @@ import {employee} from './staff'
 import {keyboard,monitor,mug,officeChair,pencils,phone,potted,softSeat,stack} from './furniture'
 import {clock} from './architecture'
 import {elevator} from './elevator'
-import {CYTEK_BOXES,GATES} from './cytekLayout'
+import {addLockdown} from './lockdown'
+import {addCytekLab} from './cytekLab'
+import {CYTEK_BOXES,FADI_CALL,GATES} from './cytekLayout'
 import {cytekArt,cytekCarpet} from './cytekArt'
 import {fadeShadows} from './lighting'
 import type {Art} from './finishes'
@@ -13,6 +15,9 @@ import type {Shift} from '../game/shift'
 const half=Math.PI/2,pi=Math.PI
 const ink='#122635',slate='#30475c',silver='#96a5aa',gold='#deb672',mint='#74efdc',walnut='#965e40'
 
+// Amplitude of the recorded briefing in 50 ms windows. Drives the jaw
+// even when muted, with no audio analyser or extra render pass.
+const syllables='1015765334421000001464289962235654132100015952994993699875422001333799897579348988520000169555557404454863565200003653112995037799999981454146114999798312532110000000'
 function reception(m:SetBuilder,art:Art){
   const wall=m.at(263.96,0,8,-half)
   wall.block(0,2.3,0,14,4.6,.12,ink,'trim')
@@ -103,7 +108,6 @@ export function createCytek(art:Art){
   fadi.mesh.name='Fadi Basma · Xceltek'
   fadi.mesh.position.set(267.72,0,8)
   fadi.mesh.rotation.y=half
-  fadi.look.rotation.set(-.035,-.08,0)
   room.add(fadi.mesh)
   reception(m,art)
   president(m,art)
@@ -140,7 +144,7 @@ export function createCytek(art:Art){
   }
   m.block(270,4.66,8,12.36,.12,14.38,slate,'trim')
   for(const z of [4,8,12])m.block(270,4.58,z,4,.04,.47,'#ffebc7','light')
-  screens.at(276.19,0,8,half).label(0,3.23,0,3.92,.98,uv.office)
+  screens.at(277,0,8,half).label(0,4.29,0,3.44,.86,uv.office)
   m.at(270,0,15).label(0,3.33,.15,5.02,1.48,art.signs.cytek)
   m.at(276.09,0,5.72,half).label(0,1.6,.016,.81,.311,art.signs.fadi)
   for(const b of CYTEK_BOXES){
@@ -155,6 +159,21 @@ export function createCytek(art:Art){
           p.block(span*(j/Math.ceil(span/2.5)-.5),h/2,0,.074,h,.146,ink)
         break
       }
+      case 'guard':{
+        const rail=a.at(0,1.4,0,w>d?0:half)
+        for(const i of [-1,0,1])rail.block(i*1.95,.44,0,.087,.88,.1,slate)
+        rail.block(0,.12,0,4,.24,.12,ink)
+        rail.block(0,.9,0,4,.074,.12,silver)
+        rail.block(0,.82,0,4,.028,.071,mint,'light')
+        rail.plane(0,.52,0,4,.67,'#bce1fe','glass')
+        break
+      }
+      case 'relayStep':
+      case 'relayDeck':
+        a.block(0,h/2,0,w,h,d,slate)
+        a.block(0,h-.031,0,w,.062,d,'#374f62')
+        a.block(-w/2,h-.022,0,.078,.048,d-.04,b.label==='relayDeck'?mint:silver,'light')
+        break
       case 'platform':
       case 'deckStep':
         a.block(0,h/2,0,w,h,d,slate)
@@ -204,6 +223,8 @@ export function createCytek(art:Art){
       }
     }
   }
+  const syncLockdown=addLockdown(m,screens,uv,room,art)
+  const syncLab=addCytekLab(m,screens,uv,room,art)
   const beams=GATES.map((g,i)=>{
     const p=m.at(g.x,0,g.z,g.angle),bar=new SetBuilder()
     const jump=g.move==='jump',tint=jump?'#ff8138':'#4fdcff'
@@ -214,7 +235,7 @@ export function createCytek(art:Art){
       bar.block(s*2.1,3.04,-.178,.235,.235,.026,'#ffffff','light')
     }
     p.block(0,3.16,0,4.48,.25,.33,ink)
-    screens.at(g.x,0,g.z,g.angle+pi).label(0,3.08,.178,2.65,.662,uv['scan'+i])
+    screens.at(g.x,0,g.z,g.angle+pi).label(0,i===3?3.45:3.08,i===3?.422:.178,2.65,.662,uv['scan'+i])
     for(const y of jump?[.33,.61]:[1.1,1.38,1.66,1.94,2.22]){
       bar.block(0,y,0,3.91,.045,.049,'#ffffff','light')
       for(const s of [-1,1])p.block(s*1.931,y,0,.122,.15,.15,silver)
@@ -223,14 +244,25 @@ export function createCytek(art:Art){
     const scanner=bar.finish('Scanner '+i,{...art.materials,light})
     scanner.position.set(g.x,0,g.z);scanner.rotation.y=g.angle
     room.add(scanner)
-    return {light,tint}
+    return {light,tint,scanner}
   })
   room.add(m.finish('Cytek · interior',art.materials),screens.finish('Cytek · displays',{...art.materials,signage:display}))
-  function update(run:Shift,replay:boolean,camera:PerspectiveCamera){
+  function update(run:Shift,replay:boolean,camera:PerspectiveCamera,reduced=false,time=run.elapsed){
+    syncLab(run,reduced)
+    syncLockdown(run,replay,reduced,time)
     fadi.detail(camera.position.distanceToSquared(fadi.mesh.position))
-    beams.forEach(({light,tint},i)=>{
+    const calling=run.cytek&&run.cutaway>0&&!replay
+    const t=calling?FADI_CALL-run.cutaway:time
+    const frame=Math.floor(t*20),u=t*20-frame
+    const open=calling?Number(syllables[frame]||0)*(1-u)+Number(syllables[frame+1]||0)*u:0
+    if(fadi.jaw)fadi.jaw.rotation.x=open*.009
+    const nod=reduced?0:.015*Math.sin(2.6*t)+open*.003
+    fadi.look.rotation.set(-.035+nod,-.08+nod*.76,-.113+nod*.55)
+    fadi.lids.scale.y=1-.94*Math.max(0,1-Math.abs(t%3.64-1.85)*10)
+    beams.forEach(({light,tint,scanner},i)=>{
       const state=replay?undefined:run.scans[i]
-      light.color.set(state==='clear'?'#61ffa2':state==='alarm'?'#ff3246':tint)
+      scanner.visible=state!=='clear'&&!(i===3&&!run.cytek)
+      light.color.set(state==='alarm'?'#ff3246':tint)
     })
   }
   return {room,update}

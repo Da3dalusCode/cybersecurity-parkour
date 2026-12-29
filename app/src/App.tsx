@@ -65,7 +65,7 @@ const instructions=[
 function Guide() {
   const {touch,phase}=useSession()
   return <>
-    <p>Follow the yellow marker. String tricks together within 3¼ seconds to build a combo. Each memo earns 75 points. Coffee gives you 25% more speed for five seconds.</p>
+    <p>Follow the yellow marker. String tricks together within 3¼ seconds to build a combo. Each memo earns 75 points. Pass close to a steaming cup on an espresso cart for 25% more speed for five seconds.</p>
     <p>Finish any shift to post your score and unlock Overtime on that route. In Overtime, every memo buys one extra second. Collect all eight stamps for a new quarter zip.</p>
     <p>Hold Slide as you land a long drop to roll. Miss the roll and Andrew can break his foot. Get it treated now or limp on and risk surgery.</p>
     {touch&&<p>Drag the left stick to move. Push it to the edge to sprint. Swipe the scene to turn, then tap Jump or Slide.</p>}
@@ -148,17 +148,18 @@ function Result(){
   const won=r.outcome==='success'
   const to=nextShift(selected)
   const next=won&&to!==undefined
-  return <>
+  return <div className="result-body"><div>
     <div className="totals">
       <span><small>Score</small><b>{r.score.toLocaleString()}</b></span><span><small>Time</small><b>{timeText(r.elapsed)}</b></span>
       <span><small>Best chain</small><b>×{r.longest}</b></span>
     </div>
     {r.deckRoll&&<div className="deck-win">✓ High route · Deck roll +{DECK_BONUS} pts</div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
-    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.assignment?'“Next time, use the door.”':'“Well, the alarms work.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.assignment?'“I was going to open that for you.”':'“Well, the alarms work.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
       {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
       {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' stops. '+(r.overtime?'Each memo adds one second.':'Try the desks to cut your time.')}</p>
+    </div><div>
     <button className="primary wide" data-default-action onClick={()=>next?start(to):start(selected,false,false,0,r.overtime)}>
       {next?(to===1||to===2?'Bonus · ':'Next shift · ')+SHIFTS[to].name:'Try again'} <Icon name="arrow"/>
     </button>
@@ -170,7 +171,7 @@ function Result(){
       {r.overtime&&<button onClick={()=>start(selected)}><Icon name="play"/>Regular shift</button>}
       <button onClick={home}><Icon name="back"/>Menu</button>
     </div>
-  </>
+    </div></div>
 }
 function Paper(){
   const {panel,phase,shift,lab,selected}=useSession()
@@ -184,8 +185,8 @@ function Paper(){
     return ()=>el.close()
   },[])
   const title=panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
-    phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.robot?'Robot offline':'Shift complete':'Time’s up'
-  return <dialog ref={ref} id="paper" className={panel==='shifts'||panel==='lift'?'picker':''} onCancel={e=>e.preventDefault()} aria-label={title}>
+    phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.cytek?'Breach contained':shift.robot?'Robot offline':'Shift complete':'Time’s up'
+  return <dialog ref={ref} id="paper" className={panel==='shifts'||panel==='lift'?'picker':phase==='result'&&!panel?'result':''} onCancel={e=>e.preventDefault()} aria-label={title}>
     <div className="paper-top"><small>{panel?'Xceltek  /  Staff handbook':lab?'Movement lab':shift.roam?'Free roam':shift.config.name}</small>
       <Circle icon="close" label="Close" click={escapeMenu}/></div>
     <h2>{title}</h2>

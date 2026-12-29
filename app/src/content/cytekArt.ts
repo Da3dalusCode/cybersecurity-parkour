@@ -27,13 +27,15 @@ export function cytekArt(){
   function text(s:string,x:number,y:number,size:number,colour:string){
     c.font='bold '+size+'px Arial';c.fillStyle=colour;c.fillText(s,x,y)
   }
-  for(let i=0;i<3;i++){
-    art('scan'+i,512*i,0,512,128,i===1?'#12478b':'#a63c16',()=>{
-      const col=i===1?'#87e5ff':'#ffe2ac'
+  for(let i=0;i<GATES.length;i++){
+    const slide=GATES[i].move==='slide'
+    art('scan'+i,384*i,0,384,128,slide?'#12478b':'#a63c16',()=>{
+      c.scale(.75,1)
+      const col=slide?'#87e5ff':'#ffe2ac'
       text('0'+(i+1),29,90,74,col)
-      text(i===1?'SLIDE':'JUMP',166,92,76,'#ffffff')
+      text(slide?'SLIDE':'JUMP',166,92,76,'#ffffff')
       c.lineWidth=13;c.strokeStyle=col
-      const dir=i===1?1:-1
+      const dir=slide?1:-1
       c.beginPath()
       for(const y of [47,80]){
         c.moveTo(418,y-dir*10);c.lineTo(449,y+dir*10);c.lineTo(480,y-dir*10)
@@ -77,7 +79,7 @@ export function cytekArt(){
       const y=115+j*125
       c.fillStyle='#15334a';c.fillRect(690,y,300,110)
       text(['SENSORS','LATENCY','UPTIME'][j],711,y+36,19,sky)
-      text(['03  /  03','14 ms','99.99%'][j],709,y+88,48,mint)
+      text(['04  /  04','14 ms','99.99%'][j],709,y+88,48,mint)
       for(let k=0;k<8;k++){
         const h=12+((k*38+j*5)%29)
         c.fillStyle=k===7?mint:'#388b8b';c.fillRect(907+k*9,y+88-h,6,h)
@@ -109,14 +111,16 @@ export function cytekArt(){
 export function cytekCarpet(){
   const {map,c}=sheet(1216,1600)
   c.scale(32,32);c.translate(-251,6)
-  c.fillStyle='#364557';c.fillRect(251,-6,38,50)
+  const mint='#81e6d9'
+  c.fillStyle='#273748';c.fillRect(251,-6,38,50)
   for(let x=251;x<289;x++)for(let z=-6;z<44;z++){
-    c.fillStyle=['#4d6070','#485c6c','#455867','#4b5d70'][Math.abs(x*503+z*947+x*z*3)%4]
-    c.fillRect(x,z,.996,.996)
+    const tiles=z<10?['#577184','#526b80','#526679','#566d7e']:['#415469','#46596a','#40536a','#44556d']
+    c.fillStyle=tiles[Math.abs(x*503+z*947+x*z*3)%4]
+    c.fillRect(x,z,.983,.983)
     c.fillStyle='#14253315'
-    for(let k=0;k<16;k++){
-      if((x+z)%2)c.fillRect(x+k/16,z,.032,1)
-      else c.fillRect(x,z+k/16,1,.032)
+    for(let k=0;k<12;k++){
+      if((x+z)%2)c.fillRect(x+k/12,z,.032,1)
+      else c.fillRect(x,z+k/12,1,.032)
     }
   }
   function pool(x:number,z:number,r:number,tint:string){
@@ -124,39 +128,112 @@ export function cytekCarpet(){
     g.addColorStop(0,tint);g.addColorStop(1,'transparent')
     c.fillStyle=g;c.fillRect(x-r,z-r,2*r,2*r)
   }
+  function path(colour:string,width:number,...points:number[]){
+    c.beginPath();c.moveTo(points[0],points[1])
+    for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke()}
+    else{c.closePath();c.fillStyle=colour;c.fill()}
+  }
+  // Separate the tiled operations bays from the darker inlaid runways.
+  for(const x of [253.7,286.3]){
+    for(let z=12;z<=36;z+=6){
+      c.fillStyle='#14293bbe';c.fillRect(x-1.82,z-2.5,3.64,5)
+      c.strokeStyle='#79a5b1';c.lineWidth=.047;c.strokeRect(x-1.77,z-2.45,3.54,4.9)
+      c.fillStyle=mint;c.fillRect(x-.8,z-2.5,1.6,.1)
+    }
+  }
   for(const x of [251,289])for(let z=-4;z<44;z+=4)pool(x,z,8,'#d9ecff80')
-  for(const x of [259,281])for(let z=2;z<40;z+=8)pool(x,z,4.8,'#91cbff40')
   // Sun coming through the bays on the west side. Keep the scanner lanes clear.
-  const light=c.createLinearGradient(251,0,261,0)
-  light.addColorStop(0,'#ffefd775');light.addColorStop(1,'#ffefd700')
+  const light=c.createLinearGradient(251,0,263,0)
+  light.addColorStop(0,'#ffefd7a6');light.addColorStop(1,'#ffefd700')
   c.fillStyle=light
   for(let z=-8;z<44;z+=2.5){
-    c.beginPath();c.moveTo(251,z);c.lineTo(261,z+4.7)
-    c.lineTo(261,z+6.96);c.lineTo(251,z+2.26);c.fill()
+    c.beginPath();c.moveTo(251,z);c.lineTo(263,z+5.7)
+    c.lineTo(263,z+7.92);c.lineTo(251,z+2.22);c.fill()
   }
+  // Walnut reception and the president's rug keep the warmer daylight.
   for(const z of [3,6,9,12,15])pool(264,z,2.6,'#e694445e')
   c.fillStyle='#597a78';c.fillRect(264,1,12,14)
   c.strokeStyle='#d7ba7f';c.lineWidth=.05;c.strokeRect(264.5,1.5,11,13)
   for(const x of [265,272])for(const z of [4,12])pool(x,z,5.8,'#ffbe7657')
-  for(const b of CYTEK_BOXES){
-    if(b.kind==='floor')continue
-    c.shadowColor='#070e22df';c.shadowBlur=b.label==='glass'?4:16
-    c.fillStyle='#07122573';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
+  for(const s of [-1,1]){
+    path('#334e5d',.22,259+s*2.06,-4.6,259+s*2.06,10.28,259+s*2.43,10.65,259+s*2.43,12.7)
+    path(mint,.065,259+s*2.06,-4.6,259+s*2.06,10.28,259+s*2.43,10.65,259+s*2.43,12.7)
   }
-  c.shadowBlur=0
-  for(const gate of GATES){
+  pool(259,4,5.6,'#ffd69c4a')
+  // A chamfered exclusion zone around the drum. The visible footprint of
+  // the pedestal stops at the inner edge of the illuminated perimeter.
+  c.save();c.translate(270,22.2)
+  for(let i=0;i<4;i++){
+    c.rotate(Math.PI/2)
+    path('#102835',0,-5.24,3.94,-3.94,5.24,3.94,5.24,5.24,3.94,0,0)
+    path('#719eaa',.064,-4.96,4.06,-3.96,5.06,3.96,5.06,4.96,4.06)
+    for(let k=-10;k<=10;k++){
+      const x=k*.34
+      path(k%6?'#577685':mint,.142,x-.11,4.42,x+.11,4.81)
+    }
+    pool(0,3.77,3.95,'#30ebdf86')
+    path(mint,.093,-3.85,4.21,3.85,4.21)
+  }
+  c.restore()
+  // The amber west lane turns into the blue crosswalk. A separate red
+  // strip catches the player leaving the raised deck on the east side.
+  path('#162735cc',0,256.42,12.2,261.58,12.2,261.58,28.6,275.6,28.6,
+    275.6,33.4,258.3,33.4,256.42,31.52)
+  path('#334e68',4,259,12.2,259,30.1,259.9,31,275.55,31)
+  path('#ffd583',.098,256.65,12.2,256.65,29.73)
+  path('#ffd583',.098,261.35,12.2,261.35,28.74)
+  path('#98ddff',.1,256.65,29.73,256.65,31.42,258.41,33.18,275.55,33.18)
+  path('#98ddff',.1,261.35,28.78,275.55,28.78)
+  for(let i=-3;i<=3;i++){
+    const z=20+i*2.32
+    c.fillStyle='#0b1b324a';c.fillRect(256.38,z-.2,5.24,.4)
+    for(const x of [256.75,261.25])pool(x,z,1.45,'#ffbb5250')
+  }
+  path('#98ddff',.14,258.59,29.65,258.59,30.95,259.23,31.59,261.14,31.59)
+  path('#98ddff',.17,260.46,30.98,261.16,31.59,260.46,32.20)
+  path('#10293da6',4.9,281,24,281,8,276.1,8)
+  path('#653945b0',4.04,281,24,281,10.54)
+  path('#ff9a69',.14,278.76,24,278.76,10.26)
+  path('#ff9a69',.14,283.24,24,283.24,10.26)
+  path('#98ddff',.15,281,10.12,281,8.54,280.46,8,279.16,8)
+  path('#98ddff',.17,279.8,7.4,279.1,8,279.8,8.6)
+  for(let z=10.9;z<24;z+=.78){
+    for(const s of [-1,1])path('#ff957c',.093,281+s*2.02,z,281+s*2.22,z+.2)
+  }
+  for(const [i,gate] of GATES.entries()){
     c.save();c.translate(gate.x,gate.z);c.rotate(-gate.angle)
-    const slide=gate.move==='slide'
-    pool(0,0,3,slide?'#2793ffc2':'#ff8436ae')
-    c.fillStyle=slide?'#75dfff':'#ffb057'
+    const slide=gate.move==='slide',door=i===3
+    const stripe=slide?'#80e7ff':'#ffb143'
+    const distance=door?3.81:i===2?24-gate.z:6
+    const spread=door?1.55:1.84
+    pool(0,0,3.65,slide?'#268fffaa':'#ff7d36b0')
     for(const side of [-1,1]){
-      c.fillRect(side*1.83,-6,.074,8)
-      for(let k=1;k<5;k++){
-        c.beginPath();c.moveTo(1.5*side,-k-.7);c.lineTo(.92*side,-k)
-        c.lineTo(.92*side,-k-.37);c.lineTo(1.5*side,-k-1.07);c.fill()
+      c.fillStyle=stripe
+      c.fillRect(side*spread-.05,-distance,.1,distance+(door?.27:2))
+      for(let k=2.35;k<distance-.5;k+=.86){
+        const end=side*(spread-.19)
+        path(stripe,0,end,-k-.54,end-side*.54,-k,end-side*.54,-k-.29,end,-k-.83)
       }
     }
+    // Put the takeoff cue far enough back to clear the beam at a sprint.
+    // On the east side the player first needs to land from the control deck.
+    const cue=i===2?1.82:2.18
+    path(stripe,.155,-spread,-cue,spread,-cue)
+    path('#f5ffff',.054,-spread,-cue-.205,spread,-cue-.205)
+    if(!door){
+      c.translate(0,-3.8);c.rotate(Math.PI)
+      c.fillStyle='#d9eff4ba';c.textAlign='center';c.font='bold 1.35px Arial'
+      c.fillText('0'+(i+1),0,.53)
+    }
     c.restore()
+  }
+  for(const x of [259,281])for(let z=2;z<40;z+=8)pool(x,z,4.8,'#91cbff29')
+  // Contact shadows stay visible on the painted lanes in Performance mode.
+  for(const b of CYTEK_BOXES){
+    if(b.label==='floor'||b.y-b.h*.5>.25)continue
+    c.shadowColor='#070e22df';c.shadowBlur=b.label==='glass'?4:16
+    c.fillStyle='#07122573';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
   }
   return map
 }

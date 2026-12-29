@@ -9,6 +9,7 @@ import {createFinishes} from './finishes'
 import {lightInterior} from './lighting'
 import {createPaperPhysics} from './paperPhysics'
 import {createErrands} from './errands'
+import {createCoffee} from './coffee'
 import {createCytek} from './cytek'
 import {createExecutive} from './executive'
 import {EXEC_BOXES} from './executiveLayout'
@@ -24,6 +25,7 @@ function makeBuilding(){
   const field=lightInterior(art)
   const site=new Group()
   const track=lighting(site)
+  const serve=createCoffee(site,art)
   let office:ReturnType<typeof createGround>|undefined
   let papers:ReturnType<typeof createPaperPhysics>|undefined
   let errands:ReturnType<typeof createErrands>|undefined
@@ -78,6 +80,7 @@ function makeBuilding(){
     const dt=reset?0:Math.min(t-last,.12)
     previousRun=run;last=t
     track(pos)
+    serve(game,id,state().phase==='replay',state().profile.reduced)
     if(id===1&&office){
       const reduced=state().profile.reduced
       office.update(pos,t,dt,reduced)
@@ -91,7 +94,7 @@ function makeBuilding(){
       hallArt?.update(t,onRoute?run.stop:0,profile.reduced,onRoute&&!!run.outcome)
       stations?.update(camera,profile.reduced,phase==='replay')
     }
-    if(id===5&&cytek)cytek.update(run,state().phase==='replay',camera)
+    if(id===5&&cytek)cytek.update(run,state().phase==='replay',camera,state().profile.reduced,game.clock)
     if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
     if(id===2&&bot&&sam){
       const r=game.robot

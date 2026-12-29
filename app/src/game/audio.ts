@@ -32,7 +32,7 @@ class OfficeAudio {
       const ctx=this.ctx
       this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing'].map(async id=>{
         try{
-          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3')
+          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=2':''))
           if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
         }catch{ /* Captions remain visible if audio can't load. */ }
         return null

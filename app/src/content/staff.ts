@@ -4,6 +4,7 @@ import {ATTENDEES,DAIS,MEETING,STAFF} from './layout'
 import {deskActor} from './colleagues'
 import type {Point} from '../game/types'
 import {Figure,dye,type Ring,type Sweep} from './staffSculpt'
+import {fadiSuit} from './fadiSuit'
 import {portrait,team,feminine} from './staffFaces'
 
 function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
@@ -35,11 +36,11 @@ function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
     }
   })
   f.joint=1
-  const neck=open?43:49
-  f.loft([[1018,71,51,lean+17,0,.92],[1054,63,46,lean+21,0,.86],
-    [1080,neck,45,head[2]-19,0,.79],[1107,neck+2,48,head[2]-17,0,.68],
+  const neck=open?43:id===14?63:49
+  f.loft([[1018,71,51,lean+17,0,.92],[1054,63,id===14?72:46,lean+21,0,.86],
+    [1080,neck,id===14?54:45,head[2]-19,0,.79],[1107,neck+2,48,head[2]-17,0,.68],
     [head[1]+21,neck+6,63,head[2]-9,0,.59],[head[1]+61,neck+14,73,head[2]+10,0,.52]],
-  skin,12,(_v,_c,_a,j)=>{f.influence=[0,0,.16,.56,.9,1][j]})
+  skin,id===14?24:12,(_v,_c,_a,j)=>{f.influence=[0,0,.16,.56,.9,1][j]})
   f.joint=0
   f.influence=1
   // Fitted front pieces follow the same contour as the tailored torso.
@@ -69,21 +70,17 @@ function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
     }
     if(id===7||id===10)f.oval(...seam(12,0,20),9,13,4,'#dcb661')
     for(let i=5;i<=10;i+=2) f.oval(...seam(i,1.23*sizes[i-3],14),7,7,3,'#bf926b')
+  }else if(id===14){
+    fadiSuit(f,seam,shirt,accent)
   }else{
     const collar=head[2]-23
-    const cotton=id===14?'#f0f5ff':light
+    const cotton=light
     f.loft([[1033,88,78,collar],[1061,82,75,collar],[1094,69,61,collar],
       [1097,62,58,collar],[1094,48,46,collar],[1077,50,46,collar]],cotton,16)
     const placket:Point[]=[],right:Point[]=[]
     for(let i=3;i<16;i++){placket.push(seam(i,-9,8));right.push(seam(i,10,8))}
     f.strip(placket,right,edge)
     for(const side of [-1,1]){
-      if(id===14){
-        const line=(widths:number[],extra:number)=>widths.map((w,i)=>seam(16-i,side*w,extra))
-        f.strip(line([0,0,0,0,0,0,0,0],11),line([52,76,75,63,53,43,31,18],8),cotton)
-        f.strip(line([47,74,72,61,51,41,29,15],16),line([58,109,125,102,142,100,61,15],16),dye(shirt,1.36))
-        f.strip(line([47,74,72,61,51,41,29,15],19),line([50,78,76,65,55,45,33,15],19),edge)
-      }
       f.strip([[side*6,1093,collar+61],[side*19,1061,collar+79],[side*46,1024,collar+91],[side*72,994,collar+101]],
         [[side*64,1085,collar+27],[side*84,1063,collar+46],[side*89,1031,collar+74],[side*72,994,collar+101]],cotton)
       f.sweep([[side*6,1094,collar+61,1],[side*19,1060,collar+80,2],[side*47,1023,collar+92,2],
@@ -139,7 +136,7 @@ function legs(f:Figure,id:number,standing:boolean) {
 
 function sleeve(f:Figure,id:number,arm:number,shoulder:Point,elbow:Point,wrist:Point) {
   const {shirt}=team[id]
-  const high=dye(shirt,1.12),low=dye(shirt,.85)
+  const high=id===14?'#bcd5f2':dye(shirt,1.12),low=dye(shirt,.85)
   const s=arm===2?-1:1
   const [x,y,z]=shoulder
   const lerp=(a:Point,b:Point,t:number,w:number,d:number,k=1):Sweep=>
@@ -261,9 +258,9 @@ export function employee(id:number,art:Art){
   const f=new Figure()
   const phone=id===2,standing=id===10
   const meeting=id>=6&&id<=9
-  const width=feminine(id)?148:id===14?200:id===2||id===6?189:174
+  const width=feminine(id)?148:id===14?211:id===2||id===6?189:174
   const lean=standing?0:[4,6,9].includes(id)?-4:51
-  const head:Point=[0,1124+(id%3-1)*9,65+lean]
+  const head:Point=id===14?[0,1146,62+lean]:[0,1124+(id%3-1)*9,65+lean]
   clothes(f,id,lean,width,head)
   legs(f,id,standing)
   const elbows:[Point,Point]=[[-222,752,119],[222,752,119]]
@@ -281,8 +278,10 @@ export function employee(id:number,art:Art){
     f.joint=0
   }
   f.offset.set(...head)
-  portrait(f,id)
-  return {...f.finish(art.materials.body,head,elbows,id),id}
+  const finishPortrait=portrait(f,id)
+  const actor=f.finish(art.materials.body,head,elbows,id)
+  finishPortrait?.(actor)
+  return {...actor,id}
 }
 
 type Actor=ReturnType<typeof employee>&{facing:number}

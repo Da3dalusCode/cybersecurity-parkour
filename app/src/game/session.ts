@@ -49,7 +49,7 @@ export const careSeconds=(foot:number)=>foot===2?8:4
 export const speedPenalty=(foot:number)=>foot===2?35:foot===1?20:0
 export function decideCare(treat:boolean){
   const {phase,shift,profile,lab}=state()
-  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.outcome)return
+  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.relay||shift.gateError||shift.outcome)return
   if(phase==='running'?!shift.hurt:phase!=='paused'||!treat)return
   shift.hurt=false
   if(treat)shift.treatment=60*careSeconds(profile.foot)
@@ -66,8 +66,21 @@ export function migrationAction(key:0|1|'undo'|'apply'){
   sound.consoleKey()
   patch({request:null})
 }
+export function relayAction(key:number|'apply'){
+  const {shift,phase,profile,touch}=state()
+  if(!shift.relay||phase!=='running')return
+  if(key==='apply'){
+    if(!shift.connect())return
+    sound.scan(true)
+    capture(profile.mouse&&!touch)
+  }else{
+    shift.relay.rotate(key)
+    sound.consoleKey()
+  }
+  patch({request:null})
+}
 export function resume(){
-  capture(!state().shift.hurt&&!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
+  capture(!state().shift.hurt&&!state().shift.relay&&!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
   sound.unlock(state().profile.sound)
   patch({phase:'running',panel:null})
 }

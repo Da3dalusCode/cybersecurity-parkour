@@ -1,7 +1,8 @@
 import {useEffect, useRef, type PointerEvent} from 'react'
 import {Icon} from './Icons'
 import {levelOf,timeText,MEMOS,ASSIGNMENTS,COFFEE_SECONDS} from './game/shift'
-import {DECK_BONUS,FADI_LINE} from './content/cytekLayout'
+import {RelayPanel} from './RelayPanel'
+import {DECK_BONUS,FADI_CALL,fadiLine,GATES,RETRY_SECONDS} from './content/cytekLayout'
 import './Cluster.css'
 import {careSeconds,decideCare,speedPenalty,patch,migrationAction,request,pause,useSession,showLift} from './game/session'
 import {TRIALS} from './game/lab'
@@ -84,6 +85,9 @@ function ShiftHUD(){
   const mark=r.elapsed-r.lastStamp<1
   const atStart=!r.started
   const urgent=r.robot&&r.stopped
+  const gate=r.cytek&&!r.waypoint&&!r.scans[r.stop-1]?GATES[r.stop-1]:undefined
+  const now=!!gate&&/^(Hold |C now|Slide now)/.test(h.message)
+  const cue=gate&&h.meters<=(r.stop===4?12:18)&&!h.message.startsWith('Release')
   const prompt=touch?'Push the stick to sprint':<><kbd>Shift</kbd> + <kbd>W</kbd> Sprint</>
   const brief=r.overtime?'Overtime · Grab memos for +1s each.':r.cytek?'Vault the counter to take Fadi’s call.':
     r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===10?'Hold '+(touch?'Slide':'C')+' on landing to roll.':area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
@@ -91,7 +95,7 @@ function ShiftHUD(){
     r.finale?'The building is shaking. Rebalance the clusters.':r.roof?'Vault the picnic tables.':'Run at a desk to vault it.'
   if(r.cutaway>0)return <div className={r.cytek?'cut call':'cut'}>
     <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b>{r.cytek&&<small>President · Xceltek</small>}</div>
-    <div className="caption">{r.cytek?FADI_LINE:SAM_LINE}</div>
+    <div className="caption">{r.cytek?fadiLine(FADI_CALL-r.cutaway):SAM_LINE}</div>
     {r.cytek&&<button className="high-route" onClick={()=>request('high')}>
       {!touch&&<kbd>H</kbd>} High route <small>Roll off the deck · +{DECK_BONUS} pts</small>
     </button>}
@@ -113,23 +117,28 @@ function ShiftHUD(){
       <div><small>{r.overtime?'Overtime':'Lv. '+levelOf(profile.xp)}</small><b>{r.score.toLocaleString()}</b> pts</div>
       {r.boost>0&&<div className="boost"><span><Icon name="coffee"/> +25%</span>{r.boost.toFixed(1)}s<i style={{transform:'scaleX('+r.boost/COFFEE_SECONDS+')'}}/></div>}
       {!!profile.foot&&!r.treatment&&<div className="limp">Foot · −{speedPenalty(profile.foot)}% speed</div>}
-      {r.cytek&&<div className="scans">Scans <span>{[0,1,2].map(i=><b key={i} data-result={r.scans[i]}>{r.scans[i]==='clear'?'✓':r.scans[i]==='alarm'?'×':'○'}</b>)}</span></div>}
+      {r.cytek&&<div className="scans">Gates <span>{GATES.map((_,i)=><b key={i} data-result={r.scans[i]}>{r.scans[i]==='clear'?'✓':r.scans[i]==='alarm'?'×':'○'}</b>)}</span></div>}
+      {r.escape&&<div className="lockdown" data-low={r.remaining<3}>Lockdown <span>{r.remaining.toFixed(1)}s</span></div>}
       {!r.stopped&&<button className="perform" onClick={()=>request('perform')} aria-label="Signature yell">
         {!touch&&<kbd>V</kbd>} Signature yell
       </button>}
     </div>
     {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down"><span>{h.meters} m</span><Icon name="pin"/></div>}
+    {cue&&<div className="beam-cue" data-now={now} data-gate={r.stop} style={{color:gate.move==='jump'?'#ffb973':'#86e5ff'}}>
+      {!touch&&<kbd>{gate.move==='jump'?'Space':'C'}</kbd>}
+      <strong>{gate.move==='jump'?'Jump':'Slide'}{now?' now!':' ahead'}</strong>
+    </div>}
     {r.chain>0 && <div className="chain"><strong>×{r.chain}</strong>
       <span>Chain<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
     {r.elapsed<r.until && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus}</b>}</div>}
     {r.robot&&r.stop===1&&r.elapsed-r.lastStamp<SAM_CALL&&profile.reduced?<div className="stamp panic">SAM &nbsp; “{SAM_LINE}”</div>:
-      mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done
+      mark&&!cue&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done
         {r.splitDelta!==undefined&&<span>{r.splitDelta>0?'+':''}{r.splitDelta.toFixed(1)}s vs best</span>}</div>}
     {atStart ? <div className="keys">
       <span>{prompt}</span>
       <span>{brief}</span>
       {!r.roam&&<span className="bonus"><Icon name="star"/> {ASSIGNMENTS[r.id]} · 500 pts</span>}
-    </div>:h.message && <div className="coach" key={h.message}>{h.message}</div>}
+    </div>:!cue && h.message && <div className="coach" key={h.message}>{h.message}</div>}
   </>
 }
 function Migration(){
@@ -200,6 +209,15 @@ export function HUD(){
     </div>
     <button className="circle pause" aria-label="Pause" onClick={pause}><Icon name="pause"/></button>
   </div>
+  if(s.phase==='running'&&s.shift.relay)return <RelayPanel/>
+  if(s.phase==='running'&&s.shift.gateError){
+    const r=s.shift,gate=GATES[r.stop-1]
+    return <div className="hud"><div className="trip-alert" role="alert"><div>
+      <b>{r.gateError==='late'?'Shutter closed':r.gateError==='missed'?'Missed the gate':'Alarm tripped'}</b>
+      <span>{r.gateError==='late'?'Sprint for the office!':gate.move==='jump'?'Hold '+(s.touch?'Jump':'Space')+' over orange.':'Press '+(s.touch?'Slide':'C')+' under blue.'} Retrying…</span>
+      <i style={{transform:'scaleX('+r.retryDelay/RETRY_SECONDS+')'}}/>
+    </div></div></div>
+  }
   if(s.phase==='running'&&s.shift.migrating)return <Migration/>
   if(s.phase==='running'&&s.shift.finale&&s.shift.outcome&&s.shift.interaction>0&&s.shift.interaction<=3.5)return <Celebration/>
   if(s.phase==='running'&&s.shift.interaction>0)return <div className="hud"><div className="cut">

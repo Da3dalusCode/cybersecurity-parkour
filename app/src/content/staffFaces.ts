@@ -1,3 +1,4 @@
+import {fadiPortrait} from './fadi'
 import type {Point} from '../game/types'
 import {Figure, dye, mix, type Sweep, type Ring, type Pigment} from './staffSculpt'
 
@@ -16,8 +17,8 @@ export const team:Record<number,Wardrobe> = {
   10: { skin: '#dbaf8f', hair: '#593727', shirt: '#824b57', accent: '#ead4b7', style: 'bob' },
   11: { skin: '#c98c69', hair: '#3e3430', shirt: '#94857b', accent: '#544842', style: 'short' },
   12: { skin: '#e4ac85', hair: '#9d5943', shirt: '#5a7884', accent: '#f0ceb2', style: 'pony' },
-  14: { skin: '#cf956d', hair: '#443736', shirt: '#243952', accent: '#459b96', style: 'part' },
   13: { skin: '#eecea9', hair: '#53493c', shirt: '#b9b2a7', accent: '#555956', style: 'part' },
+  14: { skin: '#ffc297', hair: '#392a23', shirt: '#383940', accent: '#20212a', style: 'short' },
 }
 const ink='#302a30'
 export function feminine(id:number){ return !['short','part'].includes(team[id].style) }
@@ -27,8 +28,9 @@ const columns=[0,.068,.137,.214,.315,.435,.58,.721,.84,.94,1]
 const bell=(x:number)=>Math.exp(-x*x)
 export function portrait(f:Figure,id:number) {
   const {skin,hair}=team[id]
-  const female=feminine(id), young=id!==8&&id!==4&&id!==14
-  const jaw=female?(id===5?79:75):[2,6,8,14].includes(id)?98:95
+  if(id===14)return fadiPortrait(f,skin,hair)
+  const female=feminine(id), young=id!==8&&id!==4
+  const jaw=female?(id===5?79:75):[2,6,8].includes(id)?98:95
   const temple=female?106:114
   const snub=female?31:id===2?33:39
   // y, half width, front plane, back plane, bridge projection, occlusion
@@ -61,7 +63,7 @@ export function portrait(f:Figure,id:number) {
   const pink=mix(skin,'#cc574b',female?.63:.37)
   const line=mix(skin,'#993c31',.57)
   const socket=mix(skin,'#6b3326',.245)
-  const beard=id===6 || id===11 || id===14?mix(skin,hair,.47):null
+  const beard=id===6 || id===11?mix(skin,hair,.47):null
   f.joint=1
   f.scale.set(female?.971:.986,female?.979:1.018,.985)
   f.loft(shape,skin,30,(v,c,theta,row)=>{
@@ -103,8 +105,8 @@ export function portrait(f:Figure,id:number) {
     f.oval(x,72,z-.8,female?5:7,4,4,mix(pink,skin,.54))
     f.oval(x,69,z+3,3.6,1.6,2.5,mix(line,'#591f21',.46),6)
   }
-  const halfWidth=female?31:id===14?25:29
-  const rise=female?14.4:id===14?11.6:13.4
+  const halfWidth=female?31:29
+  const rise=female?14.4:13.4
   const visual=(x:number,y:number)=>{
     const pupil=Math.abs(x)-46
     return depth(x,y)+1.5+9*Math.max(0,1-(pupil/halfWidth)**2-((y-114)/rise)**2)
@@ -156,7 +158,7 @@ export function portrait(f:Figure,id:number) {
   }
   const upper:Sweep[]=[],lower:Sweep[]=[],middle:Sweep[]=[]
   for(let i=-4;i<=4;i++){
-    const u=i/4,x=u*(female?32:id===14?43:36),r=1-u*u,y=39+u*(id%2?1.9:-1.5)+u*u*(id===7?-.7:id===2?.97:id===14?9:3.8)
+    const u=i/4,x=u*(female?32:36),r=1-u*u,y=39+u*(id%2?1.9:-1.5)+u*u*(id===7?-.7:id===2?.97:3.8)
     const z=depth(x,y)
     middle.push([x,y,z+4,.6+r*(female?.95:.69),1.8])
     lower.push([x,y-3*r,z+.7,.2+r*(female?4:3),4.7*r])
@@ -165,7 +167,7 @@ export function portrait(f:Figure,id:number) {
   f.sweep(lower,mix(skin,'#c05150',female?.56:.125),6,[0,1,0])
   f.sweep(upper,female?mix(line,'#9c353a',.43):dye(skin,.81),6,[0,1,0])
   f.sweep(middle,'#6c3430',5,[0,1,0])
-  if(beard&&id!==14) for(const s of [-1,1]) {
+  if(beard) for(const s of [-1,1]) {
     f.sweep([[2*s,57,121,1],[13*s,57,122,6,4],[27*s,53,119,7,4],[41*s,42,111,2]],hair,6,[0,1,0])
   }
   if([3,4,8,9,13].includes(id)) spectacles(f)

@@ -3,9 +3,10 @@ import {ROOF_BOXES,ROOF_SPAWN} from './roofLayout'
 import {EXEC_BOXES,EXEC_SPAWN} from './executiveLayout'
 import {CYTEK_BOXES,CYTEK_SPAWN} from './cytekLayout'
 import {DATA_BOXES,DATA_SPAWN} from './dataLayout'
+import {COFFEE_BOXES} from './coffeeLayout'
 import type {Point} from '../game/types'
 
-export const WORLD=[...BOXES,...EXEC_BOXES,...ROOF_BOXES,...DATA_BOXES,...CYTEK_BOXES]
+export const WORLD=[...BOXES,...EXEC_BOXES,...ROOF_BOXES,...DATA_BOXES,...CYTEK_BOXES,...COFFEE_BOXES]
 export const AREAS=[
   {name:'Front office',note:'Copy room, kitchen and conference room',start:SPAWN},
   {name:'South wing',note:'Training hall, dispatch and reception',start:WING_SPAWN},
