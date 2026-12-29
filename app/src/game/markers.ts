@@ -137,7 +137,7 @@ export function createMarkers(){
       // While turning, keep a side arrow clear of the note and score.
       // CSS handles viewport changes without a layout read each frame.
       const side=toX<30||toX>70
-      const safe=side?'min(50%, calc(var(--edge) + 15em))':cam.aspect<1?'10em':'3.1rem'
+      const safe=side?'min(50%, calc(var(--edge) + 15em))':camera.aspect<1?'10em':'3.1rem'
       el.style.left='clamp(2.2em,'+toX+'%,100% - 2.2em)'
       el.style.top='max('+safe+','+toY+'%)'
     }
