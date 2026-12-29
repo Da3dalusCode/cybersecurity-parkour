@@ -2,12 +2,12 @@ import {Component, Suspense, lazy, useEffect, useRef, type ReactNode} from 'reac
 import {Icon, type Glyph} from './Icons'
 import {HUD} from './Hud'
 import {Leaderboard} from './Leaderboard'
-import {scoresUrl} from './game/ranked'
-import {ASSIGNMENTS,SHIFT_ORDER,nextShift,KNITS} from './game/shift'
+import {ASSIGNMENTS,SHIFT_ORDER,nextShift,KNITS,CAMPAIGN,OVERTIME,outfitReady,punches} from './game/shift'
 import {bindInput} from './game/input'
-import {SHIFTS,levelOf, LEVELS, timeText, nextLevel,unlocked} from './game/shift'
+import {SHIFTS,levelOf, LEVELS, timeText, nextLevel} from './game/shift'
 import {AREAS} from './content/building'
-import {configure, escapeMenu, home, patch, request, resume, start, ride,showLift, useSession} from './game/session'
+import {DECK_BONUS} from './content/cytekLayout'
+import {careSeconds,configure,decideCare,escapeMenu,home,patch,request,resume,start,ride,showLift,useSession} from './game/session'
 import {release} from './game/mouse'
 import './App.css'
 
@@ -39,23 +39,18 @@ function Title(){
         <h1><span>Cybersecurity</span><em>Parkour</em></h1>
         <svg aria-hidden="true" viewBox="0 0 360 25" preserveAspectRatio="none"><path fill="currentColor" d="M2 17Q132 0 352 3L321 6 357 9Q193 10 57 23L91 16 14 22 28 18Z"/></svg>
       </div>
-      <p className="intro">You’re Andrew Gole, CTO of Xceltek. {s.selected===0?<>Run four errands, vault the furniture and yell <b>“CYBERSECURITY!”</b></>:shift.brief}</p>
+      <div className="menu-gap"/>
       <div className="start-row">
         <button className="primary" onClick={()=>start()}><Icon name="play" fill/> Start shift <kbd>Enter</kbd></button>
-        <button className="shift-link" onClick={()=>patch({panel:'shifts'})} aria-label="Choose shift"><span>CHOOSE SHIFT · 0{SHIFT_ORDER.indexOf(s.selected)+1} / 0{SHIFTS.length}</span><strong>{shift.name} <Icon name="arrow"/></strong></button>
-      </div>
-      <div className="sidetracks">
-        <button onClick={()=>start(4)}>Sam’s robot <Icon name="arrow"/></button>
-        <button onClick={showLift}>Explore building <Icon name="arrow"/></button>
+        <button className="shift-link" onClick={()=>patch({panel:'shifts'})} aria-label="Choose shift"><span>Choose shift</span><strong>{shift.name} <Icon name="arrow"/></strong></button>
       </div>
       <div className="sub-menu">
-        <button onClick={()=>patch({panel:'guide'})}><Icon name="help"/> How to play</button>
+        <button onClick={showLift}><Icon name="list"/> Explore building</button>
         <button onClick={()=>patch({panel:'scores'})}><Icon name="star"/> High scores</button>
-        <button onClick={()=>start(0,true)}><Icon name="lab"/> Movement lab</button>
+        <button onClick={()=>patch({panel:'guide'})}><Icon name="help"/> How to play</button>
       </div>
     </div>
     <div className="foot"><Level/>{!s.saved&&<small>Saving unavailable in this browser</small>}</div>
-    <small className="credit">AI-generated voice</small>
   </div>
 }
 const instructions=[
@@ -68,14 +63,16 @@ const instructions=[
   ['V','Signature yell','Andrew faces the camera and raises one finger for an especially enthusiastic shout.'],
 ]
 function Guide() {
-  const touch=useSession(s=>s.touch)
+  const {touch,phase}=useSession()
   return <>
-    <p>Reach the marked stops in order. String moves together within 3¼ seconds to grow your multiplier. Yellow memos are worth 75 points each. Repeating a trick in the same spot earns nothing until the next stop.</p>
-    <p>Play five areas, then two bonus runs. Each shift has a 500-point challenge. Earn XP to unlock quarter-zip colors in Settings. Post your initials after a win to enter the high scores.</p>
+    <p>Follow the yellow marker. String tricks together within 3¼ seconds to build a combo. Each memo earns 75 points. Coffee gives you 25% more speed for five seconds.</p>
+    <p>Finish any shift to post your score and unlock Overtime on that route. In Overtime, every memo buys one extra second. Collect all eight stamps for a new quarter zip.</p>
+    <p>Hold Slide as you land a long drop to roll. Miss the roll and Andrew can break his foot. Get it treated now or limp on and risk surgery.</p>
     {touch&&<p>Drag the left stick to move. Push it to the edge to sprint. Swipe the scene to turn, then tap Jump or Slide.</p>}
     <div className="instructions">{instructions.map(([key,action,explain])=>
       <div key={action}><kbd>{key}</kbd><div><b>{action}</b> {explain}</div></div>)}</div>
     <p className="shortcut">R &nbsp; Reset to last stop &nbsp; · &nbsp; B &nbsp; Skeleton &nbsp; · &nbsp; M &nbsp; Sound &nbsp; · &nbsp; Esc &nbsp; Pause</p>
+    {phase==='home'&&<button className="lift-link" onClick={()=>start(0,true)}><Icon name="lab"/> Movement lab</button>}
     <button className="primary wide" onClick={escapeMenu}>Got it <Icon name="check"/></button>
   </>
 }
@@ -83,12 +80,12 @@ function Settings(){
   const {profile:p}=useSession()
   return <>
     <div className="settings">
-      {([['sound','Game sound','AI voice, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off for automatic follow.'],['assists','Auto turn','Face the next errand at each stop'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
+      {([['sound','Game sound','Voices, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off for automatic follow.'],['assists','Auto turn','Face the next errand at each stop'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
         <button role="switch" aria-checked={p[k]} key={k} onClick={()=>configure({[k]:!p[k]})}><span><b>{a}</b><small>{b}</small></span><i/></button>)}
     </div>
     <div className="wardrobe"><b>Andrew’s quarter zip</b>
       <select aria-label="Quarter zip color" value={p.knit} onChange={e=>configure({knit:Number(e.target.value)})}>
-        {KNITS.map(([name],i)=><option key={name} value={i} disabled={i>=levelOf(p.xp)}>{name}{i>=levelOf(p.xp)?' · Level '+(i+1):''}</option>)}
+        {KNITS.map(([name],i)=><option key={name} value={i} disabled={!outfitReady(p,i)}>{name}{!outfitReady(p,i)&&(i<6?' · Level '+(i+1):i===6?' · 1 stamp':' · 8 stamps')}</option>)}
       </select>
     </div>
     <b>Graphics</b>
@@ -100,36 +97,48 @@ function Settings(){
 }
 function Lift(){
   return <>
-    <p>No time limit. Find the yellow memos or try your own stunts. Change floors at an elevator or from Pause.</p>
-    {[0,4,1,6,2,3,5,7].map(i=><button className="shift-card" key={AREAS[i].name} onClick={()=>ride(i)}>
-      <span>0{i===4||i===6?1:i===5?3:i===7?4:Math.max(i,1)}</span><div><b>{AREAS[i].name}</b><small>{AREAS[i].note}</small></div><Icon name="arrow"/>
-    </button>)}
+    <p>Explore at your own pace. Use the elevators or pause to change floors.</p>
+    <div className="routes">{[0,4,1,6,2,3,5,7,8,9,10].map(i=><button className="shift-card" key={AREAS[i].name} onClick={()=>ride(i)}>
+      <span>0{[1,1,2,3,1,3,1,4,5,5,5][i]}</span><div><b>{AREAS[i].name}</b><small>{AREAS[i].note}</small></div><Icon name="arrow"/>
+    </button>)}</div>
   </>
 }
 function Shifts() {
   const {profile:p,selected}=useSession()
-  return <>{SHIFT_ORDER.map((i,order)=>{
-    const c=SHIFTS[i]
-    const r=p.records[i],locked=!unlocked(i,p)
-    return <button className={'shift-card '+(selected===i?'selected':'')} key={c.name} disabled={locked} onClick={()=>patch({selected:i,panel:null})}>
-      <span>0{order+1}</span><div><b>{order>=5?'Bonus · ':i===6?'Finale · ':''}{c.name}</b><small>{locked?'Complete '+SHIFTS[i-1].name+' to unlock.':c.brief}</small>
-      {!locked&&<small className="challenge">★ {ASSIGNMENTS[i]}</small>}
-      {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} &nbsp; {r.best.toLocaleString()} pts · {timeText(r.time)}</small>}</div>
-      <Icon name={locked?'lock':selected===i?'check':'arrow'}/>
-    </button>
-  })}<Level/></>
+  const stars=p.records.reduce((sum,r)=>sum+r.stars,0)
+  return <>
+    <div className="route-stats"><span>★ {stars} / {SHIFTS.length*3}</span><span>Overtime · {punches(p)} / {SHIFTS.length}</span></div>
+    <div className="routes">{SHIFT_ORDER.map((i,order)=>{
+      const c=SHIFTS[i],r=p.records[i]
+      return <div key={i} className="route">
+        <button className={'shift-card '+(selected===i?'selected':'')} onClick={()=>patch({selected:i,panel:null})}>
+          <span>0{order+1}</span><div><b>{order>=CAMPAIGN.length?'Bonus · ':''}{c.name}</b>
+            <small>{c.brief}</small>
+            <small className="challenge">★ {ASSIGNMENTS[i]}</small>
+            {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} · {r.best.toLocaleString()} pts · {timeText(r.time)}</small>}
+          </div><Icon name={selected===i?'check':'arrow'}/>
+        </button>
+        {!!r.stars&&<button className="rush-link" onClick={()=>start(i,false,false,0,true)}>
+          <Icon name={r.overtime?'check':'clock'}/>Overtime · {OVERTIME[i]}s <small>+1s per memo</small>
+        </button>}
+      </div>
+    })}</div>
+    <p className="shift-tip">Finish a shift to race its Overtime clock. Earn a stamp on each route.</p>
+  </>
 }
 function PauseMenu(){
-  const {lab,selected,shift,area}=useSession()
+  const {lab,selected,shift,area,profile}=useSession()
   return <>
     <p>{lab?'Try a movement test or explore the office freely.':shift.roam?'Explore freely or choose a floor.':shift.config.brief}</p>
     {!lab&&!shift.roam&&<div className="pause-goals">{shift.stamps.map(g=><span key={g.label}>★ {g.label}</span>)}</div>}
-    <button className="primary wide" onClick={resume}><Icon name="play" fill/> Resume</button>
-    {shift.roam&&<button className="lift-link" onClick={showLift}>Change floor <Icon name="arrow"/></button>}
+    <button className="primary wide" data-default-action onClick={resume}><Icon name="play" fill/> Resume</button>
+    {!!profile.foot&&!lab&&!shift.hurt&&!shift.treatment&&!shift.migrating&&!shift.outcome&&
+      <button className="lift-link" onClick={()=>decideCare(true)}>{profile.foot===2?'Get surgery':'See a doctor'} · {careSeconds(profile.foot)}s</button>}
+    {shift.roam&&!shift.hurt&&!shift.treatment&&<button className="lift-link" onClick={showLift}>Change floor <Icon name="arrow"/></button>}
     <div className="pause-actions">
       <button onClick={()=>patch({panel:'guide'})}><Icon name="help"/>How to play</button>
       <button onClick={()=>patch({panel:'settings'})}><Icon name="gear"/>Settings</button>
-      <button onClick={()=>start(selected,lab,shift.roam,area)}><Icon name="reset"/>Restart</button>
+      <button onClick={()=>start(selected,lab,shift.roam,area,shift.overtime)}><Icon name="reset"/>Restart</button>
       <button onClick={home}><Icon name="back"/>Main menu</button>
     </div>
   </>
@@ -137,24 +146,28 @@ function PauseMenu(){
 function Result(){
   const {shift:r,profile,selected,saved,stats}=useSession()
   const won=r.outcome==='success'
-  const to=nextShift(selected,profile)
+  const to=nextShift(selected)
   const next=won&&to!==undefined
   return <>
     <div className="totals">
       <span><small>Score</small><b>{r.score.toLocaleString()}</b></span><span><small>Time</small><b>{timeText(r.elapsed)}</b></span>
       <span><small>Best chain</small><b>×{r.longest}</b></span>
     </div>
+    {r.deckRoll&&<div className="deck-win">✓ High route · Deck roll +{DECK_BONUS} pts</div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
-    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.assignment?'“Next time, use the door.”':'“Well, the alarms work.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
-      {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' errands done. Try the desks to cut your time.'}</p>
-    <button className="primary wide" onClick={()=>start(next?to:selected)}>
-      {next?(r.finale&&to===0?'Start campaign · ':to===1||to===2?'Bonus · ':'Next shift · ')+SHIFTS[to].name:'Try again'} <Icon name="arrow"/>
+      {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
+      {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' stops. '+(r.overtime?'Each memo adds one second.':'Try the desks to cut your time.')}</p>
+    <button className="primary wide" data-default-action onClick={()=>next?start(to):start(selected,false,false,0,r.overtime)}>
+      {next?(to===1||to===2?'Bonus · ':'Next shift · ')+SHIFTS[to].name:'Try again'} <Icon name="arrow"/>
     </button>
     <div className="pause-actions">
-      {won&&<button className="post-score" aria-label="High scores" onClick={()=>patch({panel:'scores'})}><Icon name="star"/> {scoresUrl?'Post score · View rankings':'High scores'}</button>}
+      {won&&<button className="post-score" onClick={()=>patch({panel:'scores'})}><Icon name="star"/> Post score</button>}
       <button onClick={()=>{request('replay');patch({phase:'replay',slow:false})}} disabled={stats.duration===0}><Icon name="replay"/>Watch replay</button>
-      {next&&<button onClick={()=>start()}><Icon name="reset"/>Retry</button>}
+      {next&&<button onClick={()=>start(selected,false,false,0,r.overtime)}><Icon name="reset"/>Retry</button>}
+      {won&&!r.overtime&&<button onClick={()=>start(selected,false,false,0,true)} title="Every memo adds one second"><Icon name="clock"/> Overtime · {OVERTIME[selected]}s</button>}
+      {r.overtime&&<button onClick={()=>start(selected)}><Icon name="play"/>Regular shift</button>}
       <button onClick={home}><Icon name="back"/>Menu</button>
     </div>
   </>
@@ -165,11 +178,14 @@ function Paper(){
   useEffect(()=>{
     const el=ref.current!
     el.showModal()
+    // Returning from a subpanel remounts the dialog. Enter should continue
+    // the shift or resume play, even if the phase itself did not change.
+    el.querySelector<HTMLButtonElement>('[data-default-action]')?.focus({preventScroll:true})
     return ()=>el.close()
   },[])
   const title=panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
     phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.robot?'Robot offline':'Shift complete':'Time’s up'
-  return <dialog ref={ref} id="paper" onCancel={e=>e.preventDefault()} aria-label={title}>
+  return <dialog ref={ref} id="paper" className={panel==='shifts'||panel==='lift'?'picker':''} onCancel={e=>e.preventDefault()} aria-label={title}>
     <div className="paper-top"><small>{panel?'Xceltek  /  Staff handbook':lab?'Movement lab':shift.roam?'Free roam':shift.config.name}</small>
       <Circle icon="close" label="Close" click={escapeMenu}/></div>
     <h2>{title}</h2>
@@ -179,7 +195,10 @@ function Paper(){
 export default function App(){
   const phase=useSession(s=>s.phase),panel=useSession(s=>s.panel)
   useEffect(bindInput,[])
-  useEffect(()=>{if(phase!=='home'&&document.activeElement instanceof HTMLElement)document.activeElement.blur()},[phase])
+  useEffect(()=>{
+    if((phase==='running'||phase==='loading'||phase==='replay')&&document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
+  },[phase])
   return <main className="app">
     {phase==='home'||phase==='loading'?<div className="art"/>:null}
     {phase==='home'?<Title/>:phase==='error'?<div className="failure"><h2>The graphics session stopped</h2>

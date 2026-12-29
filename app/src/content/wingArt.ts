@@ -6,7 +6,7 @@ import type { UV } from './geometry'
 export function wingArt() {
   const canvas=document.createElement('canvas')
   canvas.width=1024
-  canvas.height=1280
+  canvas.height=1536
   const c=canvas.getContext('2d')!
   const map: Record<string,UV>={}
   const ink='#263746', paper='#fffdf3', teal='#295757', coral='#bd6043'
@@ -20,7 +20,7 @@ export function wingArt() {
     c.fillRect(0,0,w,h)
     draw()
     c.restore()
-    map[key]=[(x+1.75)/1024,1-(y+h-1.75)/1280,(w-3.5)/1024,(h-3.5)/1280]
+    map[key]=[(x+1.75)/1024,1-(y+h-1.75)/1536,(w-3.5)/1024,(h-3.5)/1536]
   }
   function text(str:string,x:number,y:number,size:number,color=ink,weight=700){
     c.fillStyle=color
@@ -141,18 +141,20 @@ export function wingArt() {
       text(topic,19,69+i*36,20,paper,500)
     }
   })
-  for(let i=0;i<3;i++){
-    tile('directory'+(i+1),i*224,1024,224,256,ink,()=>{
-      text('ELEVATOR',17,39,30,paper)
-      c.fillStyle='#899498';c.fillRect(16,55,190,3)
-      for(let j=0;j<3;j++){
-        if(2-j===i){ c.fillStyle=teal;c.fillRect(0,65+60*j,224,59) }
-        text(String(3-j),18,107+60*j,34,2-j===i ? '#f4c283' : paper)
-        text(['ROOF','EXECUTIVE','LOBBY'][j],63,106+60*j,23,paper)
+  const floors=['LOBBY','EXECUTIVE','ROOF','SERVERS','CYTEK']
+  for(let i=0;i<floors.length;i++){
+    tile('directory'+(i+1),i%3*224,1024+Math.floor(i/3)*256,224,256,ink,()=>{
+      text('ELEVATOR',17,31,26,paper)
+      c.fillStyle='#899498';c.fillRect(16,43,190,2)
+      for(let j=0;j<floors.length;j++){
+        const n=floors.length-1-j
+        if(n===i){c.fillStyle=teal;c.fillRect(0,49+41*j,224,40)}
+        text(String(n+1),18,78+41*j,26,n===i?'#f4c283':paper)
+        text(floors[n],59,77+41*j,22,paper)
       }
     })
-    tile('floor'+(i+1),672+i*112,1024,112,83,'#232b2e',()=>{
-      text(['▲','◆','▼'][i],12,56,31,'#efa257')
+    tile('floor'+(i+1),672+i%3*112,i<3?1024:1280,112,83,'#232b2e',()=>{
+      text(i===0?'▲':i===4?'▼':'◆',12,56,31,'#efa257')
       text(String(i+1),61,64,59,'#ffcd82')
     })
   }
@@ -161,6 +163,21 @@ export function wingArt() {
   })
   tile('lifts',672,1192,336,84,teal,()=>{
     c.textAlign='center';text('←  ELEVATOR',168,58,41,paper)
+  })
+  tile('cytek',448,1366,576,170,'#112835',()=>{
+    c.textAlign='center'
+    text('CYTEK',288,109,123,'#b0ffeb',800)
+    text('S E C U R I T Y   /   O P E R A T I O N S',288,151,21,paper)
+  })
+  tile('fadi',448,1280,224,86,'#172330',()=>{
+    c.textAlign='center'
+    c.strokeStyle='#dcb879';c.lineWidth=3;c.strokeRect(6,6,212,74)
+    text('FADI BASMA',112,39,27,'#ffe1a2')
+    text('PRESIDENT',112,65,17,paper)
+  })
+  tile('shield',896,1280,128,86,'#112835',()=>{
+    c.textAlign='center'
+    text('05',64,65,64,'#82f6e7')
   })
   const texture=new CanvasTexture(canvas)
   texture.colorSpace=SRGBColorSpace

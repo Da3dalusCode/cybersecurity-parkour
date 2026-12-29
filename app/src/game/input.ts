@@ -1,4 +1,4 @@
-import { migrationAction, configure, escapeMenu, patch, pause, request, resume, start, state } from './session'
+import { migrationAction, configure, decideCare, escapeMenu, patch, pause, request, resume, start, state } from './session'
 import { nextShift } from './shift'
 import type { Input } from './types'
 import {capture,captured,release} from './mouse'
@@ -39,11 +39,11 @@ export function bindInput() {
     locked=captured()
     const phase=state().phase
     if(locked&&phase!=='loading'&&phase!=='running')release()
-    if(previous&&!locked&&phase==='running'&&!state().shift.migrating)pause()
+    if(previous&&!locked&&phase==='running'&&!state().shift.migrating&&!state().shift.hurt)pause()
   }
   function mouse(e:MouseEvent){
     const s=state()
-    if(s.phase!=='running'||s.shift.migrating||s.shift.cutaway||s.shift.interaction)return
+    if(s.phase!=='running'||s.shift.hurt||s.shift.migrating||s.shift.cutaway||s.shift.interaction)return
     // An embedded browser can decline pointer lock, particularly on a
     // quick resume. Keep plain mouse look working over the playing field.
     if(!captured()&&(!s.profile.mouse||s.lab||s.touch||e.buttons||
@@ -70,9 +70,16 @@ export function bindInput() {
         else if(phase==='paused')resume()
         else if(phase==='result'){
           const {shift,selected}=state()
-          start(shift.outcome==='success'?(nextShift(selected,profile)??selected):selected)
+          if(shift.outcome==='success'&&nextShift(selected)!==undefined)start(nextShift(selected))
+          else start(selected,false,false,0,shift.overtime)
         }
       }
+      return
+    }
+    if(state().shift.hurt){
+      if(k==='Tab'||(k==='Enter'||k==='Space')&&e.target instanceof HTMLButtonElement)return
+      e.preventDefault()
+      if(!e.repeat&&(k==='Digit1'||k==='Digit2'))decideCare(k==='Digit1')
       return
     }
     if(state().shift.migrating){
@@ -90,6 +97,7 @@ export function bindInput() {
     if(k==='Space' && e.target instanceof HTMLButtonElement) e.target.blur()
     if(['Space','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','ControlLeft','ControlRight'].includes(k)) e.preventDefault()
     if(e.repeat)return
+    if(k==='KeyH'&&state().shift.cytek&&state().shift.cutaway>0){request('high');return}
     if(k==='Space'&&(state().shift.cutaway>0||state().shift.interaction>0)){request('skip');return}
     if(k==='KeyP')pause()
     if(k==='KeyE' && state().shift.roam && state().stats.message.includes('Elevator')){request('lift');return}
@@ -132,7 +140,7 @@ export function bindCamera(canvas:HTMLCanvasElement) {
   let id=-1, px=0,py=0
   function startDrag(e:PointerEvent){
     const s=state()
-    if(s.phase!=='running'||captured()) return
+    if(s.phase!=='running'||s.shift.hurt||s.shift.migrating||captured()) return
     if(e.pointerType==='mouse'&&s.profile.mouse&&!s.lab&&!s.touch)capture(true)
     canvas.setPointerCapture(e.pointerId)
     id=e.pointerId;px=e.clientX;py=e.clientY

@@ -30,7 +30,7 @@ class OfficeAudio {
       this.bus!.gain.value=.45
       void this.ctx.resume().catch(()=>{})
       const ctx=this.ctx
-      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters'].map(async id=>{
+      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing'].map(async id=>{
         try{
           const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3')
           if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
@@ -41,6 +41,9 @@ class OfficeAudio {
   }
   stop(){
     if (this.bus) this.bus.gain.value=0
+    this.stopVoice()
+  }
+  stopVoice(){
     this.generation++
     this.talk?.stop()
     this.talk=undefined
@@ -52,6 +55,7 @@ class OfficeAudio {
     this.cue(95,370,.18,.09,0,true)
     void this.speak(shouts.length,true)
   }
+  briefing(){this.consoleKey();void this.speak(shouts.length+3,true)}
   perform(){return this.speak(shouts.length+1,true)}
   consoleKey(){this.cue(1250,220,.09,.33,0,true);this.cue(970,970,.14,.092,.03)}
   clusterCheck(){
@@ -80,9 +84,10 @@ class OfficeAudio {
     if (!this.on||!ctx||!bus||!this.takes)return
     const generation=++this.generation
     const takes=await this.takes
+    if(!this.on||generation!==this.generation)return
     const buffer=takes[index]??(index>=shouts.length?null:takes.slice(0,shouts.length).find(Boolean))
     if(priority&&this.talk){this.talk.stop();this.talk=undefined}
-    if (!buffer||!this.on||generation!==this.generation||this.talk)return
+    if (!buffer||this.talk)return
     const source=this.talk=ctx.createBufferSource()
     source.buffer=buffer
     source.connect(bus)
@@ -132,6 +137,16 @@ class OfficeAudio {
     }
     if (['vault','slide','wallrun','walljump','jump','roll'].includes(type))
       this.cue(1100,type==='slide'?650:260,type==='slide'?.55:.33,.22,.02,true)
+  }
+  coffee(){this.cue(310,1540,.41,.13);this.cue(480,2200,.29,.11,.1,true)}
+  ouch(){
+    this.cue(1290,180,.073,.49,0,true)
+    this.cue(185,53,.18,.5,.03)
+    this.cue(760,155,.48,.18,.16)
+  }
+  scan(clear:boolean){
+    if(clear)this.consoleKey()
+    else for(const dt of [0,.16])this.cue(275,132,.135,.23,dt)
   }
   memo(){this.cue(2700,6500,.22,.22,0,true);this.cue(1120,1740,.12,.09,.02)}
   errand(id:number) {

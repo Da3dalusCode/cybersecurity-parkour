@@ -1,3 +1,4 @@
+import { COFFEE_SPEED } from './shift'
 import { Vector3 } from 'three'
 import type { Action, Box, Controller, Input, MotionFrame, MoveEvent, Point } from './types'
 import { clamp, HEIGHT, LOW_HEIGHT, makeWorld, RADIUS, span, STEP, surface, touches } from './controllerWorld.ts'
@@ -293,9 +294,10 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       return
     }
 
-    const max = input.sprint ? RUN : WALK
+    const max = (input.sprint ? RUN : WALK) * (input.boost ? COFFEE_SPEED : 1) * (1-(input.penalty??0))
     const dx = input.x * max - v.x, dz = input.z * max - v.z
-    const cap = grounded ? (active ? 22 : 26) : active ? 8.8 : 1.65
+    // Keep the turning radius consistent at the faster pace.
+    const cap = (grounded ? (active ? 22 : 26) : active ? 8.8 : 1.65) * (input.boost ? COFFEE_SPEED**2 : 1)
     const k = Math.min(1, cap * dt / Math.max(.001, Math.hypot(dx, dz)))
     v.x += dx * k
     v.z += dz * k
@@ -411,7 +413,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
         timed('roll', strength)
       } else if (drop > 8.75 && !low()) {
         const impulse = new Vector3(-v.x * 1.5, drop * 3, -v.z * 1.5)
-        emit({ type: 'impact', bone: 'hips', impulse, point: p.clone(), strength })
+        emit({ type: 'impact', bone: 'hips', impulse, point: p.clone(), strength, landingSpeed:drop })
         knock(impulse)
       }
     }

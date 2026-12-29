@@ -9,6 +9,7 @@ import {createFinishes} from './finishes'
 import {lightInterior} from './lighting'
 import {createPaperPhysics} from './paperPhysics'
 import {createErrands} from './errands'
+import {createCytek} from './cytek'
 import {createExecutive} from './executive'
 import {EXEC_BOXES} from './executiveLayout'
 import {createDataHall} from './dataHall'
@@ -27,6 +28,7 @@ function makeBuilding(){
   let papers:ReturnType<typeof createPaperPhysics>|undefined
   let errands:ReturnType<typeof createErrands>|undefined
   let executive:Group|undefined,roof:Group|undefined,hall:Group|undefined
+  let cytek:ReturnType<typeof createCytek>|undefined
   let hallArt:ReturnType<typeof createDataHall>|undefined
   let stations:ReturnType<typeof createStations>|undefined
   let bot:ReturnType<typeof createRobot>|undefined, sam:ReturnType<typeof createSam>|undefined
@@ -58,13 +60,14 @@ function makeBuilding(){
         hall=hallArt.room
         stations=createStations(hall,art,game)
       }
+      if(id===5&&!cytek)cytek=createCytek(art)
       active=id
-      for(const [index,level] of [office?.room,executive,roof,hall].entries()){
+      for(const [index,level] of [office?.room,executive,roof,hall,cytek?.room].entries()){
         if(level)index+1===id?site.add(level):level.removeFromParent()
       }
-      sky.set(id===4?'#77858d':id===3?'#bfdaee':id===2?'#dce3e7':'#e6e4dd')
+      sky.set(id===5?'#85a8bb':id===4?'#77858d':id===3?'#bfdaee':id===2?'#dce3e7':'#e6e4dd')
       air.color.copy(sky)
-      air.near=[0,12,18,42,13][id];air.far=[0,65,83,145,86][id]
+      air.near=[0,12,18,42,13,19][id];air.far=[0,65,83,145,86,80][id]
       camera.far=id===3?185:89
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
@@ -88,6 +91,7 @@ function makeBuilding(){
       hallArt?.update(t,onRoute?run.stop:0,profile.reduced,onRoute&&!!run.outcome)
       stations?.update(camera,profile.reduced,phase==='replay')
     }
+    if(id===5&&cytek)cytek.update(run,state().phase==='replay',camera)
     if(id===3&&!state().profile.reduced)roof?.userData.update?.(t)
     if(id===2&&bot&&sam){
       const r=game.robot
@@ -102,7 +106,7 @@ function makeBuilding(){
   }
   function dispose(){
     bot?.dispose()
-    for(const level of [office?.room,executive,roof,hall])if(level&&!level.parent)site.add(level)
+    for(const level of [office?.room,executive,roof,hall,cytek?.room])if(level&&!level.parent)site.add(level)
     const materials=new Set<Material>([...Object.values(art.materials),art.floor,art.ceiling])
     site.traverse(obj=>{
       if(obj instanceof SkinnedMesh)obj.skeleton.dispose()

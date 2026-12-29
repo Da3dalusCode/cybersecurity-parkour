@@ -20,6 +20,7 @@ export interface Task {
 }
 export type Action = 'idle'|'walk'|'run'|'jump'|'fall'|'land'|'vault'|'slide'|'wallrun'|'recover'|'roll'|'climb'|'stumble'
 export interface MotionFrame {
+  limp?: number
   position: Vector3
   velocity: Vector3
   yaw: number
@@ -34,12 +35,15 @@ export interface MotionFrame {
 }
 export interface Input {
   x: number; z: number // normalized WORLD direction with analog magnitude
+  boost?: boolean
+  penalty?: number
   sprint: boolean
   jump: boolean // rising edge
   held: boolean // jump held
   slide: boolean // held
 }
 export interface MoveEvent {
+  landingSpeed?: number
   type: 'jump'|'vault'|'slide'|'wallrun'|'walljump'|'land'|'impact'|'recover'|'roll'|'climb'|'step'|'stumble'
   strength?: number
   bone?: string

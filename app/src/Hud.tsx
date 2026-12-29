@@ -1,14 +1,17 @@
-import {useRef, type PointerEvent} from 'react'
+import {useEffect, useRef, type PointerEvent} from 'react'
 import {Icon} from './Icons'
-import {levelOf,timeText,MEMOS,ASSIGNMENTS} from './game/shift'
+import {levelOf,timeText,MEMOS,ASSIGNMENTS,COFFEE_SECONDS} from './game/shift'
+import {DECK_BONUS,FADI_LINE} from './content/cytekLayout'
 import './Cluster.css'
-import {patch,migrationAction,request,pause,useSession,showLift} from './game/session'
+import {careSeconds,decideCare,speedPenalty,patch,migrationAction,request,pause,useSession,showLift} from './game/session'
 import {TRIALS} from './game/lab'
 import {SAM_CALL,SAM_LINE} from './game/robotRoute'
 import {lift,press,steer} from './game/input'
 
 function Mobile(){
   const knob=useRef<HTMLDivElement>(null)
+  // Unmounting captured controls for a phone call can swallow pointer-up.
+  useEffect(()=>()=>{steer(0,0);lift('KeyC');lift('Space')},[])
   function move(e:PointerEvent<HTMLDivElement>){
     if(!e.currentTarget.hasPointerCapture(e.pointerId))return
     const r=e.currentTarget.getBoundingClientRect()
@@ -82,12 +85,16 @@ function ShiftHUD(){
   const atStart=!r.started
   const urgent=r.robot&&r.stopped
   const prompt=touch?'Push the stick to sprint':<><kbd>Shift</kbd> + <kbd>W</kbd> Sprint</>
-  const brief=r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
+  const brief=r.overtime?'Overtime · Grab memos for +1s each.':r.cytek?'Vault the counter to take Fadi’s call.':
+    r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===10?'Hold '+(touch?'Slide':'C')+' on landing to roll.':area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
     r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the reception desk.':r.robot?'Check on Sam’s prototype.':
     r.finale?'The building is shaking. Rebalance the clusters.':r.roof?'Vault the picnic tables.':'Run at a desk to vault it.'
-  if(r.cutaway>0)return <div className="cut">
-    <div className="speaker"><b>Sam</b></div>
-    <div className="caption">{SAM_LINE}</div>
+  if(r.cutaway>0)return <div className={r.cytek?'cut call':'cut'}>
+    <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b>{r.cytek&&<small>President · Xceltek</small>}</div>
+    <div className="caption">{r.cytek?FADI_LINE:SAM_LINE}</div>
+    {r.cytek&&<button className="high-route" onClick={()=>request('high')}>
+      {!touch&&<kbd>H</kbd>} High route <small>Roll off the deck · +{DECK_BONUS} pts</small>
+    </button>}
     <button onClick={()=>request('skip')}>{touch?'Skip':'Space · Skip'}</button>
   </div>
   return <>
@@ -96,21 +103,28 @@ function ShiftHUD(){
       <strong>{r.waterRoute?['Fill water bottle','Back to the office','Deliver water'][r.water]:r.collected.size===MEMOS.length?'Found them all!':'Find the memos'}</strong>
       <button onClick={showLift}>Change floor <Icon name="arrow"/></button>
     </div>:<div className="note">
-      <div><span>{r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
-      <strong>{urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
+      <div><span>{r.waypoint?'High route':r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
+      <strong>{r.waypoint?['Take the stairs','Grab the memo','Roll on landing'][r.detour]:urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
       <i>{Array.from({length:stamps},(_,i)=><span key={i} className={i<r.stop?'done':i===r.stop?'active':''}/>)}</i>
     </div>}
     <div className="scoreboard">
-      <div><span className={r.config.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.timer)}</span>
+      <div><span className={r.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.timer)}</span>
         <span><Icon name="memo"/>{r.collected.size}{r.config.pages>0?'/'+r.config.pages:''}</span></div>
-      <div><small>Lv. {levelOf(profile.xp)}</small><b>{r.score.toLocaleString()}</b> pts</div>
+      <div><small>{r.overtime?'Overtime':'Lv. '+levelOf(profile.xp)}</small><b>{r.score.toLocaleString()}</b> pts</div>
+      {r.boost>0&&<div className="boost"><span><Icon name="coffee"/> +25%</span>{r.boost.toFixed(1)}s<i style={{transform:'scaleX('+r.boost/COFFEE_SECONDS+')'}}/></div>}
+      {!!profile.foot&&!r.treatment&&<div className="limp">Foot · −{speedPenalty(profile.foot)}% speed</div>}
+      {r.cytek&&<div className="scans">Scans <span>{[0,1,2].map(i=><b key={i} data-result={r.scans[i]}>{r.scans[i]==='clear'?'✓':r.scans[i]==='alarm'?'×':'○'}</b>)}</span></div>}
+      {!r.stopped&&<button className="perform" onClick={()=>request('perform')} aria-label="Signature yell">
+        {!touch&&<kbd>V</kbd>} Signature yell
+      </button>}
     </div>
     {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down"><span>{h.meters} m</span><Icon name="pin"/></div>}
     {r.chain>0 && <div className="chain"><strong>×{r.chain}</strong>
       <span>Chain<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
     {r.elapsed<r.until && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus}</b>}</div>}
     {r.robot&&r.stop===1&&r.elapsed-r.lastStamp<SAM_CALL&&profile.reduced?<div className="stamp panic">SAM &nbsp; “{SAM_LINE}”</div>:
-      mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done</div>}
+      mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done
+        {r.splitDelta!==undefined&&<span>{r.splitDelta>0?'+':''}{r.splitDelta.toFixed(1)}s vs best</span>}</div>}
     {atStart ? <div className="keys">
       <span>{prompt}</span>
       <span>{brief}</span>
@@ -157,8 +171,35 @@ function Celebration(){
   </div>
 }
 
+function Injury(){
+  const {profile:{foot},touch}=useSession()
+  const worse=foot===2
+  return <div className="hud injury">
+    <section role="dialog" aria-modal="true" aria-labelledby="injury-title">
+      <header><span>Incident report · {worse?'02':'01'}</span> Clock paused</header>
+      <h2 id="injury-title">{worse?'Now you need surgery.':'You broke your foot!'}</h2>
+      <p>{worse?'Turns out “walk it off” was a terrible plan.':'Andrew checks his watch. Still on pace for a personal best.'}</p>
+      <button onClick={()=>decideCare(true)}>
+        {!touch&&<kbd>1</kbd>}<span>{worse?'Get the surgery':'Seek medical attention'}
+          <small>Spend {careSeconds(foot)} seconds recovering. Full speed afterward.</small></span>
+      </button>
+      <button onClick={()=>decideCare(false)}>
+        {!touch&&<kbd>2</kbd>}<span>{worse?'Finish the workout anyway':'Ignore it and hope it goes away on its own'}
+          <small>−{speedPenalty(foot)}% speed {worse?'until surgery. Get treated from Pause.':'until you finish a shift. Another bad landing means surgery.'}</small></span>
+      </button>
+    </section>
+  </div>
+}
 export function HUD(){
   const s=useSession()
+  if(s.phase==='running'&&s.shift.hurt)return <Injury/>
+  if(s.phase==='running'&&s.shift.treatment)return <div className="hud">
+    <div className="treatment" role="status"><b>{s.profile.foot===2?'Out of surgery':'Doctor’s orders'}</b>
+      <span>Off your feet · {(s.shift.treatment/60).toFixed(1)}s</span>
+      <progress max={careSeconds(s.profile.foot)*60} value={s.shift.treatment}/>
+    </div>
+    <button className="circle pause" aria-label="Pause" onClick={pause}><Icon name="pause"/></button>
+  </div>
   if(s.phase==='running'&&s.shift.migrating)return <Migration/>
   if(s.phase==='running'&&s.shift.finale&&s.shift.outcome&&s.shift.interaction>0&&s.shift.interaction<=3.5)return <Celebration/>
   if(s.phase==='running'&&s.shift.interaction>0)return <div className="hud"><div className="cut">
@@ -168,12 +209,8 @@ export function HUD(){
     {s.phase==='replay'?<Replay/>:<>
       {s.lab?<Lab/>:s.stats.performing?null:<ShiftHUD/>}
       {s.debug&&<Inspector/>}
-      {!s.lab&&!s.stats.performing&&!s.shift.cutaway&&!s.shift.stopped&&
-        <button className="perform" onClick={()=>request('perform')} aria-label="Signature yell">
-          {!s.touch&&<kbd>V</kbd>} Signature yell
-        </button>}
       <button className="circle pause" aria-label="Pause" title="Pause (Esc)" onClick={pause}><Icon name="pause"/></button>
-      {s.touch&&<Mobile/>}
+      {s.touch&&!s.shift.cutaway&&<Mobile/>}
     </>}
     {s.stats.caption&&<div className="caption">CYBERSECURITY!</div>}
   </div>

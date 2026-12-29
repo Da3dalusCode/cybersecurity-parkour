@@ -117,7 +117,8 @@ export class Footfall {
     const stagger = side > 0 ? .051 : -.049
     // Offsets are distances, not fractions of a fixed-rate translated clip.
     // Walking has double support. Sprinting has a flight phase between contacts.
-    const stance = Math.min(.57, (.84 - .062 * run) / length)
+    // Cut the right foot's support phase short when Andrew is limping.
+    const stance = Math.min(.57, (.84 - .062 * run) / length) * (side<0?1-.32*(frame.limp??0):1)
     const reach = stance * length
     const lead = reach * (.44 - .065 * run)
     const trail = reach - lead

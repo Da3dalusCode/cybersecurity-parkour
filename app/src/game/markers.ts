@@ -4,7 +4,7 @@ import {
   RingGeometry, SRGBColorSpace, Vector3, type PerspectiveCamera,
 } from 'three'
 import {WORLD as BOXES,floorAt} from '../content/building'
-import {MEMOS} from './shift'
+import {COFFEE,MEMOS} from './shift'
 import type {Engine} from './engine'
 
 // The approach zone is on the floor, while the pin points to the device
@@ -36,6 +36,23 @@ function memoTexture(){
     for(let i=0;i<3;i++){c.beginPath();c.moveTo(26,42+19*i);c.lineTo(i===2?68:98,42+19*i);c.stroke()}
   })
 }
+function coffeeTexture(){
+  return texture(256,c=>{
+    c.fillStyle='#162239';c.strokeStyle='#ffb330';c.lineWidth=10
+    c.beginPath();c.arc(128,128,116,0,Math.PI*2);c.fill();c.stroke()
+    c.lineCap='round';c.strokeStyle='#ffdb86'
+    for(const x of [94,121,148]){
+      c.beginPath();c.moveTo(x,78);c.bezierCurveTo(x+13,67,x-13,60,x,49);c.stroke()
+    }
+    c.lineWidth=15;c.strokeStyle='#fffefa'
+    c.beginPath();c.arc(176,133,27,0,Math.PI*2);c.stroke()
+    c.fillStyle='#fffefa';c.beginPath();c.roundRect(68,98,107,89,[5,5,36,36]);c.fill()
+    c.beginPath();c.moveTo(66,202);c.lineTo(185,202);c.stroke()
+    c.fillStyle='#ef6432'
+    c.beginPath();c.moveTo(131,102);c.lineTo(98,146);c.lineTo(120,146)
+    c.lineTo(110,178);c.lineTo(147,133);c.lineTo(123,133);c.fill()
+  })
+}
 function colliders(){
   const vertices:number[]=[]
   for (const b of BOXES) {
@@ -53,6 +70,9 @@ function colliders(){
 export function createMarkers(){
   const group=new Group()
   const memo=memoTexture()
+  const coffee=coffeeTexture()
+  const cups=new InstancedMesh(new PlaneGeometry(.49,.49),new MeshBasicMaterial({map:coffee,alphaTest:.5}),COFFEE.length)
+  cups.frustumCulled=false
   const stack = new InstancedMesh(new PlaneGeometry(.207,.207),new MeshBasicMaterial({map:memo,side:DoubleSide,alphaTest:.55}),MEMOS.length)
   stack.frustumCulled=false
   const paper=new Object3D()
@@ -71,7 +91,7 @@ export function createMarkers(){
   const spot=new Object3D()
   const sites=['leftFoot','rightFoot','leftHand','rightHand']
   const edges=colliders()
-  group.add(stack,halo,shadow,contact,edges)
+  group.add(stack,cups,halo,shadow,contact,edges)
   const local=new Vector3()
   function update(game:Engine,camera:PerspectiveCamera,debug:boolean,replay:boolean,reduced:boolean){
     const {clock,frame:f,shift,lab}=game
@@ -100,7 +120,8 @@ export function createMarkers(){
     const target=game.goal
     halo.position.set(target[0],shift.needsPapers?target[1]-.3:target[1]+.018,target[2])
     edges.visible=debug&&!replay
-    stack.visible=!lab&&!replay&&!shift.interaction
+    stack.visible=!lab&&!replay&&!shift.interaction&&!shift.cutaway&&!shift.hurt&&!game.performing
+    cups.visible=stack.visible
     halo.visible=stack.visible&&(!shift.roam||shift.waterRoute)&&!shift.stopped
     if(!stack.visible)return
     let index=0
@@ -118,6 +139,18 @@ export function createMarkers(){
     }
     stack.count=index
     stack.instanceMatrix.needsUpdate=true
+    let drinks=0
+    for(let i=0;i<COFFEE.length;i++){
+      if(!shift.roam&&i===0||shift.coffees.has(i)||floorAt(COFFEE[i][0])!==floorAt(p.x))continue
+      paper.position.fromArray(COFFEE[i])
+      if(!reduced)paper.position.y+=.065*Math.sin(clock*3)
+      paper.quaternion.copy(camera.quaternion)
+      paper.updateMatrix()
+      cups.setMatrixAt(drinks++,paper.matrix)
+    }
+    cups.count=drinks
+    cups.visible=drinks>0
+    cups.instanceMatrix.needsUpdate=true
     const el=document.getElementById('pin')
     if(el){
       el.hidden=shift.taskIndex===14&&Math.hypot(p.x-55,p.z-9.8)<3.35
@@ -137,8 +170,8 @@ export function createMarkers(){
     }
   }
   function dispose(){
-    for(const part of [stack,halo,shadow,edges,contact]){part.geometry.dispose();part.material.dispose()}
-    stack.dispose();contact.dispose();shadowMap.dispose();memo.dispose()
+    for(const part of [stack,cups,halo,shadow,edges,contact]){part.geometry.dispose();part.material.dispose()}
+    stack.dispose();cups.dispose();contact.dispose();shadowMap.dispose();memo.dispose();coffee.dispose()
   }
   return {group,update,dispose}
 }

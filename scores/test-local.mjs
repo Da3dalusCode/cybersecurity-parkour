@@ -10,42 +10,96 @@ const headers={Origin:'https://da3daluscode.github.io','Content-Type':'applicati
 const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',contents:`
   import {PerspectiveCamera} from 'three'
   import {Engine,DT} from './game/engine'
-  import {press,lift} from './game/input'
+  import {press,lift,clearInput} from './game/input'
   import {configure,patch,start} from './game/session'
+  export {playerName,sendScore,loadScores} from './game/ranked'
   configure({sound:false,assists:true})
-  start(0)
-  const game=new Engine(),camera=new PerspectiveCamera()
-  patch({phase:'running'})
-  press('KeyW');press('ShiftLeft')
-  for(let i=0;i<2600&&!game.shift.outcome;i++){
-    const {x,z}=game.frame.position,goal=game.shift.taskIndex
-    ;(goal===2&&z>2.85&&z<7.35?press:lift)('Space')
-    ;(goal===3&&x<9.4&&x>3.9?press:lift)('KeyC')
-    game.render(camera,DT)
+  function play(id:number,follow=true){
+    start(id)
+    const game=new Engine(),camera=new PerspectiveCamera()
+    patch({phase:'running'})
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<2600&&!game.shift.outcome;i++){
+      if(i%5===0&&follow){
+        ;(game.message.startsWith('Hold Space')?press:lift)('Space')
+        ;(game.message.startsWith('C now')||game.message.startsWith('C to slide')?press:lift)('KeyC')
+      }
+      game.render(camera,DT)
+    }
+    clearInput()
+    game.dispose()
+    if(game.shift.outcome!=='success')throw Error('Failed to finish shift '+id)
+    return game.shift
   }
-  if(game.shift.outcome!=='success')throw Error('Failed to finish run')
-  export const run={proof:game.shift.proof,score:game.shift.score,ms:Math.round(game.shift.elapsed*1000)}
-  game.dispose()
+  export const morning=play(0),cytek=play(7),missed=play(7,false)
 `},write:false,platform:'node',bundle:true,format:'esm'})
-const {run}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
-const body={name:'QA',player:randomUUID(),shift:0,proof:run.proof}
+const {morning,cytek,missed,playerName,sendScore,loadScores}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
+assert.equal(cytek.assignment,true)
+assert.equal(missed.assignment,false)
+assert.ok(cytek.score>missed.score)
+const total=morning.score+cytek.score
+const fullName='María José O’Neill-Sato'
+const secondName='王小明'
+for(const name of ["D'Angelo",fullName,secondName,'李','J. R. Hart, III','Sánchez‐Alba','آية حميد','AZ09'])assert.equal(playerName(name),name)
+for(const name of ['','    ','...','\u3164','Test\u202EMark','No\nBreak','<>','A'.repeat(65)])assert.equal(playerName(name),'')
+
+// Same scoring rule when previewing locally with storage unavailable.
+assert.equal((await sendScore(morning,fullName)).rank,1)
+assert.equal((await sendScore(cytek,secondName)).score,cytek.score)
+assert.equal((await sendScore(cytek,fullName)).score,total)
+assert.equal((await sendScore(missed,fullName)).improved,false)
+const local=await loadScores(new AbortController().signal)
+assert.deepEqual(local.map(({name,score,shifts})=>({name,score,shifts})),[
+  {name:fullName,score:total,shifts:2},{name:secondName,score:cytek.score,shifts:1}
+])
+
+const player=randomUUID()
+const submission=(run,name=fullName)=>({player,name,shift:run.id,proof:run.proof})
+const body=submission(morning)
 const send=(data,extra={})=>fetch(target,{method:'POST',headers:{...headers,...extra},body:JSON.stringify(data)})
+async function submit(data){
+  const response=await send(data),receipt=await response.json()
+  assert.equal(response.status,200,JSON.stringify(receipt))
+  return receipt
+}
+async function board(){
+  const response=await fetch(target,{headers})
+  assert.equal(response.status,200)
+  assert.equal(response.headers.get('access-control-allow-origin'),headers.Origin)
+  const {entries}=await response.json()
+  assert.ok(entries.every(v=>Object.keys(v).sort().join()==='name,score,shifts'))
+  assert.ok(entries.length<=10)
+  return entries
+}
+const empty=!(await board()).length
 assert.equal((await send({...body,proof:[]})).status,422)
 assert.equal((await send({...body,proof:body.proof.slice(1,4)})).status,422)
 assert.equal((await send(body,{Origin:'https://example.com'})).status,403)
-assert.equal((await send({...body,name:'<>'})).status,400)
-const response=await send({...body,score:9999999,ms:10})
-const first=await response.json()
-assert.equal(response.status,200,JSON.stringify(first))
-assert.equal(first.score,run.score)
-assert.equal(first.ms,run.ms)
+for(const name of ['<script>','   ','A'.repeat(65)])assert.equal((await send({...body,name})).status,400)
+
+const first=await submit({...body,name:'  Mari\u0301a  José O’Neill-Sato ',score:9999999,ms:10})
+assert.equal(first.score,morning.score)
+assert.equal(first.shifts,1)
 assert.ok(first.rank>=1&&first.improved)
-assert.equal((await (await send(body)).json()).improved,false)
-for(const sort of ['points','time']){
-  const response=await fetch(target+'?shift=0&sort='+sort,{headers})
-  const {entries}=await response.json()
-  assert.ok(entries.some(v=>v.name===body.name&&v.ms===run.ms&&v.score===run.score))
-  assert.ok(entries.every(v=>Object.keys(v).sort().join()==='ms,name,score'))
-  assert.equal(response.headers.get('access-control-allow-origin'),headers.Origin)
-}
-console.log('Local D1 write, exact score, independent reads, duplicate and invalid submissions passed',first)
+if(empty)assert.equal(first.rank,1)
+const firstRows=await board()
+if(first.rank<=10)assert.deepEqual(firstRows[first.rank-1],{name:fullName,score:morning.score,shifts:1})
+assert.equal((await submit(body)).improved,false)
+
+const other=await submit({...submission(cytek,secondName),player:randomUUID()})
+assert.equal(other.score,cytek.score)
+const second=await submit(submission(missed))
+assert.equal(second.score,morning.score+missed.score)
+assert.equal(second.shifts,2)
+const best=await submit(submission(cytek))
+assert.ok(best.improved)
+assert.equal(best.score,total)
+assert.equal(best.shifts,2)
+const renamed="Zoë O'Connor"
+const retry=await submit(submission(missed,renamed))
+assert.equal(retry.improved,false)
+assert.equal(retry.score,total)
+const finalRows=await board()
+if(retry.rank<=10)assert.deepEqual(finalRows[retry.rank-1],{name:renamed,score:total,shifts:2})
+if(empty)assert.deepEqual(finalRows,[{name:renamed,score:total,shifts:2},{name:secondName,score:cytek.score,shifts:1}])
+console.log('Local and D1 rankings, full names, score verification, duplicates, retries and improvements passed.',{first,other,second,best,retry})

@@ -71,14 +71,21 @@ function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
     for(let i=5;i<=10;i+=2) f.oval(...seam(i,1.23*sizes[i-3],14),7,7,3,'#bf926b')
   }else{
     const collar=head[2]-23
+    const cotton=id===14?'#f0f5ff':light
     f.loft([[1033,88,78,collar],[1061,82,75,collar],[1094,69,61,collar],
-      [1097,62,58,collar],[1094,48,46,collar],[1077,50,46,collar]],light,16)
+      [1097,62,58,collar],[1094,48,46,collar],[1077,50,46,collar]],cotton,16)
     const placket:Point[]=[],right:Point[]=[]
     for(let i=3;i<16;i++){placket.push(seam(i,-9,8));right.push(seam(i,10,8))}
     f.strip(placket,right,edge)
     for(const side of [-1,1]){
+      if(id===14){
+        const line=(widths:number[],extra:number)=>widths.map((w,i)=>seam(16-i,side*w,extra))
+        f.strip(line([0,0,0,0,0,0,0,0],11),line([52,76,75,63,53,43,31,18],8),cotton)
+        f.strip(line([47,74,72,61,51,41,29,15],16),line([58,109,125,102,142,100,61,15],16),dye(shirt,1.36))
+        f.strip(line([47,74,72,61,51,41,29,15],19),line([50,78,76,65,55,45,33,15],19),edge)
+      }
       f.strip([[side*6,1093,collar+61],[side*19,1061,collar+79],[side*46,1024,collar+91],[side*72,994,collar+101]],
-        [[side*64,1085,collar+27],[side*84,1063,collar+46],[side*89,1031,collar+74],[side*72,994,collar+101]],light)
+        [[side*64,1085,collar+27],[side*84,1063,collar+46],[side*89,1031,collar+74],[side*72,994,collar+101]],cotton)
       f.sweep([[side*6,1094,collar+61,1],[side*19,1060,collar+80,2],[side*47,1023,collar+92,2],
         [side*72,994,collar+101,1]],edge,5)
     }
@@ -250,11 +257,11 @@ function hands(f:Figure,id:number,s:number,wrist:Point,head:Point) {
   }
 }
 
-function employee(id:number,art:Art){
+export function employee(id:number,art:Art){
   const f=new Figure()
   const phone=id===2,standing=id===10
   const meeting=id>=6&&id<=9
-  const width=feminine(id)?148:id===2||id===6?189:174
+  const width=feminine(id)?148:id===14?200:id===2||id===6?189:174
   const lean=standing?0:[4,6,9].includes(id)?-4:51
   const head:Point=[0,1124+(id%3-1)*9,65+lean]
   clothes(f,id,lean,width,head)

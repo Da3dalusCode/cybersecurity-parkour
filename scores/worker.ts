@@ -1,4 +1,5 @@
 import {checkRun} from './replay'
+import {playerName} from '../app/src/game/ranked'
 
 interface Env {
   DB:D1Database
@@ -8,10 +9,6 @@ interface Env {
 const origin='https://da3daluscode.github.io'
 const season=1
 const maxBytes=65536
-const order='score DESC,ms ASC,posted ASC,player'
-const pointsOrder='score DESC,ms ASC'
-const timeOrder='ms ASC,score DESC'
-const isName=(s:unknown):s is string=>typeof s==='string'&&/^[A-Z0-9]{2,4}$/.test(s)
 const isPlayer=(s:unknown):s is string=>typeof s==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-)4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(s)
 async function playerKey(id:string){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('parkour:'+id.toLowerCase()))
@@ -57,36 +54,35 @@ export default {
     if(!(await limit.limit({key})).success)return fail('Too many attempts. Please wait a minute.',429)
     const db=env.DB
     if(!post){
-      const shift=url.searchParams.get('shift')??''
-      const sort=url.searchParams.get('sort')??'points'
-      if(!/^[0-6]$/.test(shift)||!['points','time'].includes(sort))return fail('Choose a valid shift and board.')
-      const by=sort==='time'?timeOrder:pointsOrder
-      const rows=await db.prepare('SELECT name,score,ms FROM standings WHERE season=? AND shift=? AND board=? ORDER BY '+by+',posted ASC,player LIMIT 10')
-        .bind(season,Number(shift),sort).all()
+      const rows=await db.prepare('SELECT name,score,shifts FROM rankings WHERE season=? ORDER BY rank LIMIT 10')
+        .bind(season).all()
       return reply({entries:rows.results})
     }
     if(from!==origin)return fail('Submit from the published game.',403)
     if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail('Expected JSON.',415)
     const data=await readBody(request)
-    if(!isName(data?.name)||!isPlayer(data?.player))return fail('Use two to four initials or digits.')
-    const {shift,name}=data
+    const name=playerName(data?.name)
+    if(!name)return fail('Enter a name of up to 64 characters.')
+    if(!isPlayer(data?.player))return fail('Missing player ID. Reload the game and try again.')
+    const {shift}=data
     const verified=checkRun(shift,data.proof)
     if(!verified)return fail('This run could not be verified. Your local result is saved.',422)
     const {score,ms}=verified
     const player=await playerKey(data.player)
-    const best=(board:string,improvement:string)=>db.prepare(
-      'INSERT INTO standings (season,shift,board,player,name,score,ms) VALUES (?,?,?,?,?,?,?) '+
-      'ON CONFLICT (season,shift,board,player) DO UPDATE SET name=excluded.name,score=excluded.score,ms=excluded.ms,posted=unixepoch() WHERE '+improvement)
-      .bind(season,shift,board,player,name,score,ms)
-    // Atomic per-device bests. The faster time breaks ties on points and
-    // the higher score breaks ties on time. No client totals are accepted.
-    const [points,time,result]=await db.batch([
-      best('points','excluded.score>score OR (excluded.score=score AND excluded.ms<ms)'),
-      best('time','excluded.ms<ms OR (excluded.ms=ms AND excluded.score>score)'),
-      db.prepare("SELECT score,ms,rank FROM (SELECT player,score,ms,row_number() OVER (ORDER BY "+order+") AS rank FROM standings WHERE season=? AND shift=? AND board='points') WHERE player=?")
-        .bind(season,shift,player)
+    // A new name also replaces old initials on an equal or lower-scoring run.
+    // Best scores and the resulting rank are read in one atomic D1 batch.
+    const [,best,result]=await db.batch([
+      db.prepare('INSERT INTO players (season,player,name) VALUES (?,?,?) '+
+        'ON CONFLICT (season,player) DO UPDATE SET name=excluded.name WHERE name<>excluded.name')
+        .bind(season,player,name),
+      db.prepare('INSERT INTO best_runs (season,player,shift,score,ms) VALUES (?,?,?,?,?) '+
+        'ON CONFLICT (season,player,shift) DO UPDATE SET score=excluded.score,ms=excluded.ms,posted=unixepoch() '+
+        'WHERE excluded.score>score OR (excluded.score=score AND excluded.ms<ms)')
+        .bind(season,player,shift,score,ms),
+      db.prepare('SELECT score,shifts,rank FROM rankings WHERE season=? AND player=?')
+        .bind(season,player)
     ])
-    return reply({ok:true,improved:points.meta.changes+time.meta.changes>0,...result.results[0] as {score:number;ms:number;rank:number}})
+    return reply({ok:true,improved:best.meta.changes>0,...result.results[0] as {score:number;shifts:number;rank:number}})
   }catch{
     return fail('Scores are temporarily unavailable. Try again shortly.',503)
   }

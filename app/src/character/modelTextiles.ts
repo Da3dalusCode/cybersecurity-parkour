@@ -32,7 +32,7 @@ function sweaterTexture() {
 // fabric nap and the cooler edge of the fluorescent fixtures overhead.
 const sheen = {
   knit: [.098,.107,.165,1], twill:[.076,.082,.122,2], rib:[.079,.082,.125,3],
-  leather:[.145,.098,.069,4], face:[.188,.132,.106,5], hair:[.242,.161,.095,6],
+  leather:[.145,.098,.069,4], face:[.226,.142,.106,5], hair:[.41,.237,.107,6],
   frames:[.082,.08,.077,7],
 };
 
@@ -50,7 +50,7 @@ function softenKey(material: THREE.MeshStandardMaterial) {
         vec3 edgeTint=vFinish.rgb;
         #ifndef FLAT_SHADED
           vec3 plane=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-          float facet=finishId<3.5?.34:finishId>5.5?.24:0.;
+          float facet=finishId<3.5?.34:finishId>5.5?.53:.074;
           normal=normalize(mix(normal,plane,facet));
         #endif`)
       .replace('#include <opaque_fragment>',`
@@ -119,8 +119,8 @@ function softenKey(material: THREE.MeshStandardMaterial) {
           light+=edgeTint*(.33*pow(key,18.)+sheen*soft*.88);
         } else if(finishId<5.5) {
           // Warm diffuse skin at grazing incidence and small specular lobes.
-          light*=clamp(.942+.125*wrap+.035*fill,.81,1.13);
-          light+=edgeTint*(.12*pow(key,11.)+sheen*soft*.64+.15*edge);
+          light*=clamp(1.00+.103*wrap+.067*fill,.87,1.17);
+          light+=edgeTint*(.19*pow(key,12.)+sheen*soft*.99+.16*edge);
           light+=vec3(.041,.012,.004)*edge*(1.-wrap)*.5;
           vec2 side=abs(vBind.xy);
           float front=smoothstep(.056,.111,vBind.z);
@@ -129,20 +129,20 @@ function softenKey(material: THREE.MeshStandardMaterial) {
           float chin=length((side-vec2(.0,1.559))*vec2(12.,36.));
           float neck=length((side-vec2(.017,1.505))*vec2(15.,17.));
           float wrist=length((side-vec2(.223,.95))*vec2(28.,34.));
-          light*=1.-.115*front*(1.-smoothstep(.28,1.25,shadow));
+          light*=1.-.18*front*(1.-smoothstep(.28,1.25,shadow));
           light*=1.-.16*(1.-smoothstep(.19,1.18,neck));
           light*=1.-.25*(1.-smoothstep(.22,1.5,wrist));
-          light*=mix(vec3(1.),vec3(.9,.96,1.02),front*(1.-smoothstep(.43,1.06,chin)));
+          light*=mix(vec3(1.),vec3(1.10,1.075,1.09),front*(1.-smoothstep(.43,1.06,chin)));
           light*=mix(vec3(1.),vec3(1.01,.93,.96),front*(1.-smoothstep(.08,1.18,cheek)));
           float lipLine=length((side-vec2(.046,1.595))*vec2(105.,52.));
-          light*=1.-.12*front*(1.-smoothstep(.14,1.,lipLine));
+          light*=1.-.22*front*(1.-smoothstep(.14,1.,lipLine));
         } else if(finishId<6.5) {
           float nape=smoothstep(-.09,.01,crown.y);
           float band=1.-smoothstep(.012,.095,abs(crown.y-.065));
-          light*=clamp(.79+.52*wrap+.096*fill,.54,1.28);
-          light*=1.+.135*fibre*fibreFilter;
-          light+=edgeTint*(.36*pow(key,10.)+sheen*(.095+soft*.96))*(.63+.37*nape);
-          light+=edgeTint*band*(.012+.084*key*key);
+          light*=clamp(.57+.57*wrap+.084*fill,.31,1.13);
+          light*=1.+.18*fibre*fibreFilter;
+          light+=edgeTint*(.14*pow(key,19.)+sheen*(.06+soft*1.7))*(.63+.37*nape);
+          light+=edgeTint*band*(.01+.066*key*key);
         } else {
           light+=edgeTint*(.82*pow(key,20.)+.77*soft);
         }

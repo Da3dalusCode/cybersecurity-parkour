@@ -30,10 +30,10 @@ export class Shout {
   }
 
   margin(id: number, side: number, col: number, row: number) {
-    const dx = [0,1.5,3.1,5.5,7,8][col];
+    const dx = [0,1.4,2.7,4.4,5.4,6.1][col];
     const dy = [
       [-10,-9.5,-8.5,-6.5,-1.5,9], // lower lip
-      [6,6.5,7,8,8.5,9],           // upper lip
+      [8,8.4,8.7,8.5,8.7,9],           // upper lip
       [4,4,5,6,7,9],               // roof
       [-8,-7,-6,-4,1,9],           // tongue
       [-4,-4.5,-5,-4,1,9],         // throat
@@ -48,16 +48,16 @@ export class Shout {
       return this.mark(id,side,extent*x*.089,-extent*(7+row*.5),extent);
     }
     if (row===5 && col<=5) {
-      return this.mark(id,side,[0,1.5,3,5,7,8][col],[-10,-10,-9,-7,-2,7][col],.7);
+      return this.mark(id,side,[0,1.4,2.7,4.4,5.4,6.1][col],[-10,-10,-9,-7,-2,7][col],.7);
     }
     if (row===8 && col<=5) {
-      return this.mark(id,side,[0,1,3,4,6,8][col],[6,6,7,8,8,8][col],.75);
+      return this.mark(id,side,[0,1,2.7,4.4,5.4,6.1][col],[7,7,8,8,8,8][col],.75);
     }
     if (row>=5 && row<=14) {
       // Raise the cheek pad and gather the smile line to the side of the nose.
       const pad=Math.max(0,1-Math.abs(x-48)/40);
       const pull=Math.max(0,1-Math.abs(row-7)/9);
-      return this.mark(id,side,pad*pull*7,pad*pull*6,pad*(row>8?2.1:-.9));
+      return this.mark(id,side,pad*pull*6,pad*pull*7,pad*(row>8?2.5:-.9));
     }
     if (row===17 || row===18) {
       const arch=Math.max(0,1-Math.abs(x-37)/43);

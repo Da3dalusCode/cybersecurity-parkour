@@ -195,8 +195,10 @@ export function createMotion(root: Group, bones: Bones) {
     const swing = Math.cos(cycle + .09) * moving
     const inertia = clamp(acceleration * (.0015 + .0045 * run), -.105, .115)
     const bank = -turn * (.009 + .024 * run)
+    const limp=(frame.limp??0)*(.36+.64*moving)
+    const dip=limp*(.5+.5*Math.cos(cycle-3.64))
     const pitch = .013 + .021 * moving + .244 * run + inertia + .55 * landing
-    hips.position.x = (.026 - .013 * run) * weight * moving + rest * (.007 + .021 * shift)
+    hips.position.x = (.026 - .013 * run) * weight * moving + rest * (.007 + .021 * shift) + limp*.044
     hips.position.z = rest * (-.013 + .005 * breath) - .20 * landing
     pose(hips, .012 + pitch * .16 + .02 * run,
       -(.076 + .049 * run) * swing - .028 * rest,
@@ -212,7 +214,7 @@ export function createMotion(root: Group, bones: Bones) {
       maxHeight = Math.min(maxHeight, goal.y + reach - point.y)
     }
     const bounce = (.016 + .011 * run) * moving * Math.cos(2 * cycle - 2.34 + 2.64 * run)
-    const compression = .010 + .054 * moving + .093 * run + .0025 * rest * breath
+    const compression = .010 + .054 * moving + .093 * run + .0025 * rest * breath + dip*.086
     const descent = Math.max(limbs[0].step.descent, limbs[1].step.descent)
     const y = Math.min(maxHeight, hipRest - compression + bounce - landing - descent)
     const wanted = frame.position.y + y
@@ -223,7 +225,7 @@ export function createMotion(root: Group, bones: Bones) {
     hips.position.y = clamp(Math.min(height - frame.position.y, maxHeight), .55, .995)
     height = frame.position.y + hips.position.y
     pose(spine, pitch * .52 + .009 * breath, (.094 + .046 * run) * swing + turn * .023 + .019 * rest,
-      bank * .55 - .032 * rest * shift)
+      bank * .55 - .032 * rest * shift - .16*dip)
     pose(chest, pitch * .32 - .015 * breath, (.069 + .104 * run) * swing + turn * .026 + .016 * rest,
       bank * .38 - (.052 + .015 * run) * weight * moving - .009 * rest * shift)
     // A brief look at the adjacent desk while waiting. Turn the eyes and

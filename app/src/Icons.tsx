@@ -1,4 +1,5 @@
 const paths={
+  coffee:'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM17 10h2a3 3 0 1 1 0 6h-2M6 5V3m4 2V2m4 3V3',
   play:'M6 3l14 9-14 9z',
   pause:'M8 5v14M16 5v14',
   sound:'M3 9v6h4l5 4V5L7 9H3zm13-1c2 2 2 6 0 8m3-11c4 4 4 10 0 14',

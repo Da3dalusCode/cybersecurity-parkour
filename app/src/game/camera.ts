@@ -1,5 +1,5 @@
 import {Box3, MathUtils, PerspectiveCamera, Ray, Vector3} from 'three'
-import {WORLD as BOXES,ceilingAt} from '../content/building'
+import {WORLD as BOXES,ceilingAt,floorAt} from '../content/building'
 import {look,turning,stickAngle} from './input'
 import {captured} from './mouse'
 import type {MotionFrame,Point} from './types'
@@ -11,14 +11,19 @@ export function heading(p: {x:number;z:number},goal:Point) {
 export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const stops=BOXES.filter(b=>!b.ramp && b.y+b.h/2>.85 && b.label!=='ceiling')
   .map(b=>new Box3().setFromCenterAndSize(new Vector3(b.x,b.y,b.z),new Vector3(b.w+.24,b.h+.26,b.d+.24)))
+// Floors are separate ranges along X. Include straddling walls in both lists
+// and fall back to the full list if the sight line crosses a boundary.
+const byFloor=Array.from({length:6},(_,i)=>stops.filter(b=>floorAt(b.min.x)<=i&&floorAt(b.max.x)>=i))
 const ray=new Ray(), hit=new Vector3()
 const homeZoom=2.41, homePitch=.285
 const benches=BOXES.filter(b=>b.kind==='low'&&!b.label?.startsWith('cto'))
 export function clearance(from:Vector3,offset:Vector3) {
   const length=offset.length()
+  const floor=floorAt(from.x)
+  const nearby=floorAt(from.x+offset.x)===floor?byFloor[floor]:stops
   ray.set(from,offset.normalize())
   let cap=length
-  for(const box of stops){
+  for(const box of nearby){
     if(box.containsPoint(from))continue
     if(ray.intersectBox(box,hit))cap=Math.min(cap,from.distanceTo(hit)-.055)
   }

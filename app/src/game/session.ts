@@ -1,5 +1,5 @@
 import {create} from 'zustand'
-import {Shift, readProfile,saveProfile,unlocked,SHIFT_ORDER, type Profile} from './shift'
+import {Shift, readProfile,saveProfile,SHIFTS,SHIFT_ORDER, type Profile} from './shift'
 import { sound } from './audio'
 import {capture,release} from './mouse'
 import type { Action } from './types'
@@ -17,7 +17,7 @@ type Session = {
   request: {type: string; value?:number}|null; selected:number; touch:boolean; area:number
 }
 const initial=readProfile()
-const resumeAt=SHIFT_ORDER.find(i=>!initial.records[i].stars&&unlocked(i,initial))??0
+const resumeAt=SHIFT_ORDER.find(i=>!initial.records[i].stars)??0
 export const useSession=create<Session>(()=>({
   phase:'home',panel:null,profile:initial,saved:true,
   shift:new Shift(0),lab:false,debug:false,slow:false,frozen:false,stats:blank,
@@ -31,12 +31,12 @@ export function configure(next:Partial<Profile>) {
   if(next.sound!==undefined) sound.unlock(profile.sound)
   patch({profile,saved:saveProfile(profile)})
 }
-export function start(selected=state().selected,lab=false,roam=false,area=0) {
+export function start(selected=state().selected,lab=false,roam=false,area=0,overtime=false) {
   const {profile}=state()
-  if(!unlocked(selected,profile))return
+  if(!SHIFTS[selected]||overtime&&(!profile.records[selected].stars||lab||roam))return
   capture(profile.mouse&&!state().touch&&!lab)
   sound.unlock(profile.sound)
-  patch({phase:'loading',shift:new Shift(selected,roam),selected,area,lab,debug:lab,panel:null,request:null,
+  patch({phase:'loading',shift:new Shift(selected,roam,overtime),selected,area,lab,debug:lab,panel:null,request:null,
     stats:blank,slow:false,frozen:false})
 }
 export function pause() {
@@ -44,6 +44,17 @@ export function pause() {
   if(phase==='running') {sound.stop();patch({phase:'paused',panel:null})}
   if(phase==='replay') {sound.stop();patch({phase:'result',panel:null})}
   release()
+}
+export const careSeconds=(foot:number)=>foot===2?8:4
+export const speedPenalty=(foot:number)=>foot===2?35:foot===1?20:0
+export function decideCare(treat:boolean){
+  const {phase,shift,profile,lab}=state()
+  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.outcome)return
+  if(phase==='running'?!shift.hurt:phase!=='paused'||!treat)return
+  shift.hurt=false
+  if(treat)shift.treatment=60*careSeconds(profile.foot)
+  patch({request:null})
+  resume()
 }
 export function migrationAction(key:0|1|'undo'|'apply'){
   const {shift,phase,profile,touch}=state()
@@ -56,7 +67,7 @@ export function migrationAction(key:0|1|'undo'|'apply'){
   patch({request:null})
 }
 export function resume(){
-  capture(!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
+  capture(!state().shift.hurt&&!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
   sound.unlock(state().profile.sound)
   patch({phase:'running',panel:null})
 }

@@ -4,11 +4,12 @@ import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three'
 import { BOXES } from '../src/content/layout'
 import { Engine, DT } from '../src/game/engine'
 import { checkRun } from '../../scores/replay'
+import { FADI_CALL } from '../src/content/cytekLayout'
 import { SAM_CALL } from '../src/game/robotRoute'
 import { clearInput, press, lift } from '../src/game/input'
 import { TRIALS } from '../src/game/lab'
 import { configure, home, patch, request, start, state } from '../src/game/session'
-import { Shift, SHIFTS, nextShift, readProfile } from '../src/game/shift'
+import { Shift, SHIFTS, nextShift } from '../src/game/shift'
 import {floorAt} from '../src/content/building'
 import type { Action } from '../src/game/types'
 
@@ -91,7 +92,7 @@ test('following the visible prompts clears both laps with a fresh jump at each t
   })
 })
 
-test('sprint alone stalls, timed controls finish and unlock all three original shifts', () => {
+test('sprint alone stalls and timed controls finish all three original shifts', () => {
   for (let id = 0; id < 3; id++) {
     const route = SHIFTS[id]
     play(id, false, (game, tick) => {
@@ -175,7 +176,7 @@ test('sprint alone stalls, timed controls finish and unlock all three original s
   }
 })
 
-test('the south wing, robot chase, rooftop and server room are playable from a fresh profile',()=>{
+test('the south wing, robot chase, Cytek, rooftop and server room are playable from a fresh profile',()=>{
   for(let id=3;id<SHIFTS.length;id++)play(id,false,(game,tick,cam)=>{
     const {shift}=game
     const points=new Set<number>(),modes=new Set<string>(),foot=new Vector3()
@@ -205,6 +206,13 @@ test('the south wing, robot chase, rooftop and server room are playable from a f
       tick()
       assert.equal(floorAt(game.frame.position.x),id-2)
       modes.add(game.robot.mode)
+      if(shift.cytek&&shift.cutaway>0&&shift.cutaway<FADI_CALL){
+        assert.equal(shift.elapsed,shift.lastStamp)
+        foot.set(267.84,1.25,8).project(cam)
+        assert.ok(Math.max(Math.abs(foot.x),Math.abs(foot.y))<.75,'Fadi visible during his call')
+        alarm++
+        continue
+      }
       if(shift.cutaway>0&&shift.cutaway<SAM_CALL){
         assert.equal(shift.elapsed,shift.lastStamp)
         foot.set(67.35,1.65,38.28).project(cam)
@@ -233,6 +241,11 @@ test('the south wing, robot chase, rooftop and server room are playable from a f
     assert.equal(shift.stop,shift.config.route.length)
     assert.ok(shift.gained>0)
     assert.deepEqual(checkRun(id,shift.proof),{score:shift.score,ms:Math.round(shift.elapsed*1000)},shift.config.name+' scores')
+    if(shift.cytek){
+      assert.ok(alarm>=Math.floor(FADI_CALL/DT)-1)
+      assert.deepEqual(shift.scans,['clear','clear','clear'])
+      assert.equal(shift.assignment,true)
+    }
     if(shift.robot){
       assert.ok(alarm>=Math.floor(SAM_CALL/DT)-1)
       assert.deepEqual([...modes],['idle','runaway','off'])
@@ -268,10 +281,8 @@ test('a restored close-up cannot reverse Andrew when moving to another floor',()
   })
 })
 
-test('the campaign visits five locations, then offers the two bonus shifts',()=>{
-  const p=readProfile()
-  p.records[0].stars=1
-  assert.deepEqual([0,3,4,5,6,1,2].map(i=>nextShift(i,p)),[3,4,5,6,1,2,undefined])
+test('the campaign visits six locations, then offers the two bonus shifts',()=>{
+  assert.deepEqual([0,3,4,7,5,6,1,2].map(i=>nextShift(i)),[3,4,7,5,6,1,2,undefined])
 })
 
 test('resets and revisiting two vaults do not farm points',()=>{

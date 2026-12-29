@@ -4,6 +4,7 @@ import {createMotion} from '../character/motion'
 import {applyGesture} from '../character/gesture'
 import {createImpacts} from '../character/impacts'
 import {SPAWN,VAULTS} from '../content/layout'
+import {DECK_BONUS,FADI_CALL,GATES,toGate} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
 import {createController} from './controller'
 import {sound,shouts} from './audio'
@@ -15,7 +16,7 @@ import {robotAt,SAM_CALL} from './robotRoute'
 import {makeWaterBottle} from '../character/motionCup'
 import {INTERACTION_TIME,KNITS,WATER,REFILL_TIME} from './shift'
 import {release} from './mouse'
-import {finish,patch,showLift,state} from './session'
+import {configure,finish,patch,showLift,speedPenalty,state} from './session'
 import type { Input, MoveEvent, Point } from './types'
 
 export const DT=1/60
@@ -41,6 +42,8 @@ export class Engine {
   private pendingPose=false
   private poseStart=-10
   private poseAngle=0
+  private landedHard=false
+  private footZoom=0
   get performing(){return this.clock-this.poseStart<2.22}
   robot=robotAt(10,0)
   private accumulated=0
@@ -67,6 +70,7 @@ export class Engine {
     this.throughHall=false
     this.cup=false
     this.celebrating=false
+    this.landedHard=false
     this.clock=this.shoutId=this.accumulated=this.replayId=0
     this.room=''
     this.robot=robotAt(10,0)
@@ -79,6 +83,7 @@ export class Engine {
   }
   get goal():Point {
     if(this.shift.waterRoute)return WATER[this.shift.water]
+    if(this.shift.waypoint)return this.shift.waypoint
     const p=this.frame.position
     if(this.turnHome&&!this.shift.needsPapers)return SPAWN
     return this.shift.needsPapers?this.shift.nearest(p.x,p.z):this.shift.goal.point
@@ -90,6 +95,7 @@ export class Engine {
     if(this.lab)return this.trial?TRIALS[this.trial-1].name:'Free movement'
     if(this.shift.roam){
       const {x,y,z}=this.frame.position
+      if(x>266&&x<274&&z>33&&y>1.1)return 'Hold '+(state().touch?'Slide':'C')+' before landing to roll.'
       if(atLift(x,z))return 'Elevator · E to change floors'
       if(this.shift.waterRoute)return ['Walk up to the blue tap.','Take the left doorway back to the office.','Through the glass doors to your desk.'][this.shift.water]
       if(Math.abs(x-152.5)<1.74&&z>25.5&&z<30&&this.frame.grounded&&y>1.8)
@@ -106,6 +112,24 @@ export class Engine {
     const jump=touch?'Jump':'Space',slide=touch?'Slide':'C'
     const sliding=this.frame.action==='slide'
     const stalled=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<1.6 && this.frame.grounded && this.shift.started
+    if(this.shift.cytek){
+      if(this.shift.waypoint){
+        if(this.shift.detour===0)return 'High route · Head to the stairs.'
+        if(this.shift.detour===1)return 'Grab the deck memo. Sprint off the edge.'
+        if(this.frame.action==='fall')return slide+' now to roll for '+DECK_BONUS+' pts!'
+        return this.frame.grounded&&this.frame.position.y>2?'Sprint off the edge. Roll as you land.':'Back to the scanner lane.'
+      }
+      const i=this.shift.stop-1,g=GATES[i]
+      if(!g)return this.shift.goal.hint
+      const d=toGate(g,this.frame.position)
+      if(this.shift.scans[i]||d<0)return 'Head for the yellow circle.'
+      // Let the roll finish and the runner turn before asking for a new press.
+      if(g.move==='slide'&&this.shift.detour>=3&&
+        (this.frame.action==='roll'||!sliding&&this.frame.velocity.x<4&&d>2))
+        return 'Release '+slide+' for the next beam.'
+      if(d<(this.shift.boost>0?3.8:3.2))return g.move==='jump'?'Hold '+jump+' to clear the beam!':slide+' now to duck the beam!'
+      return this.shift.goal.hint
+    }
     if(this.shift.finale){
       if(sliding)return ''
       if(index===24){
@@ -179,7 +203,7 @@ export class Engine {
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
     const at=preset?.start ?? this.lastSpot
-    const roamAngle=this.area===0?0:this.area===4?-Math.PI/2:Math.PI
+    const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
     const angle=preset?.direction ?? (this.lab?0:this.shift.roam&&!this.shift.waterRoute?roamAngle:heading({x:at[0],z:at[2]},this.goal))
     this.controller.reset(at,Math.PI-angle)
     this.motion.reset();this.impacts.reset()
@@ -201,6 +225,9 @@ export class Engine {
   private handle(ev:MoveEvent){
     const {type,bone,impulse,point}=ev
     if(type==='impact'&&impulse){
+      // An unrolled drop of roughly 2.5 m. Ordinary sprint jumps and
+      // scripted vault landings never generate this contact.
+      if(!this.lab&&(ev.landingSpeed??0)>=10.1)this.landedHard=true
       this.impacts.hit(bone??'chest',impulse,point)
       this.chase.shake=(ev.strength??.5)*.68
     }
@@ -220,33 +247,34 @@ export class Engine {
   }
   private startGesture(){
     const p=this.frame.position
-    const target=new Vector3(p.x,p.y+1.04,p.z)
+    const target=new Vector3(p.x,p.y+1.46,p.z)
     const offset=new Vector3()
     this.poseStart=this.clock
     this.pendingPose=false
     this.shoutAt=this.clock
     this.poseAngle=this.frame.yaw
-    // Keep a full-body shot even when a wall is in front of Andrew.
+    // Keep the raised hand and face in view even when a wall is in front of Andrew.
     // In tight spaces he turns on his mark to face a clear sightline.
     let best=-1
     for(const factor of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
       const yaw=this.frame.yaw+factor*Math.PI/6
-      offset.set(Math.sin(yaw)*2.42,.29,Math.cos(yaw)*2.42)
+      offset.set(Math.sin(yaw)*1.56,.11,Math.cos(yaw)*1.56)
       const room=clearance(target,offset)
       if(room>best){best=room;this.poseAngle=yaw}
-      if(room>2.422)break
+      if(room>1.561)break
     }
     void sound.perform()
   }
   private front(cam:PerspectiveCamera,angle:number){
     const p=this.avatar.root.position
-    cam.position.set(p.x+Math.sin(angle)*2.42,p.y+1.33,p.z+Math.cos(angle)*2.42)
-    cam.lookAt(p.x,p.y+1.04,p.z)
-    cam.fov=52+Math.max(0,.8-cam.aspect)*26
+    cam.position.set(p.x+Math.sin(angle)*1.56,p.y+1.57,p.z+Math.cos(angle)*1.56)
+    cam.lookAt(p.x+Math.cos(angle)*.09,p.y+1.463,p.z-Math.sin(angle)*.09)
+    cam.fov=34/Math.max(.5,Math.min(1,cam.aspect/.85))
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
   }
   private pose(){
     const f=this.frame, root=this.avatar.root
+    f.limp=this.lab?0:[0,.76,1][state().profile.foot]
     root.position.copy(f.position)
     // A quaternion restored after a cutaway can have π on the other Euler
     // axes. Always rebuild yaw from the controller when returning to play.
@@ -274,7 +302,10 @@ export class Engine {
       if(!this.caption)this.yell(true)
       sound.shutdown()
     }
+    const scan=s.cytek?s.stop-1:-1, previous=s.scans[scan],boost=s.boostUntil
     s.tick(DT,p,shutdown)
+    if(s.boostUntil!==boost)sound.coffee()
+    if(!previous&&s.scans[scan])sound.scan(s.scans[scan]==='clear')
     if(s.migrating){
       release()
       patch({request:null})
@@ -309,6 +340,8 @@ export class Engine {
     if(s.collected.size>count)sound.memo()
     if(s.stop>before){
       this.lastSpot=stopPoint
+      const best=state().profile.records[s.id].splits[before]
+      if(best)s.splitDelta=s.elapsed-best
       if(s.taskIndexBefore()===1)this.cup=true
       if(s.taskIndexBefore()===3)this.cup=false
       if(s.finale){
@@ -316,6 +349,10 @@ export class Engine {
         if(!state().profile.reduced)sound.clusterCheck()
         else sound.stamp()
         s.interaction=s.outcome?(state().profile.reduced?3.5:5):state().profile.reduced?0:1.65
+      }else if(s.taskIndexBefore()===25){
+        this.shoutAt=-10
+        sound.briefing()
+        s.cutaway=FADI_CALL
       }else if(s.taskIndexBefore()===10){
         this.shoutAt=-10
         sound.alarm()
@@ -325,9 +362,12 @@ export class Engine {
         if(!state().profile.reduced)s.interaction=INTERACTION_TIME
       }else sound.stamp()
     }
+    const waypoint=s.waypoint
+    const turned=waypoint&&Math.abs(waypoint[1]-p.y)<.5&&Math.hypot(waypoint[0]-p.x,waypoint[2]-p.z)<.54
+    if(turned)s.detour++
     const clearedAisle=this.turnHome&&!s.needsPapers&&(p.z>11.93||p.x< -3.92&&p.z>10)
     if(clearedAisle){this.throughHall=true;this.lastSpot=SPAWN}
-    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle)&&!s.outcome) {
+    if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned)&&!s.outcome) {
       this.lastDirection=heading(p,this.goal)
       if(state().profile.assists) {
         this.chase.turn(this.lastDirection)
@@ -340,6 +380,16 @@ export class Engine {
   }
   advance(input:Input) {
     this.clock+=DT
+    const s=this.shift
+    if(s.treatment){
+      input=idleInput()
+      s.started=true
+      if(--s.treatment===0){
+        configure({foot:0})
+        s.note('Back on both feet')
+        sound.stamp()
+      }
+    }
     if(this.pendingPose||this.performing)input=idleInput()
     const trial=TRIALS[this.trial-1]
     if(trial){
@@ -368,10 +418,45 @@ export class Engine {
     if(this.shift.taskIndex===14 && (this.shift.stopped || this.auto && Math.hypot(p.x-55,p.z-9.8)<2.44)){
       input.x=input.z=0
     }
-    this.controller.step(input,DT)
+    this.controller.step({...input,boost:s.boost>0,penalty:this.lab?0:speedPenalty(state().profile.foot)/100},DT)
     if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
     this.pose()
     if(!this.lab)this.updateShift(input)
+    if(this.landedHard){
+      this.landedHard=false
+      const foot=state().profile.foot
+      if(!s.outcome&&!s.migrating&&!s.treatment&&foot<2){
+        this.footZoom=0
+        this.pendingPose=false
+        s.hurt=true
+        clearInput()
+        release()
+        configure({foot:foot===0?1:2})
+        sound.ouch()
+      }
+    }
+  }
+  private footView(cam:PerspectiveCamera,dt:number,reduced:boolean){
+    this.footZoom=reduced?1:Math.min(1,this.footZoom+dt*2.4)
+    const a=this.frame.yaw
+    const focus=this.avatar.bones.rightFoot.getWorldPosition(new Vector3())
+    focus.x+=.074*Math.sin(a)
+    focus.z+=.074*Math.cos(a)
+    focus.y=Math.max(this.frame.position.y+.08,focus.y)
+    const offset=new Vector3()
+    for(const turn of [-1.03,-.6,-1.65,.6,1.1,2.3]){
+      offset.set(Math.sin(a+turn)*.83,.38,Math.cos(a+turn)*.83)
+      const length=clearance(focus,offset)
+      offset.multiplyScalar(length)
+      if(length>.8)break
+    }
+    cam.position.copy(focus).add(offset)
+    cam.lookAt(focus)
+    cam.fov=32+28*(1-this.footZoom)**2
+    const half=offset.length()*Math.tan(cam.fov*Math.PI/360)
+    if(cam.aspect>=1.2)cam.translateX(.4*half*cam.aspect)
+    else cam.translateY(-.43*half)
+    cam.updateProjectionMatrix();cam.updateMatrixWorld()
   }
   private celebrating=false
   private victory(cam:PerspectiveCamera,remaining:number,reduced:boolean){
@@ -421,6 +506,11 @@ export class Engine {
     }
     if(phase!=='running'||this.shift.migrating)return
     const dt=Math.min(delta,.12)
+    if(this.shift.hurt){
+      this.accumulated=0
+      this.footView(cam,dt,profile.reduced)
+      return
+    }
     if(this.shift.interaction>0){
       const skip=request?.type==='skip'
       this.shift.interaction=skip||request?.type==='reset'?0:Math.max(0,this.shift.interaction-dt)
@@ -432,21 +522,33 @@ export class Engine {
       }
       if(this.shift.interaction>0)return
     }
-    // Cut to Sam without consuming the player's time or momentum.
+    // Cut to the caller without consuming the player's time or momentum.
     if(this.shift.cutaway>0){
       this.shift.cutaway=Math.max(0,this.shift.cutaway-dt)
-      if(request?.type==='skip'||request?.type==='reset')this.shift.cutaway=0
-      if(request?.type==='skip')patch({request:null})
+      const high=this.shift.cytek&&request?.type==='high'
+      if(high)this.shift.detour=0
+      if(high||request?.type==='skip'||request?.type==='reset'){
+        this.shift.cutaway=0
+        sound.stopVoice()
+      }
+      if(high||request?.type==='skip')patch({request:null})
       if(this.shift.cutaway>0){
-        cam.position.set(67.62,1.60,36.45)
-        cam.lookAt(67.35,1.37,38.28)
-        cam.fov=39/Math.min(1,Math.max(.58,cam.aspect))
+        if(this.shift.cytek){
+          cam.position.set(269.43,1.29,cam.aspect<1?8:8.19)
+          cam.lookAt(267.83,1.17,8)
+          cam.fov=39/Math.min(1,Math.max(.62,cam.aspect))
+        }else{
+          cam.position.set(67.62,1.60,36.45)
+          cam.lookAt(67.35,1.37,38.28)
+          cam.fov=39/Math.min(1,Math.max(.58,cam.aspect))
+        }
         cam.updateProjectionMatrix();cam.updateMatrixWorld()
         return
       }
     }
     let single=false
-    if(request){
+    if(request&&this.shift.treatment&&request.type!=='ride')patch({request:null})
+    else if(request){
       patch({request:null})
       switch(request.type){
         case 'perform':if(!this.performing&&!this.shift.stopped){this.pendingPose=true;this.trial=0}break
@@ -454,6 +556,7 @@ export class Engine {
         case 'lift':if(this.shift.roam)showLift();break
         case 'ride':{
           this.shift.water=this.area===6?0:-1
+          this.shift.boostUntil=0
           this.shift.interaction=0
           this.lastSpot=AREAS[this.area].start
           this.reset()
@@ -473,7 +576,7 @@ export class Engine {
     }
     this.chase.advance(dt,profile.reduced,!this.lab&&!state().touch)
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
-    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
+    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
       this.advance(readInput(this.chase.inputYaw))
       this.accumulated-=DT
     }
