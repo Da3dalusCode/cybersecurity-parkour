@@ -10,20 +10,27 @@ const headers={Origin:'https://da3daluscode.github.io','Content-Type':'applicati
 const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',contents:`
   import {PerspectiveCamera} from 'three'
   import {Engine,DT} from './game/engine'
-  import {press,lift,clearInput} from './game/input'
-  import {configure,patch,start} from './game/session'
+  import {press,clearInput} from './game/input'
+  import {drive} from '../tests/manual'
+  import {casinoAction,configure,patch,request,start} from './game/session'
   export {playerName,sendScore,loadScores} from './game/ranked'
-  configure({sound:false,assists:true})
+  configure({sound:false})
   function play(id:number,follow=true){
     start(id)
     const game=new Engine(),camera=new PerspectiveCamera()
     patch({phase:'running'})
     press('KeyW');press('ShiftLeft')
     for(let i=0;i<4800&&!game.shift.outcome;i++){
-      if(i%5===0){
-        ;(game.message.startsWith('Hold Space')?press:lift)('Space')
-        ;((follow||game.shift.taskIndex!==27)&&(game.message.startsWith('C now')||game.message.startsWith('C to slide'))?press:lift)('KeyC')
+      if(id===3&&game.casinoOffer){
+        request('casino')
+        game.render(camera,DT)
+        casinoAction('red')
+        game.shift.casino!.pocket=7
+        for(let j=0;j<160;j++)game.render(camera,DT)
+        casinoAction('leave')
+        press('KeyW');press('ShiftLeft')
       }
+      if(i%5===0)drive(game,{slide:!follow&&game.shift.taskIndex===27?false:undefined})
       game.render(camera,DT)
     }
     clearInput()
@@ -31,9 +38,9 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
     if(game.shift.outcome!=='success')throw Error('Failed to finish shift '+id)
     return game.shift
   }
-  export const morning=play(0),cytek=play(7),missed=play(7,false)
+  export const morning=play(0),cytek=play(7),missed=play(7,false),warehouse=play(3)
 `},write:false,platform:'node',bundle:true,format:'esm'})
-const {morning,cytek,missed,playerName,sendScore,loadScores}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
+const {morning,cytek,missed,warehouse,playerName,sendScore,loadScores}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
 assert.equal(cytek.assignment,true)
 assert.equal(missed.assignment,false)
 assert.ok(cytek.score>missed.score)
@@ -120,5 +127,15 @@ if(retry.rank<=5){
   assert.equal((await ghosts(7,1,row.token)).status,404)
   assert.equal((await (await ghosts(7,1)).json()).entries[retry.rank-1].token,null)
 }
-console.log('Required recordings, top-five aliases, matching playback, mode isolation and best-run retention passed.')
+assert.equal(warehouse.wager,'express')
+assert.equal(warehouse.wagerPoints,5000)
+const dispatch=await submit(submission(warehouse,renamed))
+assert.equal(dispatch.score,total+warehouse.score)
+assert.equal(dispatch.shared,'saved')
+if(dispatch.rank<=5){
+  const entry=(await (await ghosts(3)).json()).entries[dispatch.rank-1]
+  const recording=await (await ghosts(3,0,entry.token)).json()
+  assert.deepEqual(recording.track,warehouse.recording)
+}
+console.log('Required recordings, Warehouse shortcut, top-five aliases, matching playback, mode isolation and best-run retention passed.')
 console.log('Local and D1 rankings, full names, score verification, duplicates, retries and improvements passed.',{first,other,second,best,retry})

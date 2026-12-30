@@ -15,6 +15,7 @@ import {seatedTeam} from './staff'
 import {createCytek} from './cytek'
 import {createExecutive} from './executive'
 import {EXEC_BOXES} from './executiveLayout'
+import {lab} from './departments'
 import {createDataHall} from './dataHall'
 import {createStations} from './clusterStations'
 import {createRoof} from './roof'
@@ -53,7 +54,7 @@ function makeBuilding(){
       }
       if(id===2&&!executive){
         executive=createExecutive(art)
-        bot=createRobot(EXEC_BOXES)
+        bot=createRobot([...EXEC_BOXES,...lab.boxes])
         executive.add(bot.root)
         sam=createSam(executive,art)
       }

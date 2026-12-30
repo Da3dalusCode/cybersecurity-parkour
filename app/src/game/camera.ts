@@ -1,21 +1,22 @@
 import {Box3, MathUtils, PerspectiveCamera, Ray, Vector3} from 'three'
 import {WORLD as BOXES,ceilingAt,floorAt} from '../content/building'
-import {look,turning,stickAngle} from './input'
-import type {MotionFrame,Point} from './types'
+import {look,turning} from './input'
+import type {Box,MotionFrame,Point} from './types'
 
 // Angle around +Y, increasing clockwise from north when viewed from above.
 export function heading(p: {x:number;z:number},goal:Point) {
   return Math.atan2(goal[0]-p.x,p.z-goal[2])
 }
 export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
-const stops=BOXES.filter(b=>!b.ramp && b.y+b.h/2>.85 && b.label!=='ceiling')
+// A low tracking shot can also run into a neighbouring desk below waist height.
+const stops=BOXES.filter(b=>!b.ramp && (b.kind==='desk'||b.y+b.h/2>.85) && b.label!=='ceiling')
   .map(b=>new Box3().setFromCenterAndSize(new Vector3(b.x,b.y,b.z),new Vector3(b.w+.24,b.h+.26,b.d+.24)))
 // Floors are separate ranges along X. Include straddling walls in both lists
 // and fall back to the full list if the sight line crosses a boundary.
 const byFloor=Array.from({length:6},(_,i)=>stops.filter(b=>floorAt(b.min.x)<=i&&floorAt(b.max.x)>=i))
 const ray=new Ray(), hit=new Vector3()
 const homeZoom=2.86, homePitch=.365
-const benches=BOXES.filter(b=>b.kind==='low'&&!b.label?.startsWith('cto'))
+const benches=BOXES.filter(b=>b.kind==='low')
 export function clearance(from:Vector3,offset:Vector3) {
   const length=offset.length()
   const floor=floorAt(from.x)
@@ -30,7 +31,7 @@ export function clearance(from:Vector3,offset:Vector3) {
 }
 export class Chase {
   yaw=0
-  aim=0
+  private aim=0
   pitch=homePitch
   distance=homeZoom
   private elevation=0
@@ -41,11 +42,10 @@ export class Chase {
   private arm=new Vector3()
   private high=new Vector3()
   private ready=false
+  private passage?:Box
   private turning=false
   private turnFrom=0
   private turnTime=0
-  private manualFor=0
-  private recentLook=0
   private nudge=0
   private carry=0
   shake=0
@@ -53,39 +53,32 @@ export class Chase {
     this.ready=false;this.aim=this.yaw=angle;this.pitch=homePitch
     this.distance=sideView?3.05:homeZoom
     this.turning=false;this.shake=0;this.lift=0;this.speed=0
-    this.manualFor=this.recentLook=this.nudge=this.carry=0
+    this.passage=undefined
+    this.nudge=this.carry=0
   }
-  turn(angle:number) {
-    this.manualFor=this.recentLook=this.nudge=this.carry=0
+  // Only a press of G or a tap on a turn control starts this pan. Its destination
+  // is a snapshot so a new objective can never redirect the camera.
+  recenter(angle:number) {
+    this.nudge=this.carry=0
     this.aim=angle
     this.turnFrom=this.yaw
     this.turning=true
     this.turnTime=0
   }
-  // An assisted corner only owns the view while the player is running forward.
-  get canAssist(){return this.manualFor<=0 && Math.abs(stickAngle()??0)<.25}
   get inputYaw(){return this.turning?this.aim:wrap(this.yaw+this.carry)}
   advance(dt:number,reduced:boolean) {
-    this.manualFor=Math.max(0,this.manualFor-dt)
     const key=turning()
-    // A one-pixel mouse wobble must not cancel a 90 degree turn mid-jump.
-    // Only filter during an automatic pan. Ordinary mouse look is one-to-one.
+    // A one-pixel mouse wobble must not cancel a requested pan.
     this.nudge=this.turning?this.nudge+look.x:look.x
-    const takeOver=this.turning&&(key!==0||Math.abs(this.nudge)>.014||Math.abs(stickAngle()??0)>=.25)
+    const takeOver=this.turning&&(key!==0||Math.abs(this.nudge)>.014)
     if(takeOver){
       // Forward was pointing down the next aisle. Hand it back gradually
       // while the view itself responds to deliberate aiming immediately.
       this.carry=wrap(this.aim-this.yaw)
       this.turning=false
-      this.manualFor=.4
     }
     if(!this.turning){
-      const turn=key*dt*2.65+this.nudge
-      // Tiny motion just before a corner still moves the view, but should
-      // not silently switch off the upcoming turn. Accumulate slow aiming.
-      this.recentLook=this.recentLook*Math.exp(-6*dt)+turn
-      if(key||turn!==0&&Math.abs(this.recentLook)>.014)this.manualFor=.4
-      this.aim=this.yaw=wrap(this.yaw+turn)
+      this.yaw=wrap(this.yaw+key*dt*2.65+this.nudge)
       this.nudge=0
       const step=dt*8
       this.carry-=MathUtils.clamp(this.carry,-step,step)
@@ -112,26 +105,53 @@ export class Chase {
     const duck=f.action==='slide'||f.action==='roll'||f.action==='recover'
     const target=p.y+(duck?.64:1.12)
     this.elevation=this.ready?MathUtils.damp(this.elevation,target,14,dt):target
-    // Drop to a floor-height tracking shot as the boom passes under a bench.
-    let under=0,base=0
+    // Keep a low shot until the camera, not just the runner, has cleared the
+    // far edge. In particular, a slide jump can start with the bench still
+    // between the two. Use a compact boom so even a wide zoom gets through.
+    let under=0,base=0,trail=horizontal,shiftX=0,shiftZ=0
+    let passage:Box|undefined
     for(const b of benches) {
       const along=b.w<b.d
-      const long=along?p.x-b.x-s*horizontal*.5:p.z-b.z+c*horizontal*.5
-      if(Math.abs(long)>4.45)continue
       const across=along?p.z-b.z:p.x-b.x
+      const width=(along?b.d:b.w)/2
+      if(Math.abs(across)>width+.8)continue
+      const long=along?p.x-b.x:p.z-b.z
+      if(Math.abs(long)>10)continue
       const floor=b.y-b.h/2-1.06
-      const k=(1-MathUtils.smoothstep(Math.abs(long),2.12,4.45))*
-        (1-MathUtils.smoothstep(Math.abs(across),.95,2.3))*
-        (1-MathUtils.smoothstep(p.y-floor,.28,.85))*MathUtils.smoothstep(Math.abs(along?s:c),.7,.94)
-      if(k>under){under=k;base=floor}
+      const active=this.passage===b||duck&&p.y-floor<.28
+      if(!active&&b.label?.startsWith('cto'))continue
+      // Slide the shot away from the supports when looking across the lane.
+      // Pulling the camera straight in would put it inside Andrew's back.
+      const lateral=along?c:-s
+      const edge=width-.44
+      const room=edge-across*Math.sign(lateral)
+      const short=Math.min(horizontal,1.88,Math.max(.65,(room+.85)/Math.max(.01,Math.abs(lateral))))
+      const behind=(along?-s:c)*short
+      const gap=Math.abs(long+behind/2)-Math.abs(behind)/2-(along?b.w:b.d)/2
+      const ease=Math.max(3,1.5*(horizontal-short))
+      // Anticipate a run at the bar, but keep the low view at its lip even
+      // after a collision. A late slide can start from a dead stop.
+      const approach=Math.max(1-MathUtils.smoothstep(Math.abs(long),1.05,1.45),
+        MathUtils.smoothstep(Math.abs(along?v.x:v.z),2,5))
+      const k=(1-MathUtils.smoothstep(gap,.25,.25+ease))*
+        (1-MathUtils.smoothstep(Math.abs(across),width-.18,width+.8))*
+        (active?1:(1-MathUtils.smoothstep(p.y-floor,.28,.85))*approach)
+      if(k>under){
+        under=k;base=floor;trail=MathUtils.lerp(horizontal,short,k)
+        const side=across+lateral*short
+        const shift=(MathUtils.clamp(side,-edge,edge)-side)*k
+        shiftX=along?0:shift
+        shiftZ=along?shift:0
+        passage=active?b:undefined
+      }
     }
-    const lookY=MathUtils.lerp(this.elevation,base+(duck?.57:.82),under)
-    // Keep the optical axis on the movement line, even during a slide or zoom.
-    this.focus.set(p.x,Math.min(ceiling-.3,lookY),p.z)
+    this.passage=passage
+    const lookY=MathUtils.lerp(this.elevation,base+.57,under)
+    // Keep the optical axis parallel to the movement line during a slide or zoom.
+    this.focus.set(p.x+shiftX,Math.min(ceiling-.3,lookY),p.z+shiftZ)
     const height=MathUtils.clamp(this.focus.y+distance*Math.sin(this.pitch),.28,ceiling-.19)
     const rise=p.x<15&&p.z<16?MathUtils.smoothstep(p.x-s*horizontal,8.35,11)*.63:0
     const y=MathUtils.lerp(height,base+.45+rise,under)
-    const trail=horizontal*(1-.20*under)
     const dx=-s*trail, dz=c*trail
     this.arm.set(dx,y-this.focus.y,dz)
     const cap0=clearance(this.focus,this.arm)
@@ -156,10 +176,10 @@ export class Chase {
     }
     this.armLength=this.ready?Math.min(cap,MathUtils.damp(this.armLength,cap,13,dt)):cap
     let length=this.armLength
-    if(length<1.8){
+    if(length<1.8&&under<.65){
       // A wall can push the camera all the way into Andrew's back. Rise
       // just above him as the boom retracts, preserving aim and clearance.
-      const close=1-MathUtils.smoothstep(length,.6,1.8)
+      const close=(1-MathUtils.smoothstep(length,.6,1.8))*(1-MathUtils.smoothstep(under,0,.65))
       const eye=Math.min(ceiling-.3,p.y+(duck?.94:2.03))
       const rise=(eye-this.focus.y)*close
       if(rise>0){
@@ -168,6 +188,9 @@ export class Chase {
       }
     }
     cam.position.copy(this.focus).addScaledVector(this.arm,length)
+    // Aim up with the runner on exit, without lifting the collision ray into
+    // the underside of the tabletop.
+    this.focus.y+=under*MathUtils.clamp(this.elevation-base-.64,0,.88)
     this.shake=Math.max(0,this.shake-dt*1.1)
     if(!reduced)this.focus.y+=this.shake*.16*Math.sin(this.shake*37)
     cam.lookAt(this.focus)

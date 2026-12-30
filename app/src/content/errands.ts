@@ -190,25 +190,24 @@ function tools(room:Group,art:Art,game:Engine){
     corners.setXYZ(2,x+.097,y,z)
     corners.needsUpdate=true
   }
-  const badge=make('Reception pass',s=>{
+  const badge=make('Dock pass',s=>{
     s.bevel(0,0,0,.083,.114,.008,.004,'#babbb7')
-    s.label(0,0,.005,.079,.106,art.signs.badge)
+    s.label(0,0,.005,.079,.106,art.signs.dockPass)
     s.bevel(0,.061,0,.023,.019,.011,.003,'#6a7279')
   })
-  const projector=make('Projector on standby',s=>{
-    s.block(16.744,2.177,18.18,4.425,2.305,.008,'#484b50','trim')
-    s.block(16.744,2.177,18.19,.53,.008,.008,'#ebc264','light')
+  const imaging=make('Client PCs queued',s=>{
+    s.block(16.744,2.177,18.18,4.425,2.305,.008,'#202d38','trim')
+    s.label(16.744,2.177,18.19,3.13,.782,art.signs['CLIENT PCs'])
   })
-  const studio=make('Recording tally cover',s=>{
-    const light=s.at(16.5,2.224,37.743,Math.PI).at(.916,0,-.194,-.133)
+  const offline=make('Network test pending',s=>{
+    const light=s.at(16.5,2.224,37.743,Math.PI).at(1.113,.178,.103)
     light.block(0,.081,.076,.36,.107,.005,'#412124','trim')
   })
-  const live=make('Recording in progress',s=>{
+  const live=make('Switches online',s=>{
     const desk=s.at(16.5,2.224,37.743,Math.PI)
-    const light=desk.at(.916,0,-.194,-.133)
-    light.block(0,.154,.072,.373,.012,.008,'#fe472d','light')
-    light.block(0,.01,.072,.373,.012,.008,'#fe472d','light')
-    desk.at(-1.258,0,-.016,.154).block(0,.293,0,.104,.039,.063,'#fe472d','light')
+    const light=desk.at(1.113,.178,.103)
+    light.block(0,.154,.072,.373,.012,.008,'#75ffbc','light')
+    light.block(0,.01,.072,.373,.012,.008,'#75ffbc','light')
   })
   const board=document.createElement('canvas')
   board.width=1024;board.height=576
@@ -230,7 +229,7 @@ function tools(room:Group,art:Art,game:Engine){
   room.add(waiting)
   waiting.rotation.y=Math.PI
   waiting.position.set(16.5,2.174,14.02)
-  return {sheet,bend,cup,brew,coffee,lamp,scanner,pass,beam,scan,waiting,badge,projector,studio,live}
+  return {sheet,bend,cup,brew,coffee,lamp,scanner,pass,beam,scan,waiting,badge,imaging,offline,live}
 }
 
 export function createErrands(room:Group,art:Art,game:Engine) {
@@ -239,7 +238,7 @@ export function createErrands(room:Group,art:Art,game:Engine) {
   const bottle=game.bottle.cup.clone()
   bottle.rotation.set(0,0,0)
   room.add(bottle)
-  const {sheet,bend,cup,brew,coffee,lamp,scanner,pass,beam,scan,waiting,badge,projector,studio,live}=tools(room,art,game)
+  const {sheet,bend,cup,brew,coffee,lamp,scanner,pass,beam,scan,waiting,badge,imaging,offline,live}=tools(room,art,game)
   const wrist=new Vector3(),grip=new Vector3()
   const hand=game.avatar.bones.rightHand
   let prev=-1
@@ -254,11 +253,12 @@ export function createErrands(room:Group,art:Art,game:Engine) {
     const done=(task:number)=>onShift&&r.config.route.some((key,i)=>i<r.stop&&key===task)
     room.userData.demoDay?.(onShift?current:-1,done)
     const printReady=(!done(0)||current===0)&&Math.abs(pos.x)<10&&pos.z< -3
-    const cupReady=(!done(1)||current===1)&&Math.abs(pos.x-16.5)<11&&pos.z< -4
+    const cupReady=!lab&&!r.roam&&Math.abs(pos.x-16.5)<11&&pos.z< -4&&
+      r.coffeeReady(0,replay?game.tape.current?.time:r.elapsed)
     sheet.visible=id===0||printReady
     lamp.visible=sheet.visible&&!still&&Math.sin((shot?t:clock)*23)>.1
     // Free roam puts a collectible takeaway cup on this same drip tray.
-    cup.visible=id===1||cupReady&&!r.roam
+    cup.visible=id===1||cupReady
     scanner.visible=id===7||Math.hypot(pos.x+6.5,pos.z-35.5)<11
     beam.visible=pass.visible=brew.visible=false
     // The other room changes play in the chase camera, without stopping
@@ -268,8 +268,8 @@ export function createErrands(room:Group,art:Art,game:Engine) {
     const join=joining&&!still?1-smooth(r.elapsed-r.lastStamp,0,.23):0
     waiting.visible=meeting&&(!done(2)||current===2||join>0)
     waiting.material.opacity=joining?join:1
-    projector.visible=onShift&&r.wing&&!done(5)
-    studio.visible=onShift&&r.wing&&!done(6)
+    imaging.visible=onShift&&r.wing&&!done(5)
+    offline.visible=onShift&&r.wing&&!done(6)
     live.visible=done(6)
     badge.visible=done(4)&&!done(9)&&!shot
     if(badge.visible){

@@ -50,6 +50,10 @@ export function checkRun(id:number, proof:unknown, overtime=false){
       if(stop!==run.stop)start=goal
     }else if(kind==='reset'){
       run.resetAt([x,y,z])
+    }else if(kind==='express'||kind==='jackpot'||kind==='house'){
+      if(!run.settleBet(kind,p))return null
+      // The 5 s house penalty is spent stationary, never available for travel.
+      clock=run.elapsed
     }else{
       if(frame-(lastMove.get(key)??-100)<(kind==='jump'?10:kind==='walljump'?4:kind==='stumble'||kind==='recover'?1:8))return null
       lastMove.set(key,frame)
@@ -57,7 +61,7 @@ export function checkRun(id:number, proof:unknown, overtime=false){
     }
     if(run.proof.length!==before+1||run.proof[before][1]!==key)return null
     last=[x,y,z]
-    t=frame
+    t=Math.round(clock*60)
   }
   if(run.outcome!=='success'||run.stop!==run.config.route.length)return null
   return {ms:Math.round(1000*run.elapsed),score:run.score}

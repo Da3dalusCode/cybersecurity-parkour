@@ -8,8 +8,9 @@ import {DT,Engine} from '../src/game/engine'
 import {clearInput,idleInput,lift,press,readInput,steer} from '../src/game/input'
 import {home,patch,start,state} from '../src/game/session'
 import type {Box,Input,MoveEvent,Point} from '../src/game/types'
+import {drive} from './manual'
 
-const east={x:1,sprint:true,manualVault:true}
+const east={x:1,sprint:true}
 function run(boxes:Box[]=[],start:Point=[0,0,0]){
   const events:MoveEvent[]=[]
   const controller=createController(boxes,e=>events.push(e))
@@ -29,7 +30,7 @@ test('keyboard and touch share a single roll edge, independent of Slide and lab 
     assert.ok(!readInput(0).roll)
     lift('KeyZ')
     steer(0,-1)
-    press('KeyZ');lift('KeyZ')
+    press('KeyR');lift('KeyR')
     const touch=readInput(0)
     assert.ok(touch.roll&&touch.sprint&&!touch.slide)
     press('KeyC')
@@ -39,6 +40,8 @@ test('keyboard and touch share a single roll edge, independent of Slide and lab 
     clearInput()
     assert.ok(!readInput(0).roll)
     patch({lab:true})
+    press('KeyR')
+    assert.ok(!readInput(0).roll)
     press('KeyZ')
     assert.ok(!readInput(0).roll)
   }finally{clearInput();patch({lab})}
@@ -145,12 +148,12 @@ test('a beam forces a tuck and then a crawl, a wall blocks the roll, a ledge sti
 
 test('a stationary roll starts the clock and both new styles replay through the original score event',()=>{
   const profile=state().profile
-  patch({profile:{...profile,sound:false,mouse:false,reduced:true,assists:true}})
+  patch({profile:{...profile,sound:false,mouse:false,reduced:true}})
   start(0)
   const g=new Engine(),cam=new PerspectiveCamera(52,16/9,.038,90)
   patch({phase:'running'})
   try{
-    press('KeyZ');lift('KeyZ')
+    press('KeyR');lift('KeyR')
     g.render(cam,DT)
     assert.ok(g.shift.started&&g.shift.elapsed>0)
     assert.equal(g.shift.lastStunt,'Forward roll')
@@ -159,11 +162,10 @@ test('a stationary roll starts the clock and both new styles replay through the 
     let tapped=false,dive=false
     for(let i=0;i<4200&&!g.shift.outcome;i++){
       if(!tapped&&g.shift.taskIndex===40&&g.frame.position.x< -3){
-        press('KeyZ');lift('KeyZ')
+        press('KeyR');lift('KeyR')
         tapped=true
       }
-      ;(g.message.startsWith('Hold Space')?press:lift)('Space')
-      ;(g.message.startsWith('C now')||g.message.startsWith('C to slide')?press:lift)('KeyC')
+      drive(g)
       g.render(cam,DT)
       if(g.frame.rollStyle==='dive'){
         dive=true

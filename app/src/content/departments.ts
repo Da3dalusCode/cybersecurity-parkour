@@ -45,27 +45,31 @@ export const studio=department(-34,21,42.14,106,5.6,true)
 {
   const {objective,place,obstacle,opening,memos}=studio
   opening(-34,-9)
-  // The recording booth overlooks the soundstage. The high route drops
-  // straight into the live set. There are stairs beside it for a safe descent.
+  // The staging deck overlooks the network racks. The high route drops
+  // straight into assembly. There are stairs beside it for a safe descent.
   place('rostrum','floor',16,48.57,10,1.28,13.14)
   for(let i=0;i<8;i++)place('tread','stair',18.6,55.34+i*.4,3.4,(8-i)*.16,.4)
   obstacle('case',12.65,48,false,1.28)
-  objective('Soundstage','Cue the opening shot','Camera rolling','Through the booth door. Drop to the studio floor.',[12.65,0,68],-1.66,0,[[12.65,1.28,35.5]])
+  objective('Rack assembly','Check the patch panels','Racks checked','Drop to the racks or take the stairs.',[12.65,0,68],-1.66,0,[[12.65,1.28,35.5]])
   obstacle('under',12.65,61)
   place('partition','wall',6,69.5,.16,4.8,54.8)
   place('partition','wall',9.67,73,7.34,4.8,.16)
   place('partition','wall',18.86,73,4.28,4.8,.16)
-  objective('Set construction','Take the signed prop list','Prop list picked up','Find the prop list in the workshop behind the set.',[14.9,0,99],0,1.8,[[14.9,0,68]])
+  objective('Client orders','Pick up the packing list','Packing list ready','Climb the pallet or use the aisle beside the crates.',[14.9,0,99],0,1.8,[[14.9,0,68]])
   obstacle('cargo',14.9,80)
   obstacle('bench',14.9,91)
-  objective('Equipment cage','Check out the cameras','Cameras checked out','Vault the flight cases to reach the rental desk.',[-1.5,0,99],0,1.7)
+  objective('Packing','Seal the PC crates','Crates sealed','Vault the cartons to reach the packing line.',[-1.5,0,99],0,1.7)
   obstacle('case',7.6,99,true)
   place('partition','wall',-8,84,.16,4.8,44)
-  place('partition','wall',-8,51,.16,4.8,7)
-  objective('Returns','Return the demo kit','Demo kit returned','Take the returns aisle back to dispatch.',[-1.5,0,58],0,-1.7)
+  // Side passage to the label printer. Leave the main westbound aisle clear.
+  place('partition','wall',-8,49.7,.16,4.8,4.4)
+  place('partition','wall',-8,54.75,.16,4.8,.3)
+  place('archHeader','prop',-8,53.25,.27,1.81,2.7,2.99)
+  place('bladeSign','prop',-7.322,54.751,1.233,1.19,.09,1.935)
+  objective('Quality control','Verify the serials','Serials matched','Follow the conveyor back to the scanner.',[-1.5,0,58],0,-1.7)
   for(const z of [90,73,65])obstacle('case',-1.5,z)
   obstacle('under',-1.5,82)
-  objective('Freight office','Check the dock number','Dock 4 assigned','Slide under the raised packing desk.',[-28,0,58],-1.65,0)
+  objective('Freight office','Check the dock number','Dock 4 assigned','Slide under the conveyor to the dock office.',[-28,0,58],-1.65,0)
   obstacle('under',-13.5,58,true)
   obstacle('case',-21,58,true)
   place('partition','wall',-21,78,.16,5,30)
@@ -82,7 +86,7 @@ export const studio=department(-34,21,42.14,106,5.6,true)
   obstacle('under',-28,87,false,2.5)
   objective('Bay four','Release the shipment','Shipment released','Cross the bridge and release the shipment.',[-15,2.5,99],0,1.8)
   obstacle('case',-21.6,99,true,2.5)
-  objective('Warehouse','Print the shipping label','Label printed','Ride the ramp down. Vault the crates in the sorting lane.',[-15,0,46],0,-1.7)
+  objective('Label station','Print the shipping label','Label printed','Find the label printer at the end of the sorting lane.',[-15,0,46],0,-1.7)
   for(const z of [82,66,52])obstacle('case',-15,z)
   obstacle('under',-15,74)
   memos.push([12.65,1.3,58],[-15,1.6,59],[-28,2.33,75],[-6.5,1.3,45.6])
@@ -153,10 +157,13 @@ for(const [x,z] of [[-31.94,55],[-31.94,65],[-23.15,71],[-23.15,82],[-18.98,76],
   studio.place('stock','prop',x,z,1.56,2.85,6.3)
 }
 for(const x of [9.16,18.37]){
-  studio.place('cameraRig','prop',x,62,.96,2.08,1.25)
+  studio.place('switchRack','prop',x,62,.96,2.08,1.25)
 }
-studio.place('curtain','wall',10.31,71.9,5.96,4.6,.19)
-studio.place('curtain','wall',7.34,61,.21,4.7,17)
+// Keep the paths past the racks, the quality gate and the arch open.
+for(const x of [8.58,19.83])studio.place('stock','prop',x,67.52,1.56,2.85,6.3)
+for(const x of [-29.4,-22.37,1.4])studio.place('stock','prop',x,43.48,6.3,2.85,1.56)
+studio.place('partition','wall',10.31,71.9,5.96,4.6,.19)
+studio.place('partition','wall',7.34,61,.21,4.7,17)
 studio.place('wallLine','wall',-.49,72,.18,4.7,12)
 studio.memos.push([-1.07,2.51,73])
 for(const [x,z] of [[50.2,-17],[50.2,-38],[50.2,-52],[58.78,-29],[58.78,-48],[58.78,-63],

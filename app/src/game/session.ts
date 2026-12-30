@@ -6,10 +6,12 @@ import {capture,release} from './mouse'
 import type { Action } from './types'
 import type {Rival} from './ranked'
 import {personalGhostTime} from './ghost'
+import type {Bet} from './roulette'
 
 export type Phase = 'home'|'loading'|'running'|'paused'|'result'|'replay'|'error'
 type Panel = 'scores'|'guide'|'shifts'|'settings'|'lift'|'ghosts'|null
 export type Stats = {
+  casinoOffer?:boolean
   pickupTurn?:'left'|'right'|'back'
   ghostTime?:number
   speed:number; action:Action; fps:number; calls:number; triangles:number; scale:number
@@ -17,6 +19,7 @@ export type Stats = {
 }
 const blank: Stats = {speed:0,action:'idle',fps:0,calls:0,triangles:0,scale:1,caption:false,meters:0,message:'',elapsed:0,replayTime:0,duration:0,room:''}
 type Session = {
+  music:'off'|'ready'|'loading'|'on'|'failed'
   raceMode:boolean; opponent?:Rival|null
   phase:Phase; panel:Panel; profile:Profile; saved:boolean
   shift: Shift; lab:boolean; debug:boolean; slow:boolean; frozen:boolean; stats:Stats
@@ -25,16 +28,59 @@ type Session = {
 const initial=readProfile()
 const resumeAt=SHIFT_ORDER.find(i=>!initial.records[i].stars)??0
 export const useSession=create<Session>(()=>({
-  phase:'home',panel:null,profile:initial,saved:true,
+  phase:'home',panel:null,profile:initial,saved:true,music:initial.music?'ready':'off',
   shift:new Shift(0),lab:false,debug:false,slow:false,frozen:false,stats:blank,
   request:null,selected:resumeAt,area:0,raceMode:false,touch:typeof matchMedia==='function' && matchMedia('(pointer:coarse)').matches
 }))
 export const state=useSession.getState
 export const patch=useSession.setState
 export const request=(type:string,value?:number)=>patch({request:{type,value}})
+export const musicEnabled=(s:Session)=>s.music==='ready'||s.music==='on'||s.music==='loading'
+let focused=true
+function syncMusic(){
+  const {phase,music}=state()
+  sound.playMusic(focused&&music==='on'&&phase!=='paused'&&phase!=='error')
+}
+export function audioFocus(active:boolean){
+  focused=active
+  syncMusic()
+}
+useSession.subscribe((s,prev)=>{
+  if(s.phase!==prev.phase||s.music!==prev.music)syncMusic()
+})
+let muted:{effects:boolean;music:boolean}|undefined
+export function toggleMusic(){
+  muted=undefined
+  const music=!musicEnabled(state())
+  configure({music})
+  patch({music:music?'ready':'off'})
+  activateMusic()
+}
+// Browsers allow AudioContext.resume() only after a user gesture.
+export function activateMusic(){
+  if(state().music!=='ready')return
+  patch({music:'loading'})
+  void sound.loadMusic().then(()=>{
+    if(state().music==='loading')patch({music:'on'})
+  },()=>{
+    if(state().music==='loading')patch({music:'failed'})
+  })
+}
+export function toggleMute(){
+  const s=state(),effects=s.profile.sound,music=musicEnabled(s)
+  if(effects||music){
+    if(music)toggleMusic()
+    configure({sound:false})
+    muted={effects,music}
+  }else{
+    const previous=muted
+    configure({sound:previous?.effects??true})
+    if(previous?.music)toggleMusic()
+  }
+}
 export function configure(next:Partial<Profile>) {
   const profile={...state().profile,...next}
-  if(next.sound!==undefined) sound.unlock(profile.sound)
+  if(next.sound!==undefined){muted=undefined;sound.unlock(profile.sound)}
   patch({profile,saved:saveProfile(profile)})
 }
 export function showRaces(selected=state().selected,raceMode=false){
@@ -66,7 +112,7 @@ export const careSeconds=(foot:number)=>foot===2?8:4
 export const speedPenalty=(foot:number)=>foot===2?35:foot===1?20:0
 export function decideCare(treat:boolean){
   const {phase,shift,profile,lab}=state()
-  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.outcome)return
+  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.casino||shift.outcome)return
   if(phase==='running'?!shift.hurt:phase!=='paused'||!treat)return
   shift.hurt=false
   if(treat)shift.treatment=60*careSeconds(profile.foot)
@@ -83,8 +129,25 @@ export function migrationAction(key:0|1|'undo'|'apply'){
   sound.consoleKey()
   patch({request:null})
 }
+export function casinoAction(action:Bet|'leave'){
+  const {shift,phase,profile,touch}=state()
+  const table=shift.casino
+  if(!table||phase!=='running')return
+  if(action==='leave'){
+    if(table.bet&&!shift.wager)return
+    shift.declined=!table.bet
+    shift.casino=undefined
+    if(shift.outcome){finish();return}
+    capture(profile.mouse&&!touch)
+  }else{
+    if(table.bet)return
+    table.play(action)
+    sound.consoleKey()
+  }
+  patch({request:null,stats:{...state().stats,casinoOffer:false}})
+}
 export function resume(){
-  capture(!state().shift.hurt&&!state().shift.migrating&&state().profile.mouse&&!state().touch&&!state().lab)
+  capture(!state().shift.hurt&&!state().shift.migrating&&!state().shift.casino&&state().profile.mouse&&!state().touch&&!state().lab)
   sound.unlock(state().profile.sound)
   patch({phase:'running',panel:null})
 }

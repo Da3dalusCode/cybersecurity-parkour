@@ -56,6 +56,12 @@ export class Figure {
     this.typing.push({arm,origin})
     this.joint=5+this.typing.length
   }
+  gasp(){
+    this.joint=6+this.typing.length
+    this.oval(0,39,123,21,16,3.2,'#4c1f26',12)
+    this.oval(0,47,125,16,4,1.6,'#fff1dd',10)
+    this.joint=1
+  }
   sclera=false
   private colours:number[] = []
   private faces:number[] = []
@@ -229,14 +235,17 @@ export class Figure {
     mesh.updateMatrixWorld(true)
     const bones=[root,look,right,left,lids,spine,...fingers]
     const jaw=id===14?make('jaw',[0,64,15],look):undefined
+    const gasp=id!==14?make('gasp',[0,39*this.scale.y,123*this.scale.z],look):undefined
     if(jaw)bones.push(jaw)
+    if(gasp)bones.push(gasp)
     const skeleton=new Skeleton(bones)
     mesh.bind(skeleton)
+    if(gasp)gasp.scale.y=.001
     data.addEventListener('dispose',()=>skeleton.dispose())
     function detail(distance2:number){
       if(distance2>32)data.setDrawRange(count,low)
       else if(distance2<27)data.setDrawRange(0,count)
     }
-    return {mesh,look,left,right,lids,glance,spine,fingers,detail,jaw}
+    return {mesh,look,left,right,lids,glance,spine,fingers,detail,jaw,gasp}
   }
 }

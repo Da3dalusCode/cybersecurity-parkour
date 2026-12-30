@@ -1,4 +1,5 @@
 import type {Box, Point, Task} from '../game/types'
+import {EXEC_LIFT} from './liftLayout'
 
 export const ROBOT_HOME:Point=[69,0,10.3]
 export const EXEC_SPAWN: Point=[69,0,-1.6]
@@ -23,6 +24,8 @@ place('ceiling','prop',69,17.5,42,.09,47,6.25)
 for(const x of [47.91,90.09])place('city','wall',x,17.5,.18,6.25,47)
 place('wall','wall',69,41.09,42,6.25,.18)
 for(const [x,w] of [[57.5,19],[76.5,11],[88,4]])place('wall','wall',x,-6.09,w,6.25,.18)
+EXEC_BOXES.push(...EXEC_LIFT.boxes)
+for(const x of [69,84])place('threshold','floor',x,-6.09,4,.2,.18,-.2)
 for(const x of [59.52,78.48])place('partition','wall',x,21.5,.12,4.1,20)
 for(const x of [62.35,75.65])place('partition','wall',x,5,8.84,3.92,.14)
 for(const x of [64.55,73.45])place('woodWall','wall',x,13.7,6.84,4.72,.22)

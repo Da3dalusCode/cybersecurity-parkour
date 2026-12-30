@@ -2,6 +2,8 @@ import {Canvas, useFrame, useThree} from '@react-three/fiber'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {NoToneMapping, PCFSoftShadowMap, type PerspectiveCamera} from 'three'
 import BuildingScene from './content/BuildingScene'
+import {createSurgery} from './content/surgery'
+import {createCasino} from './content/casino'
 import {createDebug} from './character/debug'
 import {Engine} from './game/engine'
 import {bindCamera,clearInput} from './game/input'
@@ -11,12 +13,14 @@ import {createRushView,updateVaultCue} from './game/rushView'
 import {floorAt} from './content/building'
 import {prepareFloor} from './game/prepare'
 import {createLens} from './game/lens'
-import {state,patch,useSession} from './game/session'
+import {careSeconds,state,patch,useSession} from './game/session'
 
 function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   const gl=useThree(s=>s.gl)
   const size=useThree(s=>s.size)
   const game=useMemo(()=>new Engine(),[])
+  const surgery=useRef<ReturnType<typeof createSurgery>>()
+  const casino=useRef<ReturnType<typeof createCasino>>()
   const debug=useMemo(()=>createDebug(game.avatar.root,game.avatar.bones),[game])
   const props=useMemo(createMarkers,[])
   const ghost=useMemo(()=>createGhostView(game.avatar),[game])
@@ -43,12 +47,31 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     if(import.meta.env.DEV)Object.assign(window,{__game:game,__session:useSession})
     return ()=>{
       unsubscribe();off();clearInput()
+      surgery.current?.dispose()
+      surgery.current=undefined
+      casino.current?.dispose()
+      casino.current=undefined
       gl.domElement.removeEventListener('webglcontextlost',lost)
       props.dispose();debug.dispose();ghost.dispose();rush.dispose();game.dispose();lens.dispose()
       if(import.meta.env.DEV)Object.assign(window,{__game:undefined,__session:undefined})
     }
   },[gl,game,props,debug,ghost,rush,lens])
   useFrame(({scene,camera})=>{
+    const {phase,profile,shift}=state()
+    if(shift.casino&&(phase==='running'||phase==='paused')){
+      const shot=casino.current??=createCasino()
+      const {elapsed,spin,pocket,result}=shift.casino
+      shot.camera.aspect=size.width/size.height
+      shot.pose(elapsed,spin,pocket,result!=='house',profile.reduced)
+      lens.draw(shot.scene,shot.camera,quality==='low'?0:1,metrics.current.scale)
+      return
+    }
+    if(profile.foot===2&&shift.treatment&&(phase==='running'||phase==='paused')){
+      const shot=surgery.current??=createSurgery(game.avatar)
+      shot.pose(careSeconds(profile.foot)-shift.treatment/60,size.width/size.height,profile.reduced)
+      lens.draw(shot.scene,shot.camera,quality==='low'?0:1,metrics.current.scale)
+      return
+    }
     const floor=floorAt(game.avatar.root.position.x)
     if(!prepared.has(floor)){
       prepareFloor(gl,scene,camera as PerspectiveCamera,quality!=='low')
@@ -95,7 +118,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
       patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:m.scale,
         action:f.action,speed:Math.hypot(f.velocity.x,f.velocity.z),elapsed:game.clock,
         ghostTime:s.profile.ghost?game.ghost.time:undefined,
-        pickupTurn:game.pickupTurn,
+        pickupTurn:game.pickupTurn,casinoOffer:game.casinoOffer,
         caption:game.caption,performing:game.performing,meters:Math.round(Math.hypot(f.position.x-game.goal[0],f.position.z-game.goal[2])),
         remark:replay?game.tape.current?.remark:game.reactions.remarkAt(game.clock),message:game.message, replayTime:game.tape.time,duration:game.tape.duration,room:game.room}})
     }

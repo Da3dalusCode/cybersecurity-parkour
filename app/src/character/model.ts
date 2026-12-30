@@ -68,8 +68,7 @@ class BendDriver extends THREE.Bone {
   }
 }
 
-/** Each instance owns its skeleton, geometry and material resources. */
-export function createAndrew() {
+function makeRig() {
   const root = new THREE.Group();
   root.name = 'Andrew Gole';
   const bones: Record<string, THREE.Bone> = {};
@@ -92,6 +91,24 @@ export function createAndrew() {
       all.push(new BendDriver(bones[side + part]));
     }
   }
+  return {root,bones,landmarks,jaw,all};
+}
+
+/** The treatment shot shares the player's outfit, never the live pose. */
+export function seatedAndrew(avatar:Andrew) {
+  const {root,bones,jaw,all}=makeRig();
+  const mesh=avatar.mesh.clone(false);
+  root.add(mesh);
+  root.updateMatrixWorld(true);
+  const skeleton=new THREE.Skeleton(all);
+  mesh.bind(skeleton);
+  jaw.weights=mesh.morphTargetInfluences;
+  return {root,bones,dispose:()=>skeleton.dispose()};
+}
+
+/** Each instance owns its skeleton, geometry and material resources. */
+export function createAndrew() {
+  const {root,bones,landmarks,jaw,all}=makeRig();
   const tailor = new Tailor(all,pullover);
   addWardrobe(tailor);
   for (const side of sides) addHand(tailor, side, landmarks);

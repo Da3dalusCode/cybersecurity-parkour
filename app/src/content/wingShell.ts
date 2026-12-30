@@ -1,8 +1,8 @@
 import type { Group } from 'three'
 import type { Art } from './finishes'
 import type { SetBuilder } from './geometry'
-import { clock, courtyardMaterials, noticeboard, tree, whiteboard } from './architecture'
-import { WING_CEILING as ceiling } from './layout'
+import { clock, courtyardMaterials, groundLift, noticeboard, tree, whiteboard } from './architecture'
+import {WING_CEILING as ceiling,FREIGHT_SHAFT,FREIGHT_FACE,LIFT_REVEAL,OFFICE_SHAFT} from './layout'
 
 const half=Math.PI/2, graphite='#394047', steel='#8e9292'
 
@@ -17,18 +17,6 @@ export function vestibule(s: SetBuilder,art: Art) {
   s.block(6,4.219,.033,30,.022,.066,'#928376','trim')
   noticeboard(s.at(-6.103,2.493,.019),art,2.36)
   clock(s.at(-8.047,2.633,.048))
-  const panel=s.at(1.601,0,0)
-  panel.block(0,2.057,.004,3.758,4.114,.029,'#876c58','trim')
-  for(let j=-12;j<=12;j++){
-    panel.block(j*.15,2.057,.038,.121,4.114,.046,
-      ['#cba17c','#ba9572','#c29972','#b98d68'][(j+12)%4],'trim')
-  }
-  const screen=panel.at(0,2.209,.09)
-  screen.bevel(0,0,0,2.089,.856,.061,.023,graphite,'trim')
-  screen.label(0,0,.032,2.023,.787,art.signs.timetable)
-  screen.block(.943,-.41,.032,.038,.007,.004,'#9ad994','light')
-  for(const side of [-1,1])panel.block(side*1.86,2.055,.069,.059,4.112,.025,'#b5996d','trim')
-
   const safety=s.at(9.998,1.305,.023)
   safety.block(0,0,0,.492,.866,.049,'#a6a39d','trim')
   safety.block(0,0,.029,.438,.81,.013,'#61584e','trim')
@@ -66,7 +54,7 @@ function outside(m: SetBuilder,scene: Group,art: Art, east:boolean) {
     const y=.967+.621*Math.cos(seed)
     tree(vista.at(3.697*(j-3),y,-7.84-.882*Math.sin(seed)),seed,y)
   }
-  scene.add(vista.finish(east?'Training courtyard':'Service courtyard',courtyardMaterials(art)))
+  scene.add(vista.finish(east?'Staging courtyard':'Service courtyard',courtyardMaterials(art)))
 }
 
 export function windows(m: SetBuilder, scene: Group, art: Art, east:boolean) {
@@ -128,32 +116,82 @@ export function rearWall(m:SetBuilder,art:Art,w:number){
   }
   if(w>10){
     directory(m.at(9.75,4.88,.098),art,'LOADING  BAY',2.66)
-    directory(m.at(-9.65,4.99,.098),art,'AV  EQUIPMENT',2.37)
+    directory(m.at(-9.65,4.99,.098),art,'RACK ASSEMBLY',2.37)
   }
 }
 
-export function acousticWall(m: SetBuilder,art: Art) {
-  m.block(0,ceiling*.5,0,.137,ceiling,7.8,'#8e7866','trim')
-  const hall=m.at(-.072,0,0,-half)
-  hall.block(0,2.211,0,7.779,4.422,.007,'#527273','trim')
-  hall.block(0,.073,.023,7.795,.146,.031,graphite,'trim')
-  hall.block(0,3.984,.02,7.81,.112,.081,'#b9aa90','trim')
-  directory(hall.at(-1.84,3.363,.032),art,'lift',1.737)
-  directory(hall.at(1.117,1.69,.026),art,'RECYCLING',1.684)
-  hall.label(2.852,1.716,.014,.571,.732,art.signs.poster)
-  const side=m.at(.083,0,0,half)
-  for(let i=0;i<47;i++) {
-    const x=(i-23)*.165
-    side.block(x,3.157,0,.124,4.729,.036,i%3 ? '#b68862' : '#ad8259','oak')
+// The two shafts run from the warehouse floor up to the high bay ceiling.
+const ink='#273e4b',amber='#ffad36'
+function shaft(s:SetBuilder,width:number,depth:number){
+  s.block(0,ceiling/2,0,width,ceiling,depth,'#617782','trim')
+  for(const side of [-1,1]){
+    const wall=s.at(side*width/2,0,0,side*half)
+    const panel=depth/3
+    for(let j=-1;j<=1;j++){
+      const leaf=wall.at(j*panel,0,.006)
+      leaf.block(0,2.972,0,panel-.017,4.946,.019,j?'#516a76':'#597582','trim')
+      for(const y of [1.544,4.082])leaf.block(0,y,.01,panel-.033,.029,.016,ink,'trim')
+    }
+    for(const end of [-1,1])wall.block(end*(depth/2-.054),ceiling/2,.016,.108,ceiling,.062,ink,'trim')
+    wall.block(0,.181,.032,depth,.362,.066,ink,'trim')
+    wall.block(0,1.13,.023,depth-.215,.112,.043,amber,'trim')
+    wall.block(0,4.74,.026,depth-.123,.566,.038,ink,'trim')
+    for(let k=-3;k<=3;k++)wall.block(0,4.74+k*.073,.048,depth-.202,.034,.021,'#7f8e92','trim')
   }
-  for(let i=0;i<4;i++)side.block((i-1.5)*1.79,4.61,.048,1.573,.758,.072,'#78736e','fabric')
-  whiteboard(side.at(.118,2.381,.061),art)
-  clock(side.at(-2.61,3.116,.085))
+}
+
+export function liftCores(s:SetBuilder,art:Art){
+  const freight=FREIGHT_SHAFT,office=OFFICE_SHAFT
+  shaft(s.at(office.x,0,office.z,Math.PI),office.w,office.d)
+  // The office doors are on the opposite side. Fit the outbound schedule
+  // to the back of that shaft, keeping the passageways on both sides open.
+  const notice=s.at(office.x,0,office.z+office.d/2)
+  notice.block(0,.173,.014,office.w,.346,.044,graphite,'trim')
+  notice.block(0,1.13,.014,office.w-.224,.112,.044,amber,'trim')
+  notice.block(0,3.688,.013,office.w,.074,.033,ink,'trim')
+  for(const dx of [-1,1]){
+    notice.block(dx*1.863,ceiling/2,.018,.11,ceiling,.055,ink,'trim')
+    notice.block(dx*1.863,.6,.049,.11,1.2,.052,amber,'trim')
+  }
+  notice.bevel(0,2.254,.035,2.371,.938,.07,.023,graphite,'trim')
+  notice.label(0,2.254,.072,2.308,.877,art.signs.timetable)
+  notice.block(0,3.518,.106,2.477,.083,.242,ink,'trim')
+  notice.block(0,3.473,.173,2.3,.015,.089,'#fff1ce','light')
+
+  shaft(s.at(freight.x,0,freight.z,-half),freight.d,freight.w)
+  const door=s.at(FREIGHT_FACE,0,freight.z,-half)
+  groundLift(door,art,amber)
+  for(const side of [-1,1]){
+    door.block(side*(freight.d/2-.04),ceiling/2,LIFT_REVEAL+.016,.084,ceiling,.047,graphite,'trim')
+    door.block(side*(freight.d/2-.04),.6,LIFT_REVEAL+.033,.082,1.2,.045,amber,'trim')
+    for(const y of [.42,.61,.8])door.block(side*.535,y,.073,.992,.059,.013,'#767e7d','trim')
+  }
+  const front=door.at(0,0,LIFT_REVEAL)
+  directory(front.at(0,3.623,.026),art,'lift',2.346)
+  for(const y of [4.159,5.456])front.block(0,y,.018,freight.d,.057,.041,steel,'trim')
+  for(const side of [-1,1])front.block(side*1.466,4.809,.013,.081,1.26,.038,steel,'trim')
+  const landing=s.at(freight.x,0,freight.z-freight.d/2,Math.PI)
+  directory(landing.at(0,2.788,.035),art,'ELEVATOR  →',2.372)
+  const rear=s.at(freight.x+freight.w/2,0,freight.z,half)
+  rear.block(0,1.13,.017,freight.d-.017,.112,.04,amber,'trim')
+  rear.block(0,3.818,.018,freight.d,.061,.042,ink,'trim')
+  whiteboard(rear.at(0,2.442,.044),art)
+  clock(rear.at(0,4.439,.045))
+}
+
+export function acousticWall(m:SetBuilder,art:Art,width:number) {
+  m.block(0,ceiling/2,0,.137,ceiling,width,'#71888e','trim')
+  const hall=m.at(-.072,0,0,-half)
+  hall.block(0,.073,.023,width,.146,.031,graphite,'trim')
+  hall.block(0,3.984,.02,width,.112,.081,'#b9aa90','trim')
+  directory(hall.at(-.64,1.69,.026),art,'RECYCLING',1.684)
+  hall.label(.852,1.716,.014,.571,.732,art.signs.poster)
+  const side=m.at(.083,0,0,half)
+  for(let i=0;i<22;i++)side.block((i-10.5)*.165,3.157,0,.124,4.729,.036,i%3?'#6e828a':'#81969b','trim')
 }
 
 export function rigging(s: SetBuilder,art: Art) {
-  // Exposed ventilation in shipping, suspended timber baffles in the lobby,
-  // and a short-throw projector over the unobstructed center of the lecture hall.
+  // Exposed ventilation, overhead trusses and staging area work lights.
   for(const x of [-7.191,-2.741]) {
     const duct=s.at(x,5.031,33.491,0,half)
     duct.can(0,0,0,.192,16.744,'#adb3b3',1,12,'trim')
@@ -170,10 +208,13 @@ export function rigging(s: SetBuilder,art: Art) {
     for(const x of [-6.612,-3.053])s.block(x,5.016,z,.017,.584,.017,graphite,'trim')
   }
   for(let j=0;j<15;j++) {
-    s.block(-.128+.637*j,5.113,23.212,.139,.367,9.734,'#ad835e','trim')
+    const x=-.128+.637*j
+    const start=x<OFFICE_SHAFT.x+OFFICE_SHAFT.w/2?OFFICE_SHAFT.z+OFFICE_SHAFT.d/2:18.345
+    s.block(x,5.113,(start+28.079)/2,.139,.367,28.079-start,'#64737c','trim')
   }
   for(const z of [19.408,22.51,26.981]){
-    s.block(4.338,5.361,z,9.668,.152,.097,graphite,'trim')
+    const start=z<OFFICE_SHAFT.z+OFFICE_SHAFT.d/2?OFFICE_SHAFT.x+OFFICE_SHAFT.w/2:-.496
+    s.block((start+9.172)/2,5.361,z,9.172-start,.152,.097,graphite,'trim')
   }
   for(const x of [2.608,5.445,8.473]){
     const pendant=s.at(x,4.247,27.896)
@@ -181,21 +222,21 @@ export function rigging(s: SetBuilder,art: Art) {
     pendant.can(0,.127,0,.337,.243,'#426366',.55,16,'trim')
     pendant.can(0,.007,0,.311,.018,'#fff3d1',1,16,'light')
   }
-  const projector=s.at(16.496,4.941,23.741,Math.PI)
-  projector.can(0,.342,0,.047,.731,graphite,1,10,'trim')
-  projector.bevel(0,0,0,.734,.215,.451,.04,'#ece9e2','trim')
-  projector.at(.221,0,.218,0,half).can(0,0,0,.087,.079,graphite,1,16,'trim')
-  projector.at(.221,0,.262,0,half).can(0,0,0,.065,.012,'#e6f2ff',1,16,'light')
-  for(let j=0;j<7;j++)projector.block(-.108,j*.018-.054,.228,.309,.009,.009,graphite,'trim')
+  const sign=s.at(16.51,4.601,37.94,Math.PI)
+  directory(sign,art,'NETWORK TEST',2.999)
+  for(const side of [-1,1])sign.block(side*1.09,.628,0,.039,.738,.04,graphite,'trim')
   for(let j=0;j<6;j++){
-    const panel=s.at(16.026,5.347,20.473+j*3.361)
-    panel.block(0,0,0,9.91,.142,.159,'#877c72','trim')
-    panel.block(0,-.059,0,8.664,.056,.113,'#fff7e9','light')
+    const z=20.473+j*3.361
+    const left=Math.abs(z-FREIGHT_SHAFT.z)<FREIGHT_SHAFT.d/2?FREIGHT_SHAFT.x+FREIGHT_SHAFT.w/2:11.071
+    const width=20.981-left
+    const panel=s.at(left+width/2,5.347,z)
+    panel.block(0,0,0,width,.142,.159,'#877c72','trim')
+    panel.block(0,-.059,0,width-1.246,.056,.113,'#fff7e9','light')
   }
   const board=s.at(5.79,4.108,25.67,Math.PI)
   board.block(0,0,0,4.834,.519,.092,'#4b4d4e','trim')
   for(const x of [-1.974,1.974])board.block(x,.844,0,.024,1.398,.024,graphite,'trim')
-  for(const [i,label] of ['←  TRAINING','lifts','SHIPPING  →'].entries()) {
+  for(const [i,label] of ['←  STAGING','lifts','SHIPPING  →'].entries()) {
     board.label((i-1)*1.586,0,.048,1.561,.403,art.signs[label])
   }
 }

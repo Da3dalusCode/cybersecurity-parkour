@@ -62,6 +62,9 @@ test('the memo stays in both hands and the phone and pencil stay on their proper
     assert.equal(arm(caller,'right forearm'),0)
     assert.ok(Math.abs(arm(writer,'left forearm'))<.1)
     if(frame===18)assert.ok(arm(reader,'memo')<-.3)
+    if(frame===18)for(const actor of [reader,typist,caller,writer,coffee]){
+      assert.ok(actor.getObjectByName('gasp')!.scale.y>.7)
+    }
     if(frame===34){
       assert.ok(arm(typist,'relbow')<-.55 && arm(typist,'lelbow')<-.55)
       assert.ok(arm(caller,'left forearm')<-.7)
@@ -70,4 +73,5 @@ test('the memo stays in both hands and the phone and pencil stay on their proper
   }
   assert.ok(Math.abs(arm(typist,'relbow'))<.01)
   assert.ok(Math.abs(arm(caller,'left forearm'))<.01)
+  assert.ok(caller.getObjectByName('gasp')!.scale.y<.01)
 })

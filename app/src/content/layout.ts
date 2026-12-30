@@ -8,18 +8,18 @@ export const DAIS = .64
 export const WING_CEILING = 5.6
 export const WING_SPAWN: Point = [6.25,0,17.1]
 export const WING_TASKS: Task[] = [
-  { title:'Grab a visitor badge',room:'Reception',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
-    hint:'Sprint over the reception counter.',camera:[9.44,3.56,19.32] },
-  { title:'Check the projector',room:'Training room',point:[16.5,.64,23.2],radius:1.24, fixtures:['lectern','presentation'],
-    hint:'Take the steps into the training room.',camera:[19.88,4.46,19.92] },
-  { title:'Start the recording',room:'AV balcony',point:[16.5,1.28,35.5],radius:1.24, fixtures:['studio'],
-    hint:'Vault the desk and slide under the AV stand.',camera:[20.08,5.05,35.71] },
-  { title:'Scan a shipment',room:'Shipping',point:[-6.5,0,35.5],via:[[-6.5,0,46]],radius:1.24, fixtures:['scan'],
-    hint:'Carry the label through the loading door to the scanner.',camera:[-7.84,4.24,39.92] },
+  { title:'Pick up a dock pass',room:'Warehouse',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
+    done:'Dock pass issued',hint:'Vault the dispatch counter or go around.',camera:[9.44,3.56,19.32] },
+  { title:'Start the PC rollout',room:'IT staging',point:[16.5,.64,23.2],radius:1.24, fixtures:['lectern','presentation'],
+    done:'Imaging client PCs',hint:'Take the steps to the staging benches.',camera:[19.88,4.46,19.92] },
+  { title:'Test the switches',room:'Network test',point:[16.5,1.28,35.5],radius:1.24, fixtures:['studio'],
+    done:'All ports online',hint:'Vault the crates and slide under the roller bench.',camera:[20.08,5.05,35.71] },
+  { title:'Scan the shipment',room:'Shipping',point:[-6.5,0,35.5],via:[[-6.5,0,46]],radius:1.24, fixtures:['scan'],
+    done:'Shipment scanned',hint:'Carry the label through the loading door to the scanner.',camera:[-7.84,4.24,39.92] },
   { title:'Collect the manifest',room:'Receiving',point:[-6.5,0,23.2],radius:1.24, fixtures:['manifest'],
-    hint:'Slide under the bench or run along the wall.',camera:[-8.56,4.29,21.81] },
-  { title:'Return to reception',room:'Reception',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
-    hint:'Chain the two vaults on the way back.',camera:[6.12,3.82,26.56] },
+    done:'Manifest in hand',hint:'Slide under the sorting bench or run along the wall.',camera:[-8.56,4.29,21.81] },
+  { title:'Confirm dispatch',room:'Warehouse',point:[6.25,0,23.2],radius:1.24, fixtures:['reception'],
+    done:'Order dispatched',hint:'Chain the two vaults back to dispatch.',camera:[6.12,3.82,26.56] },
 ]
 export const TASKS: Task[] = [
   {
@@ -199,7 +199,7 @@ box('ctoSeat','obstacle',-8.13,0,15.722,.823,.946,.822)
 plant(-4.779,17.325)
 plant(-4.791,10.273)
 
-// The South Wing shares its collision inventory with the original office.
+// The warehouse shares its collision inventory with the original office.
 // All three doorways are usable in either direction, including in free roam.
 export const WING_START = BOXES.length
 export const WING_ENTRIES = [[-3.65,-.35],[3.55,8.95],[11,14.25]] as const
@@ -221,14 +221,23 @@ function parcel(x: number,z: number,height: number,width=.74,depth=.66,y=0) {
   box('parcel','obstacle',x,y,z,width,height,depth)
 }
 
-// Public lobby. One axis runs through reception to the training hall, the
-// other connects the original office to the lounge and the staff terrace.
+// Warehouse entrance. The dispatch counter and staging area share the
+// original office collision IDs for consistent replay and vaulting.
 box('reception','desk',6.25,0,20.6,3.52,.94,.876)
 box('guestBook','desk',-2.5,0,23.2,.866,.799,2.03)
 box('bench','desk',2,0,23.2,.809,.719,2.37)
-box('sofa','obstacle',1.58,0,18.94,2.82,.83,.96)
-box('sideTable','obstacle',1.58,0,20.5,1.58,.46,.68)
-plant(3.328,18.67)
+// The office doors face north. The shaft behind them fills the pier
+// between the office aisles and continues up through the Warehouse ceiling.
+export const OFFICE_SHAFT=box('officeShaft','wall',1.6,0,19.61,3.84,WING_CEILING,2.94)
+export const OFFICE_DOOR={x:1.36,z:18}
+export const LIFT_REVEAL=.38, LIFT_OPENING=2.38, LIFT_HEADER=2.96
+for(const side of [-1,1]){
+  // The legacy landing is slightly off centre between two open aisles.
+  const edge=OFFICE_SHAFT.x+side*OFFICE_SHAFT.w/2
+  const jamb=OFFICE_DOOR.x+side*LIFT_OPENING/2
+  box('liftJamb','wall',(edge+jamb)/2,0,OFFICE_DOOR.z-LIFT_REVEAL/2,Math.abs(edge-jamb),CEILING,LIFT_REVEAL)
+}
+box('liftHeader','wall',OFFICE_DOOR.x,LIFT_HEADER,OFFICE_DOOR.z-LIFT_REVEAL/2,LIFT_OPENING,CEILING-LIFT_HEADER,LIFT_REVEAL)
 plant(9.345,18.941)
 box('supply','prop',-6.55,0,18.64,3.33,1.575,.756)
 box('manifest','desk',-8.43,0,23.2,.946,.986,2.36)
@@ -240,25 +249,37 @@ box('island','desk',.71,0,28.26,1.153,.886,3.24)
 box('bistro','prop',1.114,0,31.824,4.758,1.015,.748)
 plant(7.98,25.736)
 plant(7.947,31.975)
-for(const z of [29.55,30.05,30.55]) box('returnBin','obstacle',10.708,0,z,.405,.742,.468)
+for(const z of [30.12,30.62,31.12]) box('returnBin','obstacle',10.708,0,z,.405,.742,.468)
 
-// Training hall. The four tiers have an open center aisle, a chair row on
-// each side, and a recording balcony with a ramp out to the dispatch floor.
+// IT staging. The four tiers have an open center aisle, a chair row on
+// each side, and a network test bench with a ramp out to the dispatch floor.
 partition('trainingGlass',11,18,21.1)
-partition('trainingWall',11,25.3,33.1)
+// The freight car occupies the first bay behind the closed sliding doors.
+// Model the deep jambs and lintel separately so the threshold is walkable.
+export const FREIGHT_SHAFT=box('freightShaft','wall',12.39,0,27.36,2.92,WING_CEILING,4.12)
+export const FREIGHT_FACE=FREIGHT_SHAFT.x-FREIGHT_SHAFT.w/2
+const end=FREIGHT_SHAFT.z+FREIGHT_SHAFT.d/2
+const jamb=(FREIGHT_SHAFT.d-LIFT_OPENING)/2
+for(const side of [-1,1])box('liftJamb','wall',FREIGHT_FACE-LIFT_REVEAL/2,0,
+  FREIGHT_SHAFT.z+side*(LIFT_OPENING+jamb)/2,LIFT_REVEAL,WING_CEILING,jamb)
+box('liftHeader','wall',FREIGHT_FACE-LIFT_REVEAL/2,LIFT_HEADER,FREIGHT_SHAFT.z,LIFT_REVEAL,WING_CEILING-LIFT_HEADER,LIFT_OPENING)
+partition('trainingWall',11,end,33.1)
 partition('trainingGlass',11,37.9,42)
 for(let i=0;i<4;i++) box('wingStep','stair',9.6+i*.4,0,23.2,.4,(i+1)*.16,4.2)
 box('tier','floor',16,0,21.25,10,.64,6.5)
-for(const [a,b,h] of [[24.5,28.1,.8],[28.1,32.1,.96],[32.1,33.1,1.12],[33.1,42,1.28]]) {
-  box('tier','stair',16,0,(a+b)/2,10,h,b-a)
+const rear=FREIGHT_SHAFT.x+FREIGHT_SHAFT.w/2
+for(const [a,b,h,left] of [[24.5,25.3,.8,11],[25.3,28.1,.8,rear],[28.1,end,.96,rear],
+  [end,32.1,.96,11],[32.1,33.1,1.12,11],[33.1,42,1.28,11]]) {
+  box('tier','stair',(left+21)/2,0,(a+b)/2,21-left,h,b-a)
 }
 box('presentation','prop',16.744,.64,18.254,4.62,2.805,.421)
 box('lectern','desk',16.49,.64,20.909,1.464,.967,.748)
 box('trainingDesk','desk',16.5,.8,26.2,2.502,.78,.85)
 standing(16.5,.96,30.8)
-export const ATTENDEES = [[12.72,.8,26.683,7],[19.90,.96,30.557,9]] as const
-for(const [z,y] of [[25.964,.8],[29.838,.96]]) {
-  for(const [center,width] of [[13.3,3.16],[19.32,2.44]]) {
+// Move the entire near bench, including the technician, to the window bay.
+export const ATTENDEES = [[12.72,.64,20.899,7],[19.90,.96,30.557,9]] as const
+for(const [center,width] of [[13.3,3.16],[19.32,2.44]]) {
+  for(const [z,y] of [center<16?[20.18,.64]:[25.964,.8],[29.838,.96]]) {
     box('rowDesk','desk',center,y,z,width,.76,.678)
     for(const delta of [-.58,.58]) {
       const occupied=ATTENDEES.some(([px,py])=>Math.abs(px-center-delta)<.01 && Math.abs(py-y)<.01)

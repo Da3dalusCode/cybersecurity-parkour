@@ -1,6 +1,7 @@
 import {useEffect, useRef, type PointerEvent} from 'react'
 import {Icon} from './Icons'
 import {TurnSign} from './TurnSign'
+import {Casino,Invitation} from './Casino'
 import {EXTRA_SECONDS,PERFECT_NEAR,PERFECT_FAR,VAULT_RANGE} from './game/rush'
 import {levelOf,timeText,MEMOS,ASSIGNMENTS,COFFEE_SECONDS} from './game/shift'
 import {FADI_CALL,fadiLine} from './content/fadiCall'
@@ -14,7 +15,7 @@ import {lift,press,steer} from './game/input'
 function Mobile(){
   const knob=useRef<HTMLDivElement>(null)
   // Unmounting captured controls for a phone call can swallow pointer-up.
-  useEffect(()=>()=>{steer(0,0);lift('KeyC');lift('KeyZ');lift('Space')},[])
+  useEffect(()=>()=>{steer(0,0);lift('KeyC');lift('KeyR');lift('Space')},[])
   function move(e:PointerEvent<HTMLDivElement>){
     if(!e.currentTarget.hasPointerCapture(e.pointerId))return
     const r=e.currentTarget.getBoundingClientRect()
@@ -31,8 +32,8 @@ function Mobile(){
       <button aria-label="Recenter" onPointerDown={e=>{if(e.button===0)request('center')}}
         onClick={e=>{if(e.detail===0)request('center')}}><Icon name="reset"/></button>
       <button aria-label="Yell" onClick={()=>request('yell')}><Icon name="sound"/></button>
-      <button className="roll-btn" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press('KeyZ')}}
-        onLostPointerCapture={()=>lift('KeyZ')}><Icon name="roll"/>Roll</button>
+      <button className="roll-btn" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press('KeyR')}}
+        onLostPointerCapture={()=>lift('KeyR')}><Icon name="roll"/>Roll</button>
       {['KeyC','Space'].map((key,i)=><button key={key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press(key)}}
         onLostPointerCapture={()=>lift(key)}><Icon name={i?'jump':'slide'}/>{i?'Jump':'Slide'}</button>)}
     </div>
@@ -105,16 +106,15 @@ function RushMeter(){
 function ShiftHUD(){
   const {shift:r,profile,stats:h,touch,area,opponent}=useSession()
   const stamps=r.config.route.length
-  const mark=r.elapsed-r.lastStamp<1
+  const mark=r.elapsed-r.lastStamp<1&&!!r.splits[r.stop-1]
   const atStart=!r.started
-  const manual=!profile.assists&&!profile.autoVault
   const trick=r.chain>0&&r.elapsed-r.lastTrick<1.25
   const urgent=r.robot&&r.stopped
   const prompt=touch?'Push the stick to sprint':<><kbd>Shift</kbd> + <kbd>W</kbd> Sprint</>
   const brief=r.overtime?'Overtime · Grab memos for +1s each.':r.cytek?'Take Fadi’s call at reception.':
     r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===10?'Hold '+(touch?'Slide':'C')+' on landing to roll.':area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
-    r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the reception desk.':r.robot?'Check on Sam’s prototype.':
-    r.finale?'Rebalance the clusters.':r.roof?'Vault the picnic tables.':manual?'Tap '+(touch?'Jump':'Space')+' at each desk. Aim for gold.':'Run at a desk to vault it.'
+    r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the dispatch counter.':r.robot?'Check on Sam’s prototype.':
+    r.finale?'Rebalance the clusters.':r.roof?'Vault the picnic tables.':'Tap '+(touch?'Jump':'Space')+' at each desk. Aim for gold.'
   if(r.cutaway>0)return <div className={r.cytek?'cut call':'cut'}>
     <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b>{r.cytek&&<small>President · Xceltek</small>}</div>
     <div className="caption">{r.cytek?fadiLine(FADI_CALL-r.cutaway):SAM_LINE}</div>
@@ -131,7 +131,7 @@ function ShiftHUD(){
     </div>:<div className="note">
       <div><span>{r.waypoint?'Library route':r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
       <strong>{r.waypoint?['Take the stairs','Grab the memo','Roll on landing'][r.detour]:urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
-      <i>{Array.from({length:stamps},(_,i)=><span key={i} className={i<r.stop?'done':i===r.stop?'active':''}/>)}</i>
+      <i>{Array.from({length:stamps},(_,i)=><span key={i} className={i<r.stop?r.splits[i]?'done':'skipped':i===r.stop?'active':''}/>)}</i>
     </div>}
     <div className="scoreboard">
       <div><span className={r.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.timer)}</span>
@@ -145,25 +145,29 @@ function ShiftHUD(){
       </button>}
     </div>
     {opponent&&<bdi id="rival-tag" hidden>#{opponent.rank} {opponent.name}</bdi>}
-    {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down"><TurnSign/><span>{h.meters} m</span><Icon name="pin"/></div>}
+    {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down" data-control={touch?'Tap':'G'}>
+      <TurnSign/><span>{h.meters} m</span><Icon name="pin"/>
+      {touch&&<button aria-label="Face goal" onClick={()=>request('center')}/>}
+    </div>}
     {r.chain>0 && <div className="chain"><strong key={r.moves}>×{r.chain}</strong>
       <span>{trick?r.lastStunt:'Chain'}{trick&&<b> +{r.stuntPoints}</b>}<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
-    {r.elapsed<r.until && r.toast!==r.lastStunt && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus}</b>}</div>}
+    {h.casinoOffer&&!r.wager&&!r.declined?<Invitation/>:
+      r.elapsed<r.until && r.toast!==r.lastStunt && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus.toLocaleString()}</b>}</div>}
     {!atStart&&!urgent&&<RushMeter/>}
-    {manual&&<div id="vault-cue" hidden>
+    <div id="vault-cue" hidden>
       <strong>{touch?'Tap Jump':<><kbd>Space</kbd> Vault</>}</strong>
       <i><b style={{left:(1-PERFECT_FAR/VAULT_RANGE)*100+'%',width:(PERFECT_FAR-PERFECT_NEAR)/VAULT_RANGE*100+'%'}}/></i>
-    </div>}
+    </div>
     {r.robot&&r.stop===1&&r.elapsed-r.lastStamp<SAM_CALL&&profile.reduced?<div className="stamp panic">SAM &nbsp; “{SAM_LINE}”</div>:
-      mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done
+      mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>Stop {r.stop} complete
         {r.splitDelta!==undefined&&<span>{r.splitDelta>0?'+':''}{r.splitDelta.toFixed(1)}s vs best</span>}</div>}
     {atStart ? <div className="keys">
       <span>{prompt}</span>
       <span>{brief}</span>
-      {!profile.assists&&<span className="aim">{touch?'Swipe to turn':<>{profile.mouse?'Mouse':'Drag'} to turn <kbd>G</kbd> Face goal</>}</span>}
-      {!touch&&<span className="roll-tip"><kbd>Z</kbd> Roll</span>}
+      <span className="aim">{touch?'Swipe to turn':<>{profile.mouse?'Mouse':'Drag'} to turn <kbd>G</kbd> Face goal</>}</span>
+      {!touch&&<span className="roll-tip"><kbd>R</kbd> Roll</span>}
       {!r.roam&&<span className="bonus"><Icon name="star"/> {ASSIGNMENTS[r.id]} · 500 pts</span>}
-    </div>:h.message && <div className="coach" key={h.message}>{h.message}</div>}
+    </div>:!h.casinoOffer&&h.message && <div className="coach" key={h.message}>{h.message}</div>}
   </>
 }
 function Migration(){
@@ -226,9 +230,12 @@ function Injury(){
 }
 export function HUD(){
   const s=useSession()
+  if(s.phase==='running'&&s.shift.casino)return <Casino/>
   if(s.phase==='running'&&s.shift.hurt)return <Injury/>
   if(s.phase==='running'&&s.shift.treatment)return <div className="hud">
-    <div className="treatment" role="status"><b>{s.profile.foot===2?'Out of surgery':'Doctor’s orders'}</b>
+    <div className={'treatment'+(s.profile.foot===2?' surgery':'')} role="status">
+      <b>{s.profile.foot!==2?'Doctor’s orders':s.profile.reduced?'Surgery':s.shift.treatment>345?'Medics on the way':
+        s.shift.treatment>100?'Wrapping the foot':'Cleared for takeoff'}</b>
       <span>Off your feet · {(s.shift.treatment/60).toFixed(1)}s</span>
       <progress max={careSeconds(s.profile.foot)*60} value={s.shift.treatment}/>
     </div>

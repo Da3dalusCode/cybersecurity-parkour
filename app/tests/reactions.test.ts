@@ -3,6 +3,27 @@ import assert from 'node:assert/strict'
 import {Reactions} from '../src/game/reactions'
 import {reactionTrack} from '../src/content/staffReactions'
 import {CYTEK_SEATS} from '../src/content/cytekLayout'
+import {OFFICE_SEATS} from '../src/content/officeSeats'
+
+test('the visible pair beside the first landing is startled before the runner passes them',()=>{
+  const r=new Reactions(),p={x:0,y:0,z:9.65}
+  r.trigger('vault',p,1,{x:0,y:0,z:-6.8})
+  const seats=OFFICE_SEATS.filter(s=>s.id<6)
+  const tracks=seats.map(s=>reactionTrack(s,seats))
+  const poses=tracks.map(track=>track(0,1.24,r.latest))
+  const marked=seats.filter((_,i)=>poses[i]?.mark)
+  assert.deepEqual(marked.map(s=>s.id),[2,3])
+  for(const seat of marked){
+    const pose=poses[seats.indexOf(seat)]!
+    assert.ok(pose.gasp>.7&&pose.jolt>.7&&pose.raise>.7)
+  }
+  r.trigger('vault',{...p,z:4.94},1.6,{x:0,y:0,z:-6.8})
+  assert.deepEqual(seats.filter((_,i)=>tracks[i](0,1.78,r.latest)?.mark).map(s=>s.id),[4,5])
+  const still=tracks[4](0,1.79,r.latest,true)!
+  assert.equal(still.mark,1)
+  assert.equal(still.raise+still.gasp+still.lean,0)
+  assert.equal(tracks[4](0,2.7,r.latest)?.mark,0)
+})
 
 test('footsteps and empty rooms stay quiet, witnesses notice stunts and calm down',()=>{
   const r=new Reactions(),p={x:0,y:0,z:9}

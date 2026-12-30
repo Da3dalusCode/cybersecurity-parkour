@@ -6,17 +6,18 @@ import { Engine, DT } from '../src/game/engine'
 import { checkRun } from '../../scores/replay'
 import { FADI_CALL } from '../src/content/fadiCall'
 import { SAM_CALL } from '../src/game/robotRoute'
-import { clearInput, press, lift } from '../src/game/input'
+import { clearInput, press, lift, steer } from '../src/game/input'
 import { TRIALS } from '../src/game/lab'
 import { configure, home, patch, request, start, state } from '../src/game/session'
 import { Shift, SHIFTS, nextShift } from '../src/game/shift'
 import {floorAt} from '../src/content/building'
 import type { Action } from '../src/game/types'
+import {drive,aim,vaultKey} from './manual'
 
 // Use the normal keyboard latch, frame accumulator, follow camera and live
 // skinned player. The browser host supplies a camera and marks the scene ready.
 function play(id: number, lab: boolean, check: (game: Engine, tick: () => void, camera:PerspectiveCamera) => void) {
-  configure({ sound: false, assists: true })
+  configure({ sound: false })
   start(id, lab)
   assert.equal(state().phase, 'loading', 'shift ' + id + ' must actually be unlocked')
   const game = new Engine()
@@ -78,11 +79,9 @@ test('following the visible prompts clears both laps with a fresh jump at each t
     press('KeyW')
     press('ShiftLeft')
     for(let t=0;t<5400&&!game.shift.outcome;t++){
-      // Model the text refresh at roughly 13 Hz, without using world coordinates.
-      if(t%5===0) {
-        setKey('Space',game.message.startsWith('Hold Space'))
-        setKey('KeyC',game.message.startsWith('C now')||game.message.startsWith('C to slide'))
-      }
+      // Read action prompts at 12 Hz, with continuous aim between prompts.
+      if(t%5===0)drive(game,{smooth:true})
+      else aim(game,true)
       tick()
       track()
     }
@@ -92,7 +91,28 @@ test('following the visible prompts clears both laps with a fresh jump at each t
   })
 })
 
-test('sprint alone stalls and timed controls finish all three original shifts', () => {
+test('holding forward at a sprint stops at the first obstacle on keys and on the stick',()=>{
+  for(const id of [0,1,2])for(const stick of [false,true])play(id,false,(game,tick)=>{
+    const yaw=game.chase.yaw
+    if(stick)steer(0,-1)
+    else{press('KeyW');press('ShiftLeft')}
+    let stuck=0
+    for(let i=0;i<240&&stuck<80;i++){
+      tick()
+      stuck=game.frame.action==='idle'?stuck+1:0
+    }
+    assert.equal(stuck,80)
+    assert.equal(game.shift.stop,0)
+    assert.equal(game.shift.moves,0)
+    assert.equal(game.shift.outcome,null)
+    assert.equal(game.chase.yaw,yaw)
+    const {x,z}=game.frame.position
+    if(id===1)assert.ok(x>4&&x<4.4,'standing desk')
+    else assert.ok(z>8&&z<9,'first desk')
+  })
+})
+
+test('vaults alone stall at the first slide or jump and timed controls finish all three original shifts', () => {
   for (let id = 0; id < 3; id++) {
     const route = SHIFTS[id]
     play(id, false, (game, tick) => {
@@ -100,6 +120,8 @@ test('sprint alone stalls and timed controls finish all three original shifts', 
       press('ShiftLeft')
       let stuck = 0
       for (let i = 0; i < 15 / DT && stuck < 80; i++) {
+        aim(game)
+        vaultKey(game)
         tick()
         stuck = game.frame.action === 'idle' ? stuck + 1 : 0
       }
@@ -127,7 +149,8 @@ test('sprint alone stalls and timed controls finish all three original shifts', 
         // Vary takeoff and duck timing between laps, using visible landmarks.
         const jumpAt = id === 0 ? 2.85 : shift.stop < 4 ? 4.15 : 4.65
         const slideAt = id === 0 ? 9.4 : shift.stop < 4 ? 7.5 : 6.45
-        setKey('Space', goal>=40 ? game.message.startsWith('Hold Space') : reverse ? goal === 1 && z < 11.7 && z > 8.1
+        aim(game)
+        vaultKey(game, goal>=40 ? game.message.startsWith('Hold Space') : reverse ? goal === 1 && z < 11.7 && z > 8.1
           : goal === 2 && z > jumpAt && z < 7.35)
         setKey('KeyC', goal>=40 ? game.message.startsWith('C now') : reverse
           ? (goal === 2 && x > 2.6 && x < 6.4) || (goal === 1 && z < 7.9 && z > 5.2)
@@ -186,14 +209,14 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
     let requested=0,braking=0,alarm=0,carriedTea=false
     for(let i=0;i<shift.config.par/DT&&!shift.outcome;i++){
       if(i%5===0){
-        setKey('Space',game.message.startsWith('Hold Space'))
-        setKey('KeyC',game.message.startsWith('C now'))
+        drive(game,{smooth:true})
+        if(game.message.startsWith('Press F'))lift('KeyW')
         if(game.message.startsWith('Press F')&&!shift.stopped&&++braking>13){
           assert.equal(shift.stop,shift.config.route.length-1)
           assert.equal(game.robot.mode,'runaway')
           request('yell');requested++
         }
-      }
+      }else aim(game,true)
       if(shift.migrating){
         const time=shift.elapsed
         tick()
@@ -313,7 +336,7 @@ test('resets and revisiting two vaults do not farm points',()=>{
 
 test('water break uses only the orange bottle and awards no ranked XP',()=>{
   for(const sprint of [false,true]){
-    configure({sound:false,assists:true,reduced:false})
+    configure({sound:false,reduced:false})
     start(0,false,true,6)
     const game=new Engine(),camera=new PerspectiveCamera(52,16/9,.05,100)
     patch({phase:'running'})
@@ -323,6 +346,7 @@ test('water break uses only the orange bottle and awards no ranked XP',()=>{
     try{
       let frames=0
       for(let i=0;i<1200&&!game.shift.delivered;i++){
+        aim(game)
         game.render(camera,DT)
         if(game.bottle.cup.visible){
           assert.equal(game.motion.cup.visible,false)
@@ -398,10 +422,9 @@ test('marked walls give a clean alternate line over the cases on three different
     for(let i=0;i<5400&&!s.outcome;i++){
       if(i%5===0){
         const cue=game.message
-        setKey('Space',cue.startsWith('Hold Space')||cue.includes('beside the stripes'))
-        setKey('KeyC',cue.startsWith('C now'))
+        drive(game,{jump:cue.startsWith('Hold Space')||cue.includes('beside the stripes')})
         if(cue.startsWith('Press F'))request('yell')
-      }
+      }else aim(game)
       if(s.migrating){s.plan(1);s.plan(0);s.plan(0);assert.ok(s.applyMigration())}
       tick()
     }
@@ -420,9 +443,8 @@ test('a jump timed at the exit of a slide carries momentum and gets the same bon
     for(let i=0;i<5000&&!s.outcome;i++){
       if(i%5===0){
         const cue=game.message
-        setKey('Space',cue.startsWith('Hold Space')||cue.includes('Slide jump')&&game.frame.progress>.7)
-        setKey('KeyC',cue.startsWith('C now'))
-      }
+        drive(game,{jump:cue.startsWith('Hold Space')||cue.includes('Slide jump')&&game.frame.progress>.7})
+      }else aim(game)
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
       tick()
       if(s.toast==='Slide jump'&&game.frame.action==='jump'&&game.frame.velocity.length()>8.5){

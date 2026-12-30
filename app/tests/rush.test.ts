@@ -9,9 +9,10 @@ import {home,patch,request,start,state} from '../src/game/session'
 import {Shift,SHIFT_ORDER,readProfile,outfitReady} from '../src/game/shift'
 import {Rush} from '../src/game/rush'
 import {validateTrack} from '../src/game/ghostFormat'
+import {drive,vaultKey} from './manual'
 
-function run(id:number,play:(game:Engine,tick:()=>void)=>void,autoVault=false){
-  patch({profile:{...readProfile(),autoVault,sound:false,mouse:false}})
+function run(id:number,play:(game:Engine,tick:()=>void)=>void){
+  patch({profile:{...readProfile(),sound:false,mouse:false}})
   start(id)
   const game=new Engine(),camera=new PerspectiveCamera(52,16/9,.038,75)
   patch({phase:'running'})
@@ -20,7 +21,7 @@ function run(id:number,play:(game:Engine,tick:()=>void)=>void,autoVault=false){
   finally{clearInput();game.dispose();home()}
 }
 
-test('holding sprint stops at the first desk. Jump recovers and cannot auto-vault the next two',()=>{
+test('holding sprint stops at the first desk. Holding Jump to recover cannot vault the next two',()=>{
   run(0,(g,tick)=>{
     for(let i=0;i<150;i++)tick()
     assert.equal(g.frame.action,'idle')
@@ -59,15 +60,15 @@ test('one tap buys one vault, hitting gold shortens it, and a miss clears the ch
   assert.ok(opening(1.8)<opening(3))
 })
 
-test('optional Auto vault still requires a manual turn out of the copy room',()=>{
+test('three early vault taps still require a manual turn out of the copy room',()=>{
   run(0,(g,tick)=>{
-    for(let i=0;i<290;i++)tick()
+    for(let i=0;i<290;i++){vaultKey(g);tick()}
     assert.equal(g.shift.stop,1)
     assert.equal(g.shift.assignment,true)
     assert.equal(g.shift.perfectVaults,0)
     assert.equal(g.chase.yaw,0)
     assert.equal(g.frame.position.x,0)
-  },true)
+  })
 })
 
 test('Rush banks linked stunts, ignores jump spam and extends once per different trick',()=>{
@@ -162,7 +163,6 @@ test('the studio cart, bench and slide jump earn a hat trick with one tap during
 test('all eight manual routes finish with Rush and replayable scores',t=>{
   for(const id of SHIFT_ORDER)run(id,(g,tick)=>{
     const s=g.shift
-    const key=(k:string,on:boolean)=>on?press(k):lift(k)
     for(let i=0;i<6600&&state().phase==='running';i++){
       const {x,z}=g.frame.position,goal=g.goal
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);assert.ok(s.applyMigration())}
@@ -170,13 +170,7 @@ test('all eight manual routes finish with Rush and replayable scores',t=>{
       else if(g.message.startsWith('Press F')&&!s.stopped)request('yell')
       else if(s.rush.ready&&Math.hypot(goal[0]-x,goal[2]-z)>12)request('rush')
       // Model deliberate mouse steering and timed key presses at 30 Hz.
-      if(i%2===0){
-        look.x=wrap(heading(g.frame.position,goal)-g.chase.yaw)
-        const reverse=id===1&&s.taskIndex<40, cue=g.message
-        const d=g.frame.vaultDistance
-        key('Space',d!==undefined&&d<=1.88||(reverse?s.taskIndex===1&&z<11.7&&z>8.1:cue.startsWith('Hold Space')))
-        key('KeyC',reverse?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:cue.startsWith('C now')||cue.startsWith('C to slide'))
-      }
+      if(i%2===0)drive(g,{gold:true})
       tick()
     }
     t.diagnostic(s.config.name+' · '+s.elapsed.toFixed(2)+'s · '+s.perfectVaults+' perfect · '+s.rush.uses+' bursts')

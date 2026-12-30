@@ -6,7 +6,8 @@ import {
 } from 'three'
 import {SetBuilder} from './geometry'
 import {EXEC_BOXES} from './executiveLayout'
-import {elevator} from './elevator'
+import {enclosedLift} from './elevator'
+import {EXEC_LIFT} from './liftLayout'
 import {lightExecutiveFloor} from './lighting'
 import {keyboard,monitor,mug,phone,potted,softSeat,stack,worktop,pencils,vaultMat} from './furniture'
 import type {Art} from './finishes'
@@ -157,11 +158,12 @@ export function createExecutive(art:Art){
   }
   // Two open portals connect the gallery with the fabrication floor.
   for(const [x,w] of [[57.5,19],[76.5,11],[88,4]]){
-    shell.block(x,3.125,-6.07,w,6.25,.14,'#e6ddd2','trim')
+    shell.block(x,3.125,-6.09,w,6.25,.18,'#e6ddd2','trim')
     shell.block(x,.76,-5.97,w,1.52,.06,walnut,'oak')
     shell.block(x,1.53,-5.956,w,.04,.072,brass,'trim')
   }
   for(const x of [69,84]){
+    shell.block(x,-.1,-6.09,4,.2,.18,trim,'trim')
     shell.block(x,5.15,-6,4,2.2,.3,green,'trim')
     for(const s of [-1,1])shell.block(x+1.96*s,2,-6,.08,4,.32,brass,'trim')
   }
@@ -174,7 +176,7 @@ export function createExecutive(art:Art){
     wall.block(0,.065,.038,42,.13,.07,dark,'trim')
     wall.block(0,1.529,.037,42,.032,.071,brass,'trim')
   }
-  elevator(shell.at(73.3,0,-5.92),art,2)
+  enclosedLift(shell,art,EXEC_LIFT,2,green,brass)
   shell.block(69,6.26,17.5,42,.092,47,'#dbd5ce','trim')
   for(let i=-6;i<=6;i++){
     const col=shell.at(69+i*3.25,0,17.5)

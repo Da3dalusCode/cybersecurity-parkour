@@ -4,26 +4,28 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {heading,wrap} from '../src/game/camera'
 import {DT,Engine} from '../src/game/engine'
 import {pastCorner,rejoinPoint,turnCue} from '../src/game/guide'
-import {clearInput,press} from '../src/game/input'
+import {clearInput,press,steer} from '../src/game/input'
 import {home,patch,request,start,state} from '../src/game/session'
 import {readProfile,saveProfile,STOPS} from '../src/game/shift'
 import {HIGH_ROUTE} from '../src/content/cytekLayout'
 import {SPAWN} from '../src/content/layout'
+import {vaultKey} from './manual'
 
-test('steering starts manual on new and legacy profiles, then remembers an opt-in',()=>{
+test('legacy movement preferences are ignored and removed on save without losing progress',()=>{
   const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   let data=''
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
     getItem:()=>data,setItem:(_key:string,value:string)=>{data=value}
   }})
   try{
-    assert.equal(readProfile().assists,false)
-    data=JSON.stringify({xp:1700,assists:true,sound:false,knit:2})
+    const defaults=readProfile()
+    const old={assists:true,autoTurn:true,autoVault:true}
+    for(const key in old)assert.ok(!(key in defaults))
+    data=JSON.stringify({xp:1700,...old,sound:false,music:true,knit:2})
     const migrated=readProfile()
-    assert.equal(migrated.assists,false)
-    assert.ok(saveProfile({...migrated,assists:true}))
-    assert.deepEqual(readProfile(),{...migrated,assists:true})
+    assert.deepEqual(migrated,{...defaults,xp:1700,sound:false,knit:2})
     assert.ok(saveProfile(migrated))
+    for(const key in old)assert.ok(!(key in JSON.parse(data)))
     assert.deepEqual(readProfile(),migrated)
   }finally{
     if(storage)Object.defineProperty(globalThis,'localStorage',storage)
@@ -33,7 +35,7 @@ test('steering starts manual on new and legacy profiles, then remembers an opt-i
 
 function manual(id:number,run:(game:Engine,tick:()=>void)=>void){
   const profile=state().profile
-  patch({profile:{...profile,assists:false,mouse:false,reduced:true,sound:false}})
+  patch({profile:{...profile,mouse:false,reduced:true,sound:false}})
   start(id)
   const game=new Engine(),cam=new PerspectiveCamera(52,16/9,.038,90)
   patch({phase:'running'})
@@ -68,9 +70,9 @@ test('a left sign previews the studio, holding sprint stays straight, Recenter t
 
 test('a manual turn during the printer close-up exits cleanly with the earned Rush',()=>{
   manual(0,(g,tick)=>{
-    patch({profile:{...state().profile,reduced:false,autoVault:true}})
+    patch({profile:{...state().profile,reduced:false}})
     press('KeyW');press('ShiftLeft')
-    for(let i=0;i<300&&!g.shift.interaction;i++)tick()
+    for(let i=0;i<300&&!g.shift.interaction;i++){vaultKey(g);tick()}
     assert.equal(g.pickupTurn,'left')
     assert.ok(g.shift.rush.ready)
     const target=heading(g.frame.position,g.goal)
@@ -85,6 +87,24 @@ test('a manual turn during the printer close-up exits cleanly with the earned Ru
     assert.ok(g.frame.position.x < -3)
     assert.ok(g.shift.rush.ready)
     assert.equal(g.shift.injuries,0)
+  })
+})
+
+test('a diagonal stick does not cancel Recenter or make it track a later target',()=>{
+  manual(0,(g,tick)=>{
+    g.controller.reset([0,0,-6.6])
+    g.chase.reset(.75)
+    const target=heading(g.frame.position,g.goal)
+    steer(.35,-.9)
+    request('center')
+    for(let i=0;i<22;i++)tick()
+    assert.ok(Math.abs(wrap(g.chase.yaw-target))<1e-5)
+    assert.ok(Math.abs(heading(g.frame.position,g.goal)-target)>.1)
+    steer(0,-1)
+    for(let i=0;i<60;i++)tick()
+    assert.equal(g.shift.stop,1)
+    assert.ok(Math.abs(wrap(g.chase.yaw-target))<1e-5)
+    assert.ok(Math.abs(wrap(heading(g.frame.position,g.goal)-target))>1)
   })
 })
 

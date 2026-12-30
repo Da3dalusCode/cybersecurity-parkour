@@ -1,6 +1,6 @@
 import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group,
-  InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry,
+  InstancedMesh, LineBasicMaterial, LineSegments, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry,
   RingGeometry, SRGBColorSpace, Vector3, type PerspectiveCamera,
 } from 'three'
 import {WORLD as BOXES,floorAt} from '../content/building'
@@ -116,7 +116,7 @@ export function createMarkers(){
     stack.instanceMatrix.needsUpdate=true
     const el=document.getElementById('pin')
     if(el){
-      el.hidden=shift.taskIndex===14&&Math.hypot(p.x-55,p.z-9.8)<3.35
+      el.hidden=shift.stopped||game.canShutDown
       local.set(target[0],target[1]+2.01,target[2])
       local.project(camera)
       const behind=local.z>1 || local.z< -1
@@ -140,6 +140,18 @@ export function createMarkers(){
       }else if(el.dataset.when){
         delete el.dataset.turn
         delete el.dataset.when
+      }
+      // The robot's head and a distant objective often line up exactly.
+      // Set the distance badge beside it, leaving actual turn signs alone.
+      if(shift.robot&&!off&&!cue&&game.robot.mode==='runaway'){
+        const r=game.robot
+        local.set(r.x,r.y+1.44,r.z).project(camera)
+        if(Math.abs(local.z)<1){
+          const gap=MathUtils.clamp(.26/camera.aspect,.14,.34)
+          const distance=Math.hypot(target[0]-p.x,target[2]-p.z)
+          x+=gap*MathUtils.smoothstep(distance,7,14)*(1-MathUtils.smoothstep(Math.abs(x),.04,.34))*
+            (1-MathUtils.smoothstep(Math.abs(local.x-x),gap*.5,gap*2))
+        }
       }
       const toX=(Math.max(-.85,Math.min(.85,x))+1)*50
       // A centered chase view can put the destination directly behind the

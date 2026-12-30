@@ -1,12 +1,12 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import type { UV } from './geometry'
 
-// A single atlas for the training deck, shipping documents and architectural
+// A single atlas for the staging deck, shipping documents and architectural
 // signs. Texture boundaries have a small inset to keep mipmaps clean.
 export function wingArt() {
   const canvas=document.createElement('canvas')
   canvas.width=1024
-  canvas.height=1536
+  canvas.height=2048
   const c=canvas.getContext('2d')!
   const map: Record<string,UV>={}
   const ink='#263746', paper='#fffdf3', teal='#295757', coral='#bd6043'
@@ -20,7 +20,7 @@ export function wingArt() {
     c.fillRect(0,0,w,h)
     draw()
     c.restore()
-    map[key]=[(x+1.75)/1024,1-(y+h-1.75)/1536,(w-3.5)/1024,(h-3.5)/1536]
+    map[key]=[(x+1.75)/1024,1-(y+h-1.75)/2048,(w-3.5)/1024,(h-3.5)/2048]
   }
   function text(str:string,x:number,y:number,size:number,color=ink,weight=700){
     c.fillStyle=color
@@ -33,75 +33,71 @@ export function wingArt() {
     c.arc(x,y,r,0,Math.PI*2)
     c.fill()
   }
-  tile('course',0,0,512,288,'#f6f1e8',()=>{
-    c.fillStyle=ink;c.fillRect(0,0,512,50)
-    text('Xceltek   /   STAFF ORIENTATION',22,32,18,paper)
-    text('Office safety',22,105,40)
-    const points=['Lock your screen','Wear your badge','Walk in the halls']
-    for(let i=0;i<3;i++){
-      const color=i===2 ? coral : teal
-      circle(38,145+i*47,14,color)
-      text(String(i+1),33,151+i*47,17,paper)
-      text(points[i],66,153+i*47,22,color)
+  tile('course',0,0,512,288,'#112331',()=>{
+    text('XCELTEK    /    IT STAGING',23,36,19,'#82e8e2')
+    text('CYTEK',23,92,46,paper)
+    text('24 PCs',355,90,35,'#ffc460')
+    for(let i=0;i<24;i++){
+      const x=24+i%8*59,y=120+Math.floor(i/8)*48
+      c.fillStyle='#2b4955';c.fillRect(x,y,50,39)
+      c.fillStyle='#5df5c0';c.fillRect(x+5,y+30,40,4)
+      text(String(i+1).padStart(2,'0'),x+12,y+23,18,paper)
     }
-    c.translate(411,161);c.rotate(-.16)
-    c.fillStyle=teal;c.fillRect(-50,-51,100,135)
-    c.fillStyle=paper;c.fillRect(-43,-43,86,102)
-    circle(0,-12,17,'#8eaeb0')
-    c.fillStyle='#8eaeb0';c.fillRect(-23,9,46,22)
-    c.fillStyle=ink;c.fillRect(-28,40,56,7)
-    c.fillStyle=coral;c.fillRect(-11,-82,22,42)
   })
   tile('welcome',512,0,512,144,teal,()=>{
     c.textAlign='center'
     text('Xceltek',256,84,76,paper)
-    text('V I S I T O R   R E C E P T I O N',256,123,18,'#b6d3c9')
+    text('W A R E H O U S E    /    D I S P A T C H',256,123,18,'#b6d3c9')
   })
   tile('console',512,144,256,144,ink,()=>{
-    text('TRAINING   /   CAM 1',12,23,14,paper)
-    circle(229,19,6,'#f07661')
+    text('SWITCH   /   LAN 1',12,23,14,paper)
+    circle(229,19,6,'#6ef2c2')
     for(let j=0;j<2;j++){
-      c.fillStyle='#0d1822';c.fillRect(10,31+j*50,236,46)
-      for(let i=0;i<55;i++){
-        const a=2+Math.abs((9+8*Math.sin(i*.4+j))*Math.cos(i*7))
-        c.fillStyle=i>42 ? '#d98d57' : '#79bea1'
-        c.fillRect(14+i*4.18,54+j*50-a,2,a*2)
+      const y=34+j*51
+      c.fillStyle='#0d1822';c.fillRect(10,y,236,46)
+      for(let i=0;i<12;i++){
+        const x=15+i*19
+        c.fillStyle='#416173';c.fillRect(x,y+5,15,21)
+        c.fillStyle=i<10?'#6ef2c2':'#ffb147'
+        c.fillRect(x+2,y+15,11,8)
+        text(String(12*j+i+1).padStart(2,'0'),x+1,y+39,11,paper)
       }
     }
   })
-  tile('badge',768,144,110,144,paper,()=>{
+  function pass(title:string){
     c.fillStyle=teal;c.fillRect(0,0,110,33)
     text('Xceltek',15,25,21,paper)
     c.fillStyle=coral;c.fillRect(0,51,110,45)
-    text('VISITOR',8,81,23,paper)
+    text(title,8,81,23,paper)
     text('Nº 064',25,123,18)
-  })
+  }
+  tile('badge',768,144,110,144,paper,()=>pass('VISITOR'))
   tile('barcode',878,144,146,144,paper,()=>{
     text('SHIP TO',11,23,17)
-    text('Xceltek',11,44,20)
-    text('Receiving',11,61,15,ink,400)
+    text('Cytek',11,44,20)
+    text('IT Delivery',11,61,15,ink,400)
     c.fillStyle='#15191e'
     for(let i=0;i<39;i++) c.fillRect(11+i*3.2,73,i%3 ? 1.2 : 2.9,42)
     text('XL-32  105  764',11,134,15)
   })
   const labels=[
-    'SOUTH WING','TRAINING ROOM','AV BALCONY','SHIPPING',
-    '←  SOUTH WING','SOUTH WING  →','←  SHIPPING','TRAINING  →',
-    'VISITOR BADGES','DISPATCH','MANIFEST','RECEIVING',
-    'RECYCLING','PACKING SLIPS','SCAN HERE','PROJECTOR',
-    'ON AIR','STUDIO  02','TRAINING   A','LOUNGE',
+    'WAREHOUSE','IT STAGING','NETWORK TEST','SHIPPING',
+    '←  WAREHOUSE','WAREHOUSE  →','←  SHIPPING','STAGING  →',
+    'DOCK PASSES','DISPATCH','MANIFEST','RECEIVING',
+    'RECYCLING','PACKING SLIPS','SCAN HERE','IMAGING',
+    'ONLINE','SWITCHES','CLIENT PCs','ELEVATOR  →',
     'RACK  01','RACK  02','RACK  03','LOADING  BAY',
     'KEEP CLEAR','FRAGILE','THIS WAY UP','STAFF ONLY',
-    'MAIL  ROOM','SUPPLIES','STAIR  02','AV  EQUIPMENT',
-    '←  SOUTH HALL','SHIPPING  →','←  TRAINING','FIRE EXIT  →',
+    'MAIL  ROOM','SUPPLIES','STAIR  02','RACK ASSEMBLY',
+    'RACK TEST','SHIPPING  →','←  STAGING','FIRE EXIT  →',
   ]
   labels.forEach((label,i)=>{
     const shipping=[3,6,9,10,11,12,13,14,20,21,22,23,28,29,33].includes(i)
-    const color=i===16||i===25 ? '#ae3f2c' : shipping ? '#984e32' : i>=24&&i<=27 ? '#f7c867' : i%3===1 ? teal : ink
+    const color=label==='ONLINE' ? '#13704d' : label==='FRAGILE' ? '#ae3f2c' : shipping ? '#b94b1b' : i>=24&&i<=27 ? '#f7c867' : i%3===1 ? teal : ink
     tile(label,(i%4)*256,288+Math.floor(i/4)*64,256,64,color,()=>{
       c.textAlign='center'
       const light=color==='#f7c867' ? '#312c25' : paper
-      text(label,128,43,label.length>12 ? 25 : label.length>9 ? 30 : 34,light)
+      c.fillStyle=light;c.font='800 35px Barlow, Arial';c.fillText(label,128,44,238)
     })
   })
   tile('shippingForm',0,864,158,160,paper,()=>{
@@ -116,7 +112,7 @@ export function wingArt() {
   tile('bay',158,864,160,160,'#b66446',()=>{
     c.textAlign='center'
     text('BAY',80,38,27,paper)
-    text('02',80,134,110,paper)
+    text('04',80,134,110,paper)
   })
   tile('up',318,864,160,160,'#b88963',()=>{
     c.strokeStyle='#5e473b';c.lineWidth=11
@@ -135,8 +131,8 @@ export function wingArt() {
     text('YOURSELF',10,143,18)
   })
   tile('timetable',603,864,421,160,ink,()=>{
-    text('TODAY   /   TRAINING A',15,34,24,paper)
-    for(const [i,topic] of ['09:00   Orientation','11:30   Security awareness','14:00   Workplace safety'].entries()){
+    text('OUTBOUND    /    DOCK 04',15,34,24,paper)
+    for(const [i,topic] of ['08:00    24 desktop PCs','09:30    08 network switches','11:00    04 patch panels'].entries()){
       c.fillStyle=i===1 ? teal : '#3b4954';c.fillRect(10,45+i*36,401,32)
       text(topic,19,69+i*36,20,paper,500)
     }
@@ -179,6 +175,51 @@ export function wingArt() {
     c.textAlign='center'
     text('05',64,65,64,'#82f6e7')
   })
+  tile('casino',0,1536,768,256,'#1e1022',()=>{
+    c.textAlign='center'
+    c.strokeStyle='#f1ae60';c.lineWidth=4;c.strokeRect(14,14,740,228)
+    c.shadowBlur=15;c.shadowColor='#ef185b'
+    c.fillStyle='#ff5391';c.font='900 136px Barlow, Arial'
+    c.fillText('CASINO',384,154,486)
+    text('♦',86,161,102,'#fbd68e')
+    text('♦',682,161,102,'#fbd68e')
+    c.shadowBlur=0
+    text('S T A F F      O N L Y',384,208,29,'#fff0c4')
+  })
+  tile('diamond',768,1536,256,256,'#221325',()=>{
+    c.textAlign='center'
+    c.strokeStyle='#ffad57';c.lineWidth=7;c.strokeRect(12,12,232,232)
+    c.shadowBlur=20;c.shadowColor='#ef185b'
+    text('♦',128,204,225,'#ff5b9e')
+  })
+  tile('dockPass',950,1792,74,96,paper,()=>{c.scale(2/3,2/3);pass('DOCK 4')})
+  tile('ports',0,1792,948,96,'#354956',()=>{
+    c.scale(948/1024,1)
+    for(let i=0;i<24;i++){
+      const x=i*41+20
+      c.fillStyle='#8fa3ae';c.fillRect(x,12,38,59)
+      c.fillStyle='#091825';c.fillRect(x+4,16,30,23);c.fillRect(x+4,44,30,23)
+      c.fillStyle=i%5?'#5dffa2':'#ffc352';c.fillRect(x+3,77,19,7)
+    }
+  })
+  for(const [i,name] of ['DESKTOP PC','PATCH PANEL','SWITCH  48','CYTEK   /   IT'].entries()){
+    tile(name,i*256,1888,256,160,'#e2c49e',()=>{
+      c.fillStyle=ink;c.fillRect(10,9,236,40)
+      c.textAlign='center';text(name,128,38,25,paper)
+      c.textAlign='left';text('Xceltek',11,78,21)
+      text('IT    /    042',11,98,15)
+      for(let n=0;n<33;n++){
+        c.fillStyle='#332b27';c.fillRect(11+n*3,110,n%3?1:3,33)
+      }
+      c.strokeStyle='#362f2b';c.lineWidth=5
+      c.strokeRect(142,68,86,67)
+      c.fillStyle='#362f2b'
+      if(!i){
+        c.fillRect(151,77,31,49);c.fillRect(195,77,14,49)
+        c.fillStyle=paper;c.fillRect(158,83,14,3)
+      }else for(const y of [77,103])for(let k=0;k<7;k++)c.fillRect(149+k*11,y,7,18)
+    })
+  }
   const texture=new CanvasTexture(canvas)
   texture.colorSpace=SRGBColorSpace
   texture.anisotropy=4

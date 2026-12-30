@@ -21,7 +21,9 @@ export const TRIALS:Test[]=[
   { name:'Stairs',start:[16.5,0,-.3],direction:Math.PI,duration:3.4,script:t=>t<2.35?walk(0,1):idle() },
   { name:'Uneven floor',start:[11.1,0,-5.05],direction:Math.PI,duration:4.5,script:t=>t<3.6?walk(0,1):idle() },
   { name:'Fall & recover',start:[3.9,2.25,1.05],direction:0,duration:3.3,script:idle },
-  { name:'Desk vault',start:[0,0,12.5],direction:0,duration:2.1,script:t=>t<1?walk(0,-1,true):idle() },
+  { name:'Desk vault',start:[0,0,12.5],direction:0,duration:2.1,script:(t,dt)=>({
+    ...(t<1?walk(0,-1,true):idle()),jump:t>=.46&&t-dt<.46,
+  })},
   { name:'Wall run',start:[3.4,0,-12.85],direction:Math.PI/2,duration:2.4,script:(t,dt)=>({
     ...(t<1.55?walk(1,0,true):idle()),jump:t>=.34&&t-dt<.34,held:t>=.34&&t<1.2,
   })},

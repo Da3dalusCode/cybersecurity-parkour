@@ -6,9 +6,10 @@ import {DT,Engine} from '../src/game/engine'
 import {GhostRun,personalGhostTime} from '../src/game/ghost'
 import {SIZE,validateTrack,type GhostTrack} from '../src/game/ghostFormat'
 import {createGhostView} from '../src/game/ghostView'
-import {clearInput,lift,press} from '../src/game/input'
+import {clearInput,press} from '../src/game/input'
 import {configure,home,patch,request,start} from '../src/game/session'
 import {events,Shift} from '../src/game/shift'
+import {drive} from './manual'
 
 function storage(t:TestContext){
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
@@ -106,7 +107,7 @@ test('a reset snaps across the gap instead of interpolating through a wall',t=>{
 
 test('a live retry uses shift time and the vault pose, hiding during cutaways and close passes',t=>{
   storage(t)
-  configure({sound:false,mouse:false,assists:true,reduced:false})
+  configure({sound:false,mouse:false,reduced:false})
   start(0)
   const game=new Engine(),camera=new PerspectiveCamera(52,16/9,.038,75)
   const view=createGhostView(game.avatar)
@@ -121,8 +122,7 @@ test('a live retry uses shift time and the vault pose, hiding during cutaways an
     const {x,z}=game.frame.position,id=game.shift.taskIndex
     const jump=id>=40?game.message.startsWith('Hold Space'):id===2&&z>2.85&&z<7.35
     const slide=id>=40?game.message.startsWith('C now'):id===3&&x<9.4&&x>3.9||id===2&&z>8.2&&z<10.7
-    if(jump)press('Space');else lift('Space')
-    if(slide)press('KeyC');else lift('KeyC')
+    drive(game,{jump,slide})
     game.render(camera,DT)
     if(game.shift.interaction)cuts++
     if(!mark&&game.frame.action==='vault'&&game.frame.position.y>.7&&i%4===0){

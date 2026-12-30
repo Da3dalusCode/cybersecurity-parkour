@@ -10,6 +10,7 @@ import {arrived} from './arrival'
 import type { MoveEvent, Point } from './types'
 import {LINK_SECONDS,Rush} from './rush'
 import type {GhostTrack} from './ghostFormat'
+import {jackpot,shortcut,LOSS_SECONDS,PAYOUT,type Roulette,type Wager} from './roulette'
 
 export const INTERACTION_TIME=.92
 export const REFILL_TIME=2.2
@@ -18,7 +19,7 @@ export const SHIFTS = [
   { name: 'Morning rounds', brief: 'Pick up the demo kit, rehearse on stage and make the morning meeting.', route: FRONT_ROUTES[0], limit: 0, pages: 0, par: 68 },
   { name: 'Paper chase', brief: 'Run the demo route in reverse. Bring back five lost memos.', route: FRONT_ROUTES[1], limit: 0, pages: 5, par: 68 },
   { name: 'Last pickup', brief: 'One office lap, then a longer delivery run through the studio. Beat the closing bell.', route: FRONT_ROUTES[2], limit: 100, pages: 0, par: 82 },
-  { name: 'South wing', brief: 'Record the shoot, clear the equipment for shipping and open the loading bay.', route: DISPATCH_ROUTE, limit: 0, pages: 0, par: 72 },
+  { name: 'Warehouse', brief: 'Stage the client PCs, test the switches and get the order onto the truck at dock four.', route: DISPATCH_ROUTE, limit: 0, pages: 0, par: 72 },
   { name: 'Sam’s robot', brief: 'Chase a runaway prototype through the lab and yell the shutdown command.', route: PURSUIT, limit: 0, pages: 0, par: 70 },
   { name: 'On the roof', brief: 'Cross the plant deck, climb to the beacon and get the rooftop garden running.', route: ROOF_ROUTE, limit: 0, pages: 0, par: 68 },
   { name: 'Server room', brief: 'Bring the cooling plant back online, then rebalance the cluster.', route: RECOVERY, limit: 0, pages: 0, par: 68 },
@@ -38,7 +39,7 @@ export const ASSIGNMENTS=[
   'Vault all three desks on the way to the printer',
   'Collect ten memos before clocking out',
   'Complete both laps without a stumble or reset',
-  'Slide under both the AV stand and sorting bench',
+  'Slide under both the roller bench and sorting bench',
   'Arm the override in under 52 seconds',
   'Build a five-move chain on the roof',
   'Vault, slide and jump in a single run',
@@ -91,22 +92,22 @@ export const punches=(p:Profile)=>p.records.filter(r=>r.overtime).length
 export const outfitReady=(p:Profile,i:number)=>i<LEVELS.length?i<levelOf(p.xp)
   :i<8?punches(p)>=(i===6?1:SHIFTS.length):p.hatTricks.length>=(i===8?1:SHIFTS.length)
 export type Profile = {
-  ghost:boolean; autoVault:boolean; hatTricks:number[]
-  foot:0|1|2; xp: number; knit:number; records: RecordCard[]; sound: boolean; reduced: boolean; quality:'auto'|'high'|'low'; assists:boolean; mouse:boolean
+  music:boolean
+  ghost:boolean; hatTricks:number[]
+  foot:0|1|2; xp: number; knit:number; records: RecordCard[]; sound: boolean; reduced: boolean; quality:'auto'|'high'|'low'; mouse:boolean
 }
 const key = 'xceltek.parkour.v1'
 export function readProfile(): Profile {
-  // Old saves wrote assists:true even if the player never touched Settings.
-  // Only an opt-in to this version's Auto turn should steer a new run.
-  let save: Partial<Profile> & {autoTurn?:boolean} = {}
+  let save: Partial<Profile> = {}
   try { save = JSON.parse(localStorage.getItem(key) || '{}') || {} } catch { /* private browsing */ }
   const bool = (value: unknown, fallback: boolean)=>typeof value==='boolean'?value:fallback
   const positive = (v: unknown)=>typeof v==='number' && isFinite(v) && v>0 ? v : 0
   const profile:Profile={
-    ghost:bool(save.ghost,true),autoVault:bool(save.autoVault,false),
+    music:bool(save.music,save.sound!==false),
+    ghost:bool(save.ghost,true),
     hatTricks:SHIFTS.flatMap((_,id)=>Array.isArray(save.hatTricks)&&save.hatTricks.includes(id)?[id]:[]),
     knit:0,foot:save.foot===1||save.foot===2?save.foot:0,
-    xp: positive(save.xp), sound: bool(save.sound,true), assists: bool(save.autoTurn,false),mouse:bool(save.mouse,true),
+    xp: positive(save.xp), sound: bool(save.sound,true),mouse:bool(save.mouse,true),
     reduced: bool(save.reduced,typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
     quality: save.quality==='high'||save.quality==='low'?save.quality:'auto',
     records: SHIFTS.map((_,i)=>{
@@ -123,14 +124,13 @@ export function readProfile(): Profile {
   return profile
 }
 export function saveProfile(profile: Profile) {
-  const {assists,...saved}=profile
-  try { localStorage.setItem(key,JSON.stringify({...saved,autoTurn:assists})); return true } catch { return false }
+  try { localStorage.setItem(key,JSON.stringify(profile)); return true } catch { return false }
 }
 const tricks: Partial<Record<MoveEvent['type'], [string,number]>> = {
   vault:['Speed vault',100],slide:['Power slide',65],wallrun:['Wall run',210],walljump:['Wall kick',150],
   climb:['Climb up',85],roll:['Safety roll',115],jump:['Jump',25]
 }
-export const events = ['checkpoint','vault','slide','wallrun','walljump','climb','roll','jump','stumble','recover','reset','shutdown','moveA','moveB'] as const
+export const events = ['checkpoint','vault','slide','wallrun','walljump','climb','roll','jump','stumble','recover','reset','shutdown','moveA','moveB','express','jackpot','house'] as const
 type Position={x:number;y:number;z:number}
 export class Shift {
   readonly config
@@ -176,6 +176,45 @@ export class Shift {
     return this.id===2&&stop===FRONT_LAP?lapLine:STOPS[this.config.route[Math.min(stop,this.config.route.length-1)]]
   }
   get goal() { return this.goalAt(this.stop) }
+  get via() {
+    if(this.wager==='express'&&this.taskIndex===87)return shortcut
+    if(this.wager==='jackpot'&&this.taskIndex===9)return jackpot
+    return this.goal.via
+  }
+  casino?:Roulette
+  declined=false
+  wager?:Wager
+  get wagerPoints(){return this.wager?PAYOUT[this.wager]:0}
+  canBet({x,y,z}:Position){
+    return this.wing&&!this.roam&&this.started&&!this.outcome&&!this.wager&&!this.declined&&
+      this.taskIndex===84&&x>=-11&&x<=1&&z>=49&&z<=61.5&&y<1.5
+  }
+  // Keep the real clock, ghost and scoring proof in sync. A win saves time
+  // through running a shorter route. Skipped stops give no points or splits.
+  settleBet(result:Wager,p:Position,record?:()=>void){
+    if(!this.canBet(p))return false
+    this.wager=result
+    this.mark(result,p)
+    if(result==='house'){
+      for(let n=0;n<LOSS_SECONDS*60;n++){
+        this.elapsed+=1/60
+        if(this.limit&&this.timer<=0){this.outcome='timeout';break}
+        record?.()
+      }
+      this.breakChain()
+      this.note('House wins · +'+LOSS_SECONDS+'s')
+    }else{
+      const target=result==='jackpot'?9:87
+      while(this.taskIndex!==target&&this.stop<this.config.route.length){
+        this.splits.push(0)
+        this.stop++
+      }
+      this.spots.length=0
+      this.splitDelta=undefined
+      this.note(result==='jackpot'?'Jackpot · Dispatch':'Shortcut won',this.wagerPoints)
+    }
+    return true
+  }
   get wing() {return this.id===3}
   get robot() {return this.id===4}
   get roof() {return this.id===5}
@@ -211,6 +250,19 @@ export class Shift {
   water=-1
   delivered=false
   coffees=new Map<number,number>()
+  coffeeReady(i:number,time=this.elapsed){
+    let ready=time<(this.coffees.get(i)??Infinity)
+    if(i===0&&!this.roam){
+      // The kitchen also brews a fresh mug for each required coffee stop.
+      // Its start and pickup are already recorded in the route's split times.
+      const route=this.config.route
+      for(let stop=0;stop<route.length;stop++){
+        if(stop>0&&time<(this.splits[stop-1]??Infinity))break
+        if(route[stop]===1)ready=time<(this.splits[stop]??Infinity)
+      }
+    }
+    return ready
+  }
   boostUntil=0
   // Express the remaining charge in simulation ticks. Fractional roundoff at
   // the five-second boundary must never buy an extra frame of acceleration.
@@ -305,7 +357,7 @@ export class Shift {
         if(desk>=0)this.deskVaults.add(desk)
       }
       if(this.wing&&type==='slide'&&((this.taskIndex===6&&p.z>27.3&&p.z<31.5&&Math.abs(p.x-16.5)<2)||
-        (this.taskIndex===8&&p.z<33.2&&p.z>29.6&&Math.abs(p.x+6.5)<2)))this.slides.add(this.taskIndex)
+        ((this.taskIndex===8||this.wager==='jackpot')&&p.z<33.2&&p.z>29.6&&Math.abs(p.x+6.5)<2)))this.slides.add(this.taskIndex)
     }
     // The timing window spans the last half of the slide, plus six ticks
     // of input tolerance. The same event pair can be scored in the Worker.
@@ -330,14 +382,14 @@ export class Shift {
     this.note(this.lastStunt,this.stuntPoints)
   }
   tick(dt:number, p:{x:number;y:number;z:number},shout=false) {
-    if (!this.started || this.outcome || this.migrating) return
+    if (!this.started || this.outcome || this.migrating || this.casino) return
     this.elapsed+=dt
     if (!this.chainLife) this.breakChain()
     if (this.limit && this.timer<=0) { this.outcome='timeout'; return }
     for(let i=0;i<COFFEE.length;i++){
-      // The kitchen serves a fresh mug on each lap at the coffee stop.
-      if(this.coffees.has(i)||(!this.roam&&i===0))continue
-      if(inReach(i,p)){
+      // Required brews are awarded by the stop itself, including the cutaway.
+      if(i===0&&!this.roam&&this.taskIndex===1)continue
+      if(inReach(i,p)&&this.coffeeReady(i)){
         this.coffees.set(i,this.elapsed)
         this.boostUntil=this.elapsed+COFFEE_SECONDS
       }
@@ -382,7 +434,7 @@ export class Shift {
     if(this.taskIndex===1)this.boostUntil=this.elapsed+COFFEE_SECONDS
     this.stop++
     this.note(STOPS[this.taskIndexBefore()].done??['Printed','Coffee secured','Meeting started',this.id===2&&this.stop===FRONT_LAP+1?'Lap one':'Back at desk',
-      'Visitor signed in','Projector ready','Recording','Scanned','Manifest in hand','Returned',
+      'Dock pass issued','Imaging client PCs','All ports online','Scanned','Manifest in hand','Order dispatched',
       'Robot loose!','Power cut','Relay tripped','Override armed','Robot offline',
       'Reserved','Wind logged','AC online','Meter read','Lift called',
       'Host A at 98%','Replicas in sync','Host C online','VMs migrated','Cluster healthy',
@@ -396,7 +448,7 @@ export class Shift {
   taskIndexBefore() { return this.config.route[Math.max(0,this.stop-1)] }
   get stamps() {
     return [
-      {label:this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
+      {label:this.wing?'Order dispatched':this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
       {label:'Finish in '+this.config.par+'s',ok:this.outcome==='success' && this.elapsed<=this.config.par},
       {label:ASSIGNMENTS[this.id]+' · 500 pts',ok:this.assignment}
     ]
@@ -409,6 +461,7 @@ export class Shift {
     // alone would blame every subsequent stop for one missed turn.
     if(r.time&&r.splits.length===this.splits.length){
       for(let stop=0;stop<this.splits.length;stop++){
+        if(!r.splits[stop]||!this.splits[stop]||stop&&(!r.splits[stop-1]||!this.splits[stop-1]))continue
         const best=r.splits[stop]-(r.splits[stop-1]??0)
         const actual=this.splits[stop]-(this.splits[stop-1]??0)
         const seconds=Math.round((actual-best)*100)/100

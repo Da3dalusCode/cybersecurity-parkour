@@ -16,7 +16,7 @@ test('roof circuit stays on the stunt line through two overhead crossings',()=>{
       const dist=Math.hypot(dx,dz)
       const held=goal===2&&p.x>124.6&&p.x<129.55
       const slide=goal===2&&p.x>138.55&&p.x<142.25||goal===3&&p.z<16.85&&p.z>12.8
-      c.step({x:dx/dist,z:dz/dist,sprint:true,jump:held&&!jumped,held,slide},1/hz)
+      c.step({x:dx/dist,z:dz/dist,sprint:true,jump:held&&!jumped||c.frame.vaultDistance!==undefined,held,slide},1/hz)
       if(held)jumped=true
       if(Math.hypot(target.point[0]-p.x,target.point[2]-p.z)<target.radius)goal++
     }

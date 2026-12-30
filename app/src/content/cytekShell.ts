@@ -1,7 +1,9 @@
 import {SetBuilder,type UV} from './geometry'
 import {CYTEK_BOXES} from './cytekLayout'
 import {clock} from './architecture'
-import {elevator} from './elevator'
+import {enclosedLift} from './elevator'
+import {CYTEK_LIFT} from './liftLayout'
+import {LIFT_REVEAL} from './layout'
 import type {Art} from './finishes'
 
 const half=Math.PI/2,pi=Math.PI
@@ -53,8 +55,8 @@ export function cytekShell(m:SetBuilder,screens:SetBuilder,uv:Record<string,UV>,
   for(let i=-18;i<19;i+=2)lobby.block(i,2.9,.003,.015,5.8,.006,'#bebbb4','trim')
   lobby.block(-11,2.21,.06,6.65,4.42,.11,'#af977f','oak')
   lobby.block(-11,4.43,.17,6.69,.093,.37,ink)
-  elevator(lobby.at(-11,0,.125),art,5)
-  screens.label(259,3.52,-5.861,3.01,.75,uv.brand)
+  enclosedLift(m,art,CYTEK_LIFT,5,stone,brass)
+  screens.label(CYTEK_LIFT.shaft.x,3.52,CYTEK_LIFT.face+LIFT_REVEAL+.023,3.01,.75,uv.brand)
   screens.label(263.88,1.68,-5.95,2.71,.84,uv.directory)
   for(const x of [270,282]){
     lobby.block(x-270,2.12,.036,9.23,1.55,.082,oak,'oak')

@@ -16,9 +16,10 @@ function run(point: Point = [0, 0, 0], boxes = BOXES, yaw = Math.PI) {
   const events: MoveEvent[] = []
   const { frame, reset, step, knock } = createController(boxes, event => events.push(event))
   reset(point, yaw)
-  const advance = (ticks: number, input: Partial<Input> = {}, check: (f: MotionFrame, i: number) => void = () => {}) => {
+  const advance = (ticks: number, input: Partial<Input> | (()=>Partial<Input>) = {}, check: (f: MotionFrame, i: number) => void = () => {}) => {
     for (let i = 0; i < ticks; i++) {
-      step({ ...rest, ...input, jump: i === 0 && !!input.jump }, 1 / 60)
+      const keys = typeof input==='function' ? input() : {...input,jump:i===0&&!!input.jump}
+      step({ ...rest, ...keys }, 1 / 60)
       check(frame, i)
     }
   }
@@ -72,11 +73,22 @@ test('held jumps clear more than taps, with late takeoff and pre-landing bufferi
   assert.equal(fall.frame.action, 'jump')
 })
 
+test('sprinting without a fresh jump never starts a vault, including after a reset',()=>{
+  const c=run(SPAWN)
+  for(const held of [false,true]){
+    c.reset(SPAWN)
+    let prompt=false
+    c.advance(175,{...north,held},f=>{if(f.vaultDistance!==undefined)prompt=true})
+    assert.ok(prompt)
+    assert.equal(c.events('vault').length,0)
+  }
+})
+
 test('printer run pins the palm to each desk, with a continuous root trajectory', () => {
   const c = run(SPAWN)
   let first: Vector3 | undefined, previous = c.frame.position.clone()
   let plants = 0
-  c.advance(215, north, f => {
+  c.advance(215, ()=>({...north,jump:c.frame.vaultDistance!==undefined}), f => {
     assert.ok(previous.distanceTo(f.position) < .20)
     previous.copy(f.position)
     if (f.action !== 'vault') { first = undefined; return }
@@ -101,7 +113,13 @@ test('a monitor over a desk blocks the entire vault before takeoff', () => {
     { kind: 'desk', x: 0, y: .4, z: 0, w: 2, h: .8, d: 1 },
     { kind: 'prop', x: 0, y: 1.1, z: -.25, w: .6, h: .6, d: .05 },
   ])
-  c.advance(75, north)
+  let attempted=false
+  c.advance(75, ()=>{
+    const jump=!attempted&&c.frame.vaultDistance!==undefined
+    if(jump)attempted=true
+    return {...north,jump}
+  })
+  assert.ok(attempted)
   assert.equal(c.events('vault').length, 0)
   assert.equal(c.events('impact')[0].bone, 'leftThigh')
   assert.ok(c.frame.position.z >= .779)
@@ -256,7 +274,8 @@ test('one continuous office circuit, at 30, 60 and 120 Hz, completes all four ta
     const c = run(SPAWN)
     const keys = (ticks: number, input: Partial<Input> = {}) => {
       for (let i = 0; i < ticks * hz / 60; i++) {
-        c.step({ ...rest, ...input, jump: i === 0 && !!input.jump }, 1 / hz)
+        const tap=input.sprint&&c.frame.vaultDistance!==undefined
+        c.step({ ...rest, ...input, jump: !!tap || i === 0 && !!input.jump }, 1 / hz)
       }
     }
     function stopAt(index: number) {

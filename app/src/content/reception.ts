@@ -4,11 +4,11 @@ import type { Art } from './finishes'
 import { mug, pencils, phone, plant, stack, vaultMat, worktop } from './furniture'
 
 const half=Math.PI/2
-const brass='#b29565', walnut='#906244', teal='#496661', linen='#e7ddca'
+const brass='#e6a048', walnut='#906244', teal='#304957', linen='#e7ddca'
 
 function badge(s:SetBuilder,art:Art) {
   s.block(0,.004,0,.091,.007,.123,'#bbc3c4')
-  s.at(0,.009,0,0,-half).label(0,0,0,.086,.115,art.signs.badge)
+  s.at(0,.009,0,0,-half).label(0,0,0,.086,.115,art.signs.dockPass)
   s.block(0,.011,-.057,.034,.007,.022,'#757776')
   s.wire([[0,.008,-.065],[.066,.008,-.106],[.104,.006,-.013],[.085,.006,.109],
     [.019,.007,.145],[-.087,.006,.137],[-.059,.006,.036],[0,.009,-.065]],.004,'#426998',16)
@@ -17,15 +17,15 @@ function badge(s:SetBuilder,art:Art) {
 export function reception(m:SetBuilder,b:Box,art:Art) {
   const s=m.at(0,0,0,Math.PI)
   const {h,w,d}=b
-  // Recessed kick, vertical oak battens, and one uninterrupted quartz worktop.
+  // Stamped metal front, caution stripes and a clear vaulting lane.
   s.bevel(0,.05,0,w-.167,.1,d-.14,.043,'#44444a')
   s.bevel(0,.465,0,w-.082,.77,d-.095,.074,teal)
   for (const side of [-1,1]) {
     for(let j=0;j<11;j++){
       const x=side*(.879+j*.076)
-      s.block(x,.467,d*.5-.04,.052,.731,.046,j%3 ? '#b08b65' : '#c69873','oak')
+      s.block(x,.467,d*.5-.04,.052,.731,.046,j%3 ? '#456073' : '#607985')
     }
-    s.bevel(1.651*side,.465,-.014,.132,.734,d-.144,.041,'#b38760','oak')
+    s.bevel(1.651*side,.465,-.014,.132,.734,d-.144,.041,brass)
     const rear=s.at(side*.805,.468,-d*.5+.031,Math.PI)
     for(let j=0;j<3;j++){
       rear.block(0,(j-1)*.236,0,1.583,.228,.022,walnut,'oak')
@@ -33,7 +33,7 @@ export function reception(m:SetBuilder,b:Box,art:Art) {
     }
   }
   s.block(0,.096,0,w-.081,.02,d-.078,brass)
-  s.block(0,h-.096,0,w-.074,.086,d-.029,walnut,'oak')
+  s.block(0,h-.096,0,w-.074,.086,d-.029,brass)
   s.bevel(0,h-.039,0,w,.078,d,.024,'#eee6da')
   s.block(0,.477,d/2-.026,1.593,.486,.039,brass)
   s.label(0,.477,d/2-.004,1.542,.433,art.signs.welcome)
@@ -48,9 +48,9 @@ export function reception(m:SetBuilder,b:Box,art:Art) {
   for(let i=0;i<3;i++){
     const card=rack.at((i-1)*.109,.121,0,0,-.216)
     card.block(0,0,0,.104,.167,.022,'#b9bcbb')
-    card.label(0,.016,.013,.092,.122,art.signs.badge)
+    card.label(0,.016,.013,.092,.122,art.signs.dockPass)
   }
-  rack.label(0,.028,.094,.278,.069,art.signs['VISITOR BADGES'])
+  rack.label(0,.028,.094,.278,.069,art.signs['DOCK PASSES'])
   badge(top.at(1.205,0,.211,.192),art)
   badge(top.at(1.517,0,.223,-.23),art)
 }
@@ -69,22 +69,6 @@ export function signIn(m:SetBuilder,b:Box,art:Art) {
   book.rod([.084,.042,.051],[.147,.042,-.106],.012,'#304759')
   badge(s.at(.811,b.h,-.073,-.198),art)
   s.block(.767,b.h+.011,.192,.103,.021,.092,'#f9e297')
-}
-
-export function waitingBench(s:SetBuilder,b:Box) {
-  const {w,h,d}=b
-  s.bevel(0,h-.135,0,w-.018,.105,d,.034,walnut,'oak')
-  for(const dz of [-.915,.915]){
-    const leg=s.at(0,0,dz)
-    leg.bevel(0,.035,0,w-.219,.07,.107,.018,'#48494b')
-    for(const side of [-1,1])leg.rod([side*.241,.049,0],[side*.284,h-.154,0],.071,'#555557')
-    leg.block(0,h-.17,0,w-.146,.067,.094,brass)
-  }
-  for(let j=0;j<3;j++){
-    const seat=s.at(0,h-.055,(j-1)*d/3)
-    seat.bevel(0,0,0,w,.11,d/3-.014,.05,'#b39081','fabric')
-    for(const x of [-.188,.188])seat.orb(x,.053,0,.037,.011,.037,'#946c58')
-  }
 }
 
 function dispenser(s:SetBuilder) {
@@ -148,20 +132,4 @@ export function bistro(m:SetBuilder,b:Box,art:Art) {
   }
   mug(top.at(-1.611,0,.19),teal)
   stack(top.at(-1.094,0,.069),art,.036)
-}
-
-export function island(m:SetBuilder,b:Box,art:Art) {
-  const s=m.at(0,0,0,half)
-  worktop(s,b.d,b.w,b.h,-1)
-  const top=s.at(0,b.h,0)
-  plant(top.at(-1.354,0,-.123))
-  mug(top.at(-1.113,0,.238),teal)
-  top.at(-1.335,.012,.279,-.173,-half).print(0,0,0,.247,.319,art.map.sheet)
-  const bowl=top.at(1.188,0,.137)
-  bowl.contact(0,0,0,.518,.489)
-  bowl.can(0,.067,0,.113,.134,teal,1.794,16)
-  bowl.can(0,.138,0,.204,.017,linen,1,16)
-  for(let i=0;i<7;i++)bowl.orb(Math.sin(i)*.124,.164,Math.cos(i)*.124,.097,.099,.094,
-    ['#bc573b','#e7a137','#82984a'][i%3])
-  bowl.orb(0,.192,0,.112,.106,.112,'#d89b43')
 }

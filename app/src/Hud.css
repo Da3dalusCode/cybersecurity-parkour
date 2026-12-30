@@ -107,6 +107,10 @@
 .treatment{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#111e33ea;text-align:center;padding:1.1em 2em;border-radius:8px;display:grid;gap:.4em}
 .treatment b{font:1.6em var(--display);text-transform:uppercase;color:var(--gold)}
 .treatment progress{accent-color:var(--gold);max-width:100%}
+.treatment.surgery{top:auto;bottom:max(4vh,env(safe-area-inset-bottom));min-width:19em;padding:.72em 1.2em .88em;gap:.21em;justify-items:center;border-left:4px solid #6ae9d6;box-shadow:0 5px 18px #1022384a}
+.surgery b{font-size:1.35em;letter-spacing:.03em}
+.surgery progress{width:100%;height:.45em}
+@media(max-height:510px){.treatment.surgery{left:var(--edge);bottom:var(--edge);transform:none;min-width:0;font-size:.86em}}
 @media(max-aspect-ratio:6/5){
   .injury{align-items:flex-end;justify-content:center;background:linear-gradient(0deg,#130d1b82,transparent)}
   .injury section{width:min(100%,32em);font-size:clamp(14px,1.95vh,19px);padding:1.25em}

@@ -4,7 +4,7 @@ import {
 } from 'three'
 import type { Box } from '../game/types'
 import { SetBuilder } from './geometry'
-import { BOXES, CEILING, DAIS, WING_START } from './layout'
+import {BOXES,CEILING,DAIS,WING_START,OFFICE_DOOR,LIFT_HEADER,LIFT_OPENING,LIFT_REVEAL} from './layout'
 import type { Art } from './finishes'
 import { elevator } from './elevator'
 
@@ -324,6 +324,23 @@ function stairRails(s: SetBuilder) {
   }
 }
 
+// Ground floor door trims. The piers and lintels are solid boxes built
+// together with the two Warehouse shafts, including the office-facing one.
+export function groundLift(door:SetBuilder,art:Art,accent:string){
+  const steel='#8e9292'
+  for(const side of [-1,1]){
+    door.block(side*(LIFT_OPENING+.006)/2,LIFT_HEADER/2,LIFT_REVEAL/2,.031,LIFT_HEADER,LIFT_REVEAL,steel,'trim')
+    door.block(side*(LIFT_OPENING/2+.042),1.494,LIFT_REVEAL+.009,.084,2.988,.032,accent,'trim')
+  }
+  door.block(0,LIFT_HEADER-.015,LIFT_REVEAL/2,LIFT_OPENING,.03,LIFT_REVEAL,steel,'trim')
+  door.block(0,LIFT_HEADER-.036,.257,2.071,.015,.065,'#fff1d9','light')
+  door.block(0,.016,LIFT_REVEAL/2,LIFT_OPENING,.032,LIFT_REVEAL,'#999e9e','trim')
+  for(let i=0;i<4;i++)door.block(0,.035,.121+i*.068,LIFT_OPENING,.008,.013,metal,'trim')
+  door.block(0,.005,LIFT_REVEAL+.094,LIFT_OPENING,.008,.097,accent,'trim')
+  elevator(door,art,1,LIFT_REVEAL)
+  door.block(0,3.055,LIFT_REVEAL+.021,2.549,.126,.076,accent,'trim')
+}
+
 export function architecture(group: Group, art: Art) {
   const s = new SetBuilder()
   ground(group,art,-9,-13.6,21,18,0,0)
@@ -393,13 +410,13 @@ export function architecture(group: Group, art: Art) {
   for(const [x,y,z,direction] of [[12.738,1.816,-6.118,-1],[9.942,1.754,17.878,1]]) {
     const guide=s.at(x,y,z,Math.PI)
     guide.block(0,0,0,1.639,.442,.039,'#d1cdc2','trim')
-    guide.label(0,0,.023,1.596,.396,art.signs[direction<0?'←  SOUTH WING':'SOUTH WING  →'])
+    guide.label(0,0,.023,1.596,.396,art.signs[direction<0?'←  WAREHOUSE':'WAREHOUSE  →'])
   }
   noticeboard(s.at(10.24,1.92,-5.89),art,2.26)
-  const frontElevator=s.at(1.36,0,17.991,Math.PI)
-  elevator(frontElevator,art)
-  frontElevator.block(0,3.301,.036,1.824,.481,.038,'#beb7ad','trim')
-  frontElevator.label(0,3.301,.057,1.774,.444,art.signs.lift)
+  const frontElevator=s.at(OFFICE_DOOR.x,0,OFFICE_DOOR.z,Math.PI)
+  groundLift(frontElevator,art,'#d4ac74')
+  frontElevator.block(0,3.563,LIFT_REVEAL+.036,2.01,.543,.038,'#beb7ad','trim')
+  frontElevator.label(0,3.563,LIFT_REVEAL+.057,1.964,.491,art.signs.lift)
   sign(s.at(-7.09,2.17,-5.891),art,'SUPPORT')
   s.print(-3.50,2.14,-5.913,3.5,4.08,art.map.paperPlane)
   s.print(4.175,2.14,-5.913,4.85,4.08,art.map.press)

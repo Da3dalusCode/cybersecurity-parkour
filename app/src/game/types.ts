@@ -39,7 +39,6 @@ export interface MotionFrame {
   groundAt: (x: number, z: number, maxY?: number) => number // top surface below maxY
 }
 export interface Input {
-  manualVault?: boolean
   rush?: boolean
   x: number; z: number // normalized WORLD direction with analog magnitude
   boost?: boolean

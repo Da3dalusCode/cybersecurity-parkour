@@ -11,16 +11,25 @@ class OfficeAudio {
   private bus?: GainNode
   private talk?: AudioBufferSourceNode
   private takes?: Promise<(AudioBuffer|null)[]>
+  private track?:Promise<AudioBuffer>
+  private music?:AudioBuffer
+  private player?:AudioBufferSourceNode
+  private mix?:GainNode
+  private offset=0
+  private started=0
   private generation=0
   private n=0
   on=true
 
+  private context(){
+    return this.ctx??=new AudioContext()
+  }
   unlock(enabled:boolean) {
     this.on=enabled
     if (!enabled) {this.stop(); return}
     try {
-      if (!this.ctx) {
-        const ctx=this.ctx=new AudioContext()
+      const ctx=this.context()
+      if (!this.bus) {
         this.bus=ctx.createGain()
         this.bus.connect(ctx.destination)
         this.noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
@@ -28,16 +37,61 @@ class OfficeAudio {
         for (let i=0;i<a.length;i++) a[i]=2*Math.random()-1
       }
       this.bus!.gain.value=.45
-      void this.ctx.resume().catch(()=>{})
-      const ctx=this.ctx
-      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing'].map(async id=>{
+      void ctx.resume().catch(()=>{})
+      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing','casino-win'].map(async id=>{
         try{
-          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+(id==='briefing'?'?v=4':''))
+          const version=id==='briefing'?'?v=4':id==='casino-win'?'?v=2':''
+          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+version)
           if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
         }catch{ /* Captions remain visible if audio can't load. */ }
         return null
       }))
     } catch { /* Captions work without a sound device. */ }
+  }
+  // Out of Office has 52 bars at 120 BPM. Loop inside the recorded overlap
+  // so neither MP3 padding nor the encoder's edge fades interrupt the beat.
+  private readonly loopStart=.25
+  private readonly loopLength=104
+  async loadMusic(){
+    const ctx=this.context()
+    const resumed=ctx.resume()
+    this.track??=fetch(import.meta.env.BASE_URL+'audio/out-of-office.mp3?v=2').then(async response=>{
+      if(!response.ok)throw Error('Music unavailable')
+      return ctx.decodeAudioData(await response.arrayBuffer())
+    }).catch(error=>{this.track=undefined;throw error})
+    const [buffer]=await Promise.all([this.track,resumed])
+    this.music=buffer
+  }
+  playMusic(play:boolean){
+    const ctx=this.ctx
+    if(!ctx||!this.music||play===!!this.player)return
+    if(!play){
+      const at=this.offset+ctx.currentTime-this.started
+      this.offset=at<this.loopStart?at:this.loopStart+(at-this.loopStart)%this.loopLength
+      this.player!.stop()
+      this.player!.disconnect()
+      this.player=undefined
+      return
+    }
+    if(!this.mix){
+      this.mix=ctx.createGain()
+      this.mix.connect(ctx.destination)
+    }
+    const player=this.player=ctx.createBufferSource()
+    player.buffer=this.music
+    player.loop=true
+    player.loopStart=this.loopStart
+    player.loopEnd=this.loopStart+this.loopLength
+    player.connect(this.mix)
+    this.started=ctx.currentTime
+    this.mix.gain.cancelScheduledValues(this.started)
+    this.mix.gain.setValueAtTime(0,this.started)
+    this.duckMusic()
+    player.start(0,this.offset)
+  }
+  private duckMusic(){
+    if(!this.player||!this.mix||!this.ctx)return
+    this.mix.gain.setTargetAtTime(this.talk ? .045 : .16,this.ctx.currentTime,this.talk ? .025 : .14)
   }
   stop(){
     if (this.bus) this.bus.gain.value=0
@@ -47,6 +101,7 @@ class OfficeAudio {
     this.generation++
     this.talk?.stop()
     this.talk=undefined
+    this.duckMusic()
   }
   async yell(id=++this.n) {
     return this.speak((id-1)%shouts.length)
@@ -56,6 +111,9 @@ class OfficeAudio {
     void this.speak(shouts.length,true)
   }
   briefing(){this.consoleKey();void this.speak(shouts.length+3,true)}
+  // Both takes share one timeline so the horn and punch line stay in sync,
+  // even if the runner leaves the table immediately after the ball drops.
+  casinoWin(){return this.speak(shouts.length+4,true)}
   perform(){return this.speak(shouts.length+1,true)}
   consoleKey(){this.cue(1250,220,.09,.33,0,true);this.cue(970,970,.14,.092,.03)}
   clusterCheck(){
@@ -97,7 +155,8 @@ class OfficeAudio {
       gain.gain.value=amount;wall.delayTime.value=delay
       source.connect(wall).connect(gain).connect(bus)
     }
-    source.onended=()=>{if(this.talk===source)this.talk=undefined}
+    this.duckMusic()
+    source.onended=()=>{if(this.talk===source){this.talk=undefined;this.duckMusic()}}
     source.start()
   }
   // Short physical cues. The same noise buffer drives leather, paper and cloth.
@@ -137,6 +196,10 @@ class OfficeAudio {
     }
     if (['vault','slide','wallrun','walljump','jump','roll'].includes(type))
       this.cue(1100,type==='slide'?650:260,type==='slide'?.55:.33,.22,.02,true)
+  }
+  rouletteClick(){
+    this.cue(2160,960,.032,.115,0,true)
+    this.cue(790,450,.044,.065)
   }
   coffee(){this.cue(310,1540,.41,.13);this.cue(480,2200,.29,.11,.1,true)}
   perfect(){

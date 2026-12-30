@@ -62,7 +62,10 @@ export function turnCue(frame:MotionFrame,yaw:number,target:Point,next:Point|und
 const world=makeWorld(WORLD.filter(b=>b.label==='wallLine'||b.kind==='low'||b.kind==='desk'||b.kind==='obstacle'))
 export function traversalCue(frame:MotionFrame,goal:Point,jump:string,slide:string){
   const p=frame.position
-  if(frame.action==='roll')return ''
+  // A jump can be queued as the feet plant. Show the striped wall cue
+  // before entering the vault window for a case directly after a drop.
+  const rolling=frame.action==='roll'
+  if(rolling&&frame.progress<.6)return ''
   if(frame.action==='slide')return frame.progress>.28&&frame.progress<.96
     ?jump+' on the way out · Slide jump +180':''
   if(frame.action==='wallrun')return frame.progress>.7?'Tap '+jump+' again to kick away.':'Ride the wall over the case.'
@@ -73,11 +76,11 @@ export function traversalCue(frame:MotionFrame,goal:Point,jump:string,slide:stri
   if(length<.1)return ''
   const x=dx/length,z=dz/length
   for(const b of world.near(p.x+x*1.9,p.z+z*1.9)){
-    if(b.label==='wallLine'&&Math.abs(p.x-b.x)<1.45&&Math.abs(z)>.9){
+    if(b.label==='wallLine'&&frame.vaultDistance===undefined&&Math.abs(p.x-b.x)<1.45&&Math.abs(z)>.9){
       const start=(b.z-p.z)*z-b.d/2
       if(start< -.1&&start> -3.4)return 'Optional · '+jump+' beside the stripes to wall run.'
     }
-    if(b.kind==='wall')continue
+    if(rolling||b.kind==='wall')continue
     const d=span(b,p.x,p.z,x,z)
     if(!d||d.enter>=length)continue
     if(b.kind==='low'){

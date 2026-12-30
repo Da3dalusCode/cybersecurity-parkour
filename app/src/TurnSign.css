@@ -10,8 +10,10 @@
 #pin[data-when] span{background:var(--ink);color:#fff9e4;font-weight:800;padding:0 .55em;letter-spacing:.03em}
 #pin[data-when=ahead] span:before{content:'IN ';color:var(--gold)}
 #pin[data-when=now] span{display:none}
-#pin[data-when=now]:after{content:attr(data-turn);color:var(--ink);background:var(--gold);font-size:.88em;font-weight:800;letter-spacing:.055em;text-transform:uppercase;padding:.14em .6em;border:2px solid var(--ink);border-radius:.32em}
-#pin[data-when=now][data-turn=back]:after{content:'Turn back'}
+#pin[data-when=now]:after{content:attr(data-turn) ' · ' attr(data-control);color:var(--ink);background:var(--gold);font-size:.88em;font-weight:800;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap;padding:.14em .6em;border:2px solid var(--ink);border-radius:.32em}
+#pin[data-when=now][data-turn=back]:after{content:'Turn back · ' attr(data-control)}
+#pin button{display:none}
+#pin[data-when=now] button{display:block;position:absolute;inset:0;min-height:44px;background:transparent}
 #pin[data-when]:not([data-still]) .turn-sign{animation:turn-in .16s ease-out}
 @keyframes turn-in{from{scale:.78}to{scale:1}}
 @media(max-height:490px),(max-width:580px){#pin .turn-sign{width:3.5em}}

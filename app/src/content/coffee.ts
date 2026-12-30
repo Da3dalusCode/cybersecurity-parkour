@@ -7,28 +7,35 @@ import type {Art} from './finishes'
 
 const dark='#192931',chrome='#c5c9c2',gold='#de9341',cream='#ffeed3',red='#c34522',half=Math.PI/2
 
-// One small texture for the signs on the ends and the counter nameplate.
+// Switch the signs and the drink together, including when rewinding a replay.
+// Both states share a texture so pickups never require redrawing or uploading.
 function enamel(){
   const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=512
+  canvas.width=512;canvas.height=1024
   const c=canvas.getContext('2d')!
-  c.fillStyle='#113336';c.fillRect(0,0,512,512)
-  c.lineWidth=6;c.strokeStyle='#eaa950';c.strokeRect(10,10,492,268)
   c.textAlign='center'
-  c.font='800 113px Barlow, sans-serif'
-  c.fillStyle='#ffefcc';c.fillText('COFFEE',256,136,446)
-  c.fillStyle='#ffc258';c.fillRect(37,156,438,91)
-  c.font='800 66px Barlow, sans-serif'
-  c.fillStyle='#153737';c.fillText('+'+Math.round(100*(COFFEE_SPEED-1))+'% SPEED',256,224,419)
-  c.lineWidth=4;c.strokeRect(9,298,494,204)
-  c.font='700 99px Kalam, cursive'
-  c.fillStyle='#ffefcc';c.fillText('Espresso',256,412,446)
-  c.font='800 44px Barlow, sans-serif'
-  c.fillStyle='#ffc258';c.fillText('GRAB & GO',256,478)
+  for(const ready of [false,true]){
+    const text=ready?'+'+Math.round(100*(COFFEE_SPEED-1))+'% SPEED':'EMPTY'
+    const accent=ready?'#ffc258':'#b1baba',ink=ready?'#ffefcc':'#859290'
+    c.fillStyle=ready?'#113336':'#1f2a2c';c.fillRect(0,0,512,512)
+    c.lineWidth=6;c.strokeStyle=ready?'#eaa950':'#586869';c.strokeRect(10,10,492,268)
+    c.font='800 113px Barlow, sans-serif'
+    c.fillStyle=ink;c.fillText('COFFEE',256,136,446)
+    c.fillStyle=accent;c.fillRect(37,156,438,91)
+    c.font='800 66px Barlow, sans-serif'
+    c.fillStyle='#153737';c.fillText(text,256,224,419)
+    c.lineWidth=4;c.strokeRect(9,298,494,204)
+    c.font='700 99px Kalam, cursive'
+    c.fillStyle=ink;c.fillText('Espresso',256,404,446)
+    c.font='800 58px Barlow, sans-serif'
+    c.fillStyle=accent;c.fillText(text,256,483)
+    c.translate(0,512)
+  }
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
-  return new MeshBasicMaterial({map})
+  map.repeat.y=.5
+  return map
 }
 
 function machine(m:SetBuilder){
@@ -68,7 +75,7 @@ function machine(m:SetBuilder){
   }
 }
 
-function cartModel(art:Art){
+function cartModel(art:Art,map:CanvasTexture){
   const m=new SetBuilder()
   m.contact(0,.004,0,2.54,1.54)
   for(const x of [-.54,.54])for(const z of [-.225,.225]){
@@ -113,7 +120,7 @@ function cartModel(art:Art){
   table.can(CUP_X,.006,CUP_Z,.13,.012,dark,1,16)
   table.can(CUP_X,.014,CUP_Z,.126,.008,'#ffbe4d',1,16,'light')
   table.can(CUP_X,TRAY-.001,CUP_Z,.114,.003,'#59382e',1,16)
-  return m.finish('Espresso cart',{...art.materials,print:enamel()})
+  return m.finish('Espresso cart',{...art.materials,print:new MeshBasicMaterial({map})})
 }
 
 function takeaway(art:Art){
@@ -172,7 +179,13 @@ function vapour(){
 
 // A floor swap only moves one shared model. No new lights or shadow passes.
 export function createCoffee(site:Group,art:Art){
-  const cart=cartModel(art),drink=takeaway(art),steam=vapour()
+  const signs=enamel(),counterSign=signs.clone()
+  const cart=cartModel(art,signs),drink=takeaway(art),steam=vapour()
+  const lights=cart.getObjectByName('Espresso cart · light')!
+  const plaque=new SetBuilder()
+  // The cupboard door above the built-in brewer.
+  plaque.print(16.646,2.092,-13.203,.44,.2475,[0,224/512,1,288/512])
+  const cabinet=plaque.finish('Coffee sign',{...art.materials,print:new MeshBasicMaterial({map:counterSign})})
   drink.traverse(o=>o.castShadow=false)
   const kitchen=drink.clone()
   kitchen.position.set(...COFFEE[0])
@@ -184,7 +197,7 @@ export function createCoffee(site:Group,art:Art){
   drink.add(steam.mesh)
   cart.add(drink)
   drink.position.set(CUP_X,WORKTOP+TRAY,CUP_Z)
-  site.add(cart,kitchen)
+  site.add(cart,kitchen,cabinet)
   let current=0
   return (game:Engine,floor:number,replay:boolean,reduced:boolean)=>{
     const {shift,clock}=game
@@ -194,9 +207,13 @@ export function createCoffee(site:Group,art:Art){
       cart.position.set(x,0,z)
       cart.rotation.y=yaw
     }
-    const taken=shift.coffees.get(floor)
-    drink.visible=!game.lab&&(taken===undefined||replay&&clock<taken)
-    kitchen.visible=floor===1&&shift.roam&&!shift.coffees.has(0)
+    const time=replay?game.tape.current?.time:shift.elapsed
+    drink.visible=lights.visible=!game.lab&&shift.coffeeReady(floor,time)
+    signs.offset.y=drink.visible?0:.5
+    cabinet.visible=floor===1
+    const ready=cabinet.visible&&!game.lab&&shift.coffeeReady(0,time)
+    counterSign.offset.y=ready?0:.5
+    kitchen.visible=ready&&shift.roam
     const p=game.avatar.root.position
     steam.mesh.visible=Math.abs(p.x-cart.position.x)+Math.abs(p.z-cart.position.z)<16
     kitchenSteam.visible=Math.abs(p.x-kitchen.position.x)+Math.abs(p.z-kitchen.position.z)<10

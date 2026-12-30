@@ -33,7 +33,7 @@ export function createRobot(surfaces:readonly Box[]=[]){
     dt=clamp(dt,0,.20)
     const stop=mode==='off'
     const fault=mode==='runaway'
-    speed=stop?0:clamp(speed,0,9)
+    speed=stop?0:clamp(speed,0,15)
     shutdown=clamp(shutdown+dt*(stop?.95:-1.67),0,1)
     const fold=smoothstep(shutdown,.04,.92)
     const drop=smoothstep(shutdown,0,.65)
@@ -101,7 +101,9 @@ export function createRobot(surfaces:readonly Box[]=[]){
         const step=Math.abs(toe-heel)>.09
         const base=ground(px,pz,floor+.52)-floor
         if(!step)grade=Math.atan2(heel-toe,.28)
-        const high=step?Math.max(toe,heel):Math.max(base,lerp(heel,toe,.08/.28))+.02*Math.abs(grade)
+        // A foot already beyond a ledge must not drag the pelvis down
+        // to the next floor before the rest of the body leaves the deck.
+        const high=Math.max(-.16,step?Math.max(toe,heel):Math.max(base,lerp(heel,toe,.08/.28))+.02*Math.abs(grade))
         y=Math.max(.09+heelLift+high,y+high*(1-.88*rise))
       }
       leg.wave=-Math.sin(tau*(k-stance*.5))

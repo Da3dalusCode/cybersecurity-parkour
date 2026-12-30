@@ -40,7 +40,7 @@ function lift(m:SetBuilder,art:Art,paint:RoofPaint,room:Group){
   elevator(door.at(0,0,1.194),art,3)
   room.add(door.finish('Rooftop lift directory',{...paint.mats,signage:art.materials.signage}))
   m.block(0,3.423,1.192,5.784,.826,.108,dark)
-  m.label(0,3.384,1.25,2.32,.582,paint.signs[6])
+  m.label(0,3.384,1.25,3.92,.663,paint.signs[6])
   m.block(0,3.858,1.137,5.888,.124,.533,iron)
   m.block(0,3.778,1.327,4.735,.039,.055,'#fff9dc','light')
   m.block(0,4.01,0,8.24,.222,2.465,dark)

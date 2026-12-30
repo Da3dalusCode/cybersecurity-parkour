@@ -35,7 +35,7 @@ test('three actual desk vaults scatter printed sheets, settle on supporting surf
   const desks = VAULTS.map(z => BOXES.find(d => d.kind === 'desk' && d.z === z)!)
   let maxBend = 0
   for (let t = 0; t < 300; t++) {
-    c.step({ x: 0, z: -1, sprint: true, jump: false, slide: false, held: false }, 1 / 60)
+    c.step({ x: 0, z: -1, sprint: true, jump:c.frame.vaultDistance!==undefined, slide: false, held: false }, 1 / 60)
     update(c.frame.position, t / 60, 1 / 60, c.frame.action)
     frames().forEach((m, i) => {
       const { x, z, w, d, h } = desks[Math.floor(i / 4)]

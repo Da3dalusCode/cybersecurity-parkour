@@ -167,6 +167,7 @@ export function portrait(f:Figure,id:number) {
   f.sweep(lower,mix(skin,'#c05150',female?.56:.125),6,[0,1,0])
   f.sweep(upper,female?mix(line,'#9c353a',.43):dye(skin,.81),6,[0,1,0])
   f.sweep(middle,'#6c3430',5,[0,1,0])
+  f.gasp()
   if(beard) for(const s of [-1,1]) {
     f.sweep([[2*s,57,121,1],[13*s,57,122,6,4],[27*s,53,119,7,4],[41*s,42,111,2]],hair,6,[0,1,0])
   }

@@ -206,7 +206,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     return candidate
   }
 
-  function startTraversal(fx: number, fz: number, sprint: boolean, grip: boolean, manual:boolean) {
+  function startTraversal(fx: number, fz: number, sprint: boolean, grip: boolean) {
     let support: Solid | undefined
     let near = frame.grounded ? 1.24 : GRIP_DISTANCE, far = 0
     for (const b of world.near(p.x, p.z)) {
@@ -227,9 +227,9 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     if (!support) return false
     const depth = far - near
     const fast = sprint && v.x * fx + v.z * fz > 3.25
-    const pressed=manual&&armed===support
+    const pressed=armed===support
     const climb = !pressed && grip && support.canStand && near <= (jumpBuffer > 0 ? .76 : GRIP_DISTANCE) && depth >= .39
-    const vault = (!manual||pressed) && !climb && fast && near > .46 && depth <= 2.05 && support.top - p.y <= 1.17
+    const vault = pressed && fast && near > .46 && depth <= 2.05 && support.top - p.y <= 1.17
       && (support.kind === 'desk' || support.kind === 'rail' || support.kind === 'obstacle')
     if (!vault && !climb) return false
 
@@ -248,8 +248,8 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       kind: vault ? 'vault' : 'climb', start: p.clone(), dx, dz, endY,
       top: support.top + (vault ? .03 : 0),
       up: Math.max(.08, (near - .08) / dist), down: (far + .12) / dist,
-      duration: vault ? pressed&&perfect ? clamp(dist / (clamp(speed(),5.65,RUN*RUSH_SPEED)*1.22), .34, .62)
-        : clamp(dist / clamp(speed(), 5.65, manual?RUN*RUSH_SPEED:RUN), .42, .76) : .64,
+      duration: vault ? perfect ? clamp(dist / (clamp(speed(),5.65,RUN*RUSH_SPEED)*1.22), .34, .62)
+        : clamp(dist / clamp(speed(), 5.65, RUN*RUSH_SPEED), .42, .76) : .64,
       elapsed: 0,
     }
     // Never tunnel through a monitor, adjoining desk, divider, ceiling, etc.
@@ -620,11 +620,11 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     }
     if (!frame.grounded && input.held && catchWall(input)) return
     const grip = jumpBuffer > 0 || input.held
-    if ((frame.grounded && input.sprint) || grip) {
+    if (armed || grip) {
       const length = Math.hypot(input.x, input.z)
       const fx = length > .1 ? input.x / length : Math.sin(frame.yaw)
       const fz = length > .1 ? input.z / length : Math.cos(frame.yaw)
-      if (startTraversal(fx, fz, frame.grounded && input.sprint && length > .1, grip, !!input.manualVault)) return
+      if (startTraversal(fx, fz, frame.grounded && input.sprint && length > .1, grip)) return
     }
     if (jumpBuffer > 0 && coyote > 0) {
       if (catchWall(input)) return
@@ -694,8 +694,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     // A tap immediately after hitting the table should still climb once
     // Andrew gets his balance back. Never repeat a jump on a held key.
     const locked = move?.kind === 'stumble' ? Math.max(0, move.duration - move.elapsed) : 0
-    if(!input.manualVault)frame.vaultDistance=undefined
-    const surface=input.manualVault?approach(input):undefined
+    const surface=approach(input)
     if(armed!==surface)armed=undefined
     if(input.jump&&surface){
       armed=surface

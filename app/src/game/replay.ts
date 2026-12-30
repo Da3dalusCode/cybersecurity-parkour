@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three'
 import { TASKS } from '../content/layout'
 import {STOPS} from './shift'
+import {replayRobot,type RobotPose} from './robotRoute'
 import {clearance} from './camera'
 import {ceilingAt} from '../content/building'
 import type { Andrew } from '../character/model'
@@ -23,6 +24,7 @@ type Sample = {
   time: number
   stamp: number
   stopped: boolean
+  robot?:RobotPose
   performance: boolean
 }
 export class Tape {
@@ -31,11 +33,12 @@ export class Tape {
   private next=0
   time=0
   current?:Sample
+  robot?:RobotPose
   constructor(private avatar: Andrew){}
   get duration(){return Math.max(0,(this.frames.length-1)/RATE)}
   private sample(i:number){return this.frames[(this.first+i)%MAX]}
   record(t:number, room:number, shout:number, prop:Object3D,stamp:number,stopped:boolean,performance:boolean,
-         action:Action,clock:number,reaction?:Reaction,remark?:Remark) {
+         action:Action,clock:number,reaction?:Reaction,remark?:Remark,robot?:RobotPose) {
     if(t+1e-6<this.next)return
     this.next=t+1/RATE
     const {root,skeleton,bones}=this.avatar
@@ -49,6 +52,7 @@ export class Tape {
     }
     s.time=t;s.room=room;s.shout=shout;s.cup=prop.visible
     s.stamp=stamp;s.stopped=stopped
+    s.robot=robot
     s.performance=performance
     s.action=action;s.clock=clock;s.reaction=reaction;s.remark=remark
     root.position.toArray(s.pose)
@@ -62,6 +66,7 @@ export class Tape {
     const slot=Math.min(t,this.duration)*RATE, index=Math.floor(slot)
     const a=this.sample(index),b=this.sample(Math.min(this.frames.length-1,index+1))
     const f=slot-index
+    this.robot=a.robot&&b.robot?replayRobot(a.robot,b.robot,f):a.robot
     const {root,bones,skeleton}=this.avatar
     const blend=(i:number)=>MathUtils.lerp(a.pose[i],b.pose[i],f)
     root.position.set(blend(0),blend(1),blend(2))

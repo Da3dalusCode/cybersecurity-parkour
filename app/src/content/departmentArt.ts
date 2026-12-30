@@ -6,6 +6,7 @@ import type {Box} from '../game/types'
 import {studio,plant,lab,type Department} from './departments'
 import {freightRack} from './dispatch'
 import {keyboard,monitor} from './furniture'
+import {conveyor,dockSigns,networkRack,shipment,shortcut} from './warehouse'
 
 const pi=Math.PI,half=pi*.5,steel='#404b55',silver='#a5b2ba',ink='#222c39',yellow='#ffc24a'
 const light='#fff9ea'
@@ -20,7 +21,7 @@ function printShop(zone:Department,accent:string){
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   const material=new MeshBasicMaterial({map})
-  const company=zone===plant?'FACILITIES':zone===lab?'XCELTEK   /   ROBOTICS':'XCELTEK   /   PRODUCTION'
+  const company=zone===plant?'FACILITIES':zone===lab?'XCELTEK   /   ROBOTICS':'XCELTEK   /   WAREHOUSE'
   const cards:UV[]=[]
   for(const [i,task] of zone.tasks.entries()){
     const x=i%2*512,y=Math.floor(i/2)*256
@@ -36,20 +37,21 @@ function printShop(zone:Department,accent:string){
     c.restore()
     cards.push([(x+2)/1024,1-(y+254)/1024,508/1024,252/1024])
   }
-  let previous=-1
-  const mark=(count:number)=>{
-    if(count===previous)return
+  let previous=-1,lastBypass=0
+  const mark=(count:number,bypass=0)=>{
+    if(count===previous&&bypass===lastBypass)return
     for(let i=0;i<zone.tasks.length;i++){
-      if(previous>=0&&(previous>i)===(count>i))continue
+      if(previous>=0&&(previous>i)===(count>i)&&bypass===lastBypass)continue
       const x=i%2*512,y=Math.floor(i/2)*256
       const task=zone.tasks[i]
-      c.fillStyle=i<count?'#13564b':ink
+      const skip=i<count&&i>=4&&i<bypass
+      c.fillStyle=skip?'#472139':i<count?'#13564b':ink
       c.fillRect(x+12,y+162,500,94)
-      c.fillStyle=i<count?'#b2ffde':'#e3eaea'
+      c.fillStyle=skip?'#ffcbdd':i<count?'#b2ffde':'#e3eaea'
       c.font='bold 34px Arial'
-      c.fillText(i<count?'✓  '+task.done:task.title,x+34,y+215,438)
+      c.fillText(skip?'Bypassed':i<count?'✓  '+task.done:task.title,x+34,y+215,438)
     }
-    previous=count
+    previous=count;lastBypass=bypass
     map.needsUpdate=true
   }
   return {cards,material,mark}
@@ -119,21 +121,11 @@ function arm(s:SetBuilder,scale:number){
   for(const dz of [-.17,.17])s.block(1.434*scale,1.75,dz,.143,.273,.066,ink)
   s.wire([[0,1,.4],[-.8*scale,2.9,.44],[.93*scale,3.33,.41],[1.43*scale,2.13,.15]],.045,ink)
 }
-function cameraRig(s:SetBuilder){
-  s.contact(0,0,0,1.7,1.7)
-  for(let j=0;j<3;j++)s.at(0,0,0,j*2*pi/3).rod([0,.05,.51],[0,1.5,0],.055,steel)
-  s.block(0,1.52,0,.24,.18,.26,ink)
-  s.block(0,1.78,0,.45,.373,.662,steel)
-  s.block(0,1.991,-.18,.193,.05,.31,ink)
-  s.at(0,1.78,.36,0,half).can(0,0,0,.134,.211,ink,1.19,10)
-  s.at(0,1.78,.47,0,half).can(0,0,0,.136,.024,'#507fa0',1,10)
-  s.block(.166,1.89,.345,.06,.029,.04,'#ff5449','light')
-}
 
 function services(b:SetBuilder,d:Department,accent:string){
   const {x0,x1,z0,z1,height:h}=d
   const w=x1-x0,depth=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2
-  const floor=d===lab?'#afbbc0':d===plant?'#7b909f':'#b1a594'
+  const floor=d===lab?'#afbbc0':d===plant?'#7b909f':'#91989a'
   b.block(cx,-.101,cz,w,.2,depth,floor,'trim')
   b.block(cx,h+.05,cz,w,.1,depth,d===plant?'#334353':'#71757a','trim')
   for(let x=x0+.09;x<x1;x+=3){
@@ -172,13 +164,7 @@ function panel(b:SetBuilder,box:Box,d:Department,accent:string){
   const wall=b.at(0,0,0,side?half:0)
   const thick=Math.min(w,depth)
   const stripe=box.label==='wallLine'
-  const skin=d===lab?'#e5ded3':d===plant?'#acb7c0':'#d7c7b2'
-  if(box.label==='curtain'){
-    wall.block(0,h*.5,0,width,h,thick,ink,'trim')
-    for(let i=-width/2+.09;i<width/2;i+=.184)
-      wall.can(i,h*.5,0,.111,h,'#884146',1,6,'fabric')
-    return
-  }
+  const skin=d===lab?'#e5ded3':d===plant?'#acb7c0':'#b9c6ca'
   wall.block(0,h*.5,0,width,h,thick,stripe?steel:skin,'trim')
   wall.block(0,.624,0,width,1.25,thick+.022,steel,'trim')
   wall.block(0,1.26,0,width,.085,thick+.03,accent,'trim')
@@ -203,6 +189,10 @@ export function furnish(room:Group,art:Art,d:Department){
   services(s,d,accent)
   const rotors=new SetBuilder()
   const shutter=d===studio?loadingBay(room,s,art):undefined
+  if(d===studio){
+    shortcut(s,art)
+    dockSigns(s,art)
+  }
   const machines:Group[]=[]
   // Each third has its own bounds. The renderer can drop the equipment
   // behind the camera without one mesh per shelf, casing or bulb.
@@ -228,7 +218,7 @@ export function furnish(room:Group,art:Art,d:Department){
       continue
     }
     switch(label){
-      case 'panel': case 'partition': case 'curtain': case 'wallLine':
+      case 'panel': case 'partition': case 'wallLine':
         panel(a,box,d,accent);break
       case 'rostrum':case 'tread':
         a.block(0,(h-.06)/2,0,w,h-.06,depth,steel,'trim')
@@ -267,7 +257,11 @@ export function furnish(room:Group,art:Art,d:Department){
       case 'case': case 'cargo':{
         const sideways=depth>w
         const panel=a.at(0,0,0,sideways?half:0)
-        const top=d===lab?'#547681':d===plant?'#485a67':'#7f4739'
+        if(d===studio){
+          shipment(panel,art,Math.max(w,depth),Math.min(w,depth),h,Math.abs(Math.round(x+z)))
+          break
+        }
+        const top=d===lab?'#547681':'#485a67'
         if(d===plant&&label==='case'){
           // The service aisle uses wheeled, rack-mounted backup batteries.
           panel.contact(0,0,0,3.22,1.24)
@@ -290,6 +284,11 @@ export function furnish(room:Group,art:Art,d:Department){
         const b=a.at(0,0,0,across?half:0)
         const wide=top?2.25:3.55,long=top?3.6:.84
         b.contact(0,top?0:-1.065,0,wide+.4,long+.53)
+        if(d===studio){
+          if(top)conveyor(b.at(0,0,0,half),long,wide,h,true)
+          else conveyor(b,wide,long,h)
+          break
+        }
         if(d===plant&&!top){
           const pipe=b.at(0,.08,0,0,0,half)
           for(const j of [-1,0,1]){
@@ -316,7 +315,7 @@ export function furnish(room:Group,art:Art,d:Department){
       }
       case 'support':a.block(0,h/2,0,w,h,depth,steel);break
       case 'stock':freightRack(a,box,art);break
-      case 'cameraRig':cameraRig(a.at(0,0,0,x<15?.64:-.64));break
+      case 'switchRack':networkRack(a,art);break
       case 'blower':blower(a,rotors.at(x,base,z));break
       case 'robotArm':{
         const cell=new SetBuilder()
@@ -342,7 +341,7 @@ export function furnish(room:Group,art:Art,d:Department){
       }
     }
   }
-  const name=d===studio?'Production':d===lab?'Prototype lab':'Plant'
+  const name=d===studio?'Warehouse':d===lab?'Prototype lab':'Plant'
   room.add(s.finish(name+' envelope',art.materials),labels.finish(name+' controls',print))
   zones.forEach((b,i)=>room.add(b.finish(name+' bay '+i,art.materials)))
   const fans=d===plant?turbines(room,rotors,art):undefined
@@ -353,9 +352,10 @@ export function furnish(room:Group,art:Art,d:Department){
     const route=run.config.route as readonly number[]
     const at=route.indexOf(first)
     const count=run.roam||at<0?0:active?id-first:route.indexOf(id)>at?d.tasks.length:0
-    mark(count)
+    const bypass=d===studio?(run.wager==='express'?7:run.wager==='jackpot'?8:0):0
+    mark(count,bypass)
     if(shutter){
-      const target=count>=6?1:0
+      const target=count>=6&&!bypass?1:0
       raised=reduced||!dt?target:Math.min(target,raised+dt*.92)
       shutter.scale.y=1-.975*raised
       shutter.position.y=2.5+raised*2.876
@@ -403,6 +403,14 @@ function loadingBay(room:Group,b:SetBuilder,art:Art){
     }
     bay.block(side*2.86,1.37,.148,.16,2.88,.17,yellow,'trim')
     bay.block(side*3.15,.41,.154,.169,.193,.063,'#ff5f40','light')
+    door.label(0,1.856,.046,1.569,.383,art.signs[side<0?'cytek':'KEEP CLEAR'])
+    for(const y of [.356,1.362,2.381]){
+      door.block(side*1.204,y,.081,.263,.117,.069,silver)
+      door.block(side*1.321,y,.106,.052,.184,.069,steel)
+    }
+    const bumper=bay.at(side*1.42,.15,.116)
+    bumper.block(0,0,0,2.79,.234,.119,steel)
+    for(let i=-4;i<=4;i++)bumper.block(i*.294,0,.063,.242,.094,.006,i%2?'#de492b':light,'light')
   }
   const cover=new SetBuilder()
   for(let i=0;i<16;i++){

@@ -1,5 +1,6 @@
 import {AREAS,shiftArea} from '../content/building'
 import {events,SHIFTS,STOPS} from './shift'
+import {LOSS_SECONDS} from './roulette'
 
 // Shared by the browser and the score Worker. No scene or DOM dependencies.
 export type GhostTrack={route:string;ticks:number;stride:number;poses:string}
@@ -44,6 +45,7 @@ export function validateTrack(value:unknown,id:number,ms:number,proof?:unknown):
   const stops=[spawn,...route.map(stop=>STOPS[stop].point)]
   let [lastX,lastY,lastZ]=spawn
   let lastTick=0,lastResets=0,nextEvent=0,expectedResets=0
+  let heldUntil=0
   if(proof!==undefined&&(!Array.isArray(proof)||!proof.length||proof.length>512))return false
   const rows=proof as number[][]|undefined
   if(rows)for(const row of rows){
@@ -69,17 +71,19 @@ export function validateTrack(value:unknown,id:number,ms:number,proof?:unknown):
         // Resets occur after the pose at their timestamp, checkpoints before.
         if(at>tick||at===tick&&kind==='reset')break
         nextEvent++
-        if(kind!=='reset'&&kind!=='checkpoint'&&kind!=='shutdown')continue
+        if(kind!=='reset'&&kind!=='checkpoint'&&kind!=='shutdown'&&
+          kind!=='house'&&kind!=='express'&&kind!=='jackpot')continue
         if(at<lastTick)return false
         if(kind==='reset'){
           if(!stops.some(p=>p[0]===px&&p[1]===py&&p[2]===pz))return false
           expectedResets++
         }else if(!reachable(px,py,pz,at-lastTick))return false
         lastTick=at;lastX=px;lastY=py;lastZ=pz
+        if(kind==='house')heldUntil=at+LOSS_SECONDS*60
       }
       if(resets!==(expectedResets&255))return false
     }
-    const dt=tick-lastTick
+    const dt=Math.max(0,tick-Math.max(lastTick,heldUntil))
     if(!rows&&resets!==lastResets){
       if(!stops.some(p=>Math.hypot(x-p[0],z-p[2])<=dt*12.5/60+.55&&Math.abs(y-p[1])<=dt*16/60+1.5))return false
     }else if(!reachable(x,y,z,dt))return false

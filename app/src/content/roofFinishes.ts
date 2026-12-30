@@ -32,7 +32,7 @@ function signage(){
     ['WIND SENSOR','WEATHER STATION     •     04',navy,'#b3d4e1'],
     ['CHILLER    02','COOLING PLANT     •     WEST',navy,gold],
     ['SOLAR    01','GENERATION     /     kWh',pine,'#a7dab2'],
-    ['ELEVATORS','1  LOBBY     2  EXECUTIVE     3  ROOF',navy,paper],
+    ['ELEVATORS','1 LOBBY    2 EXECUTIVE    3 ROOF    4 SERVERS    5 CYTEK',navy,paper],
     ['SUMMIT','RESEARCH PARK',navy,gold],
     ['A / C   RESET','OFFICE      •      MAIN  LOOP','#294747','#b7eac4'],
     [],

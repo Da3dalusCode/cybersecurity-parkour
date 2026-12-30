@@ -18,17 +18,15 @@ npm run preview -- --host 127.0.0.1 --port 4177 --strictPort
 
 Open [the local build](http://127.0.0.1:4177/cybersecurity-parkour/) in a browser with WebGL 2 and hardware acceleration. For development, `npm run dev` serves the source at the path printed by Vite.
 
-Choose **Start shift** or press **Enter**. The clock starts when you move. Follow the sticky note and yellow marker. A bent arrow previews the next turn and counts down the distance. Turn when the arrow moves to the side. A U-turn means the route is behind you. Step into the ring or walk up to the marked equipment. During a pickup, press **G** or tap the turn arrow to leave facing the next stop.
+Choose **Start shift** or press **Enter**. The clock starts when you move. Follow the sticky note and yellow marker. A bent arrow previews the next turn and counts down the distance. Turn when the arrow moves to the side. A U-turn means the route is behind you. Touch the edge of the ring or walk up to the marked equipment. Andrew’s body counts, so a glancing pass works. During a pickup, press **G** or tap the turn arrow to leave facing the next stop.
 
-**Manual** is the default. Sprint toward the striped desks and tap **Space** once per vault. Hit the gold part of the gauge for a faster hand plant. The gold carpet bands mark this timing on the way to the printer. If you get stuck against a desk, hold **Space** to climb over it. The side aisles are open too.
-
-**Settings → Movement** also offers **Auto vault** for manual steering with automatic vaults and **Auto turn + vault** for the old assisted run. Old saves start in Manual because the previous version saved automatic turning even when you never selected it. Your progress and other settings carry over.
+**You control every turn and vault.** Sprint toward the striped desks and tap **Space** once per vault. Hit the gold part of the gauge for a faster hand plant. The gold carpet bands mark this timing on the way to the printer. If you get stuck against a desk, hold **Space** to climb over it. The side aisles are open too.
 
 **Explore building** has eleven starting points. Take the elevator or use **Change floor** to move between the office, executive suite, roof, server room and Cytek. The sticky note counts the lost memos across every floor. Changing floors preserves the collection. Returning to the title starts a new hunt. Try **Water break** to deliver the orange bottle for 500 points, or step straight into Andrew’s or Fadi’s office.
 
-Run within arm’s reach of the steaming takeaway cup on an espresso cart for 25% more speed for five seconds. Each floor has one cart, a step off the main route. Cups disappear when collected and stay gone across resets. The kitchen stop still serves a fresh mug on the second lap.
+Pass within arm’s reach of any side or corner of a stocked espresso cart for 25% more speed for five seconds. Each floor has one cart, a step off the main route. The sign changes to **Empty** when the cup is gone. Resets don’t refill carts. The built-in kitchen brewer also serves a cup on an early visit and a fresh mug for each required coffee stop.
 
-**Landing practice** starts on the Cytek library mezzanine. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. Finish a shift to clear the limp, or choose care from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. The injury carries over through restarts. Recovery uses the shift clock.
+**Landing practice** starts on the Cytek library mezzanine. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. Finish a shift to clear the limp, or choose care from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. The injury carries over through restarts. Recovery uses the shift clock. During surgery two medics run in, kneel and wrap Andrew’s foot. The bandage is visible only during the eight-second cutaway. Reduce motion holds a still view of the treatment.
 
 Try **Rooftop AC units** to practice mantling. Move toward the first unit and hold Jump. Release forward once Andrew grabs the lip. Sprint across the top and jump just before the far edge to clear the 3.94 m gap. The same grab works on solid desks, counters, crates and equipment with space to stand. Screens, rails and thin dividers cannot support a mantle.
 
@@ -40,19 +38,22 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | X | Spend a charged Rush for 30% more sprint speed. |
 | Space beside a wall | Sprint along the wall and jump to run along it. Tap again to kick away. |
 | Space during a slide | Jump as you leave a bench to carry your speed and earn 180 extra points. |
-| Z | Roll forward from a standstill or walk. Sprint into a dive roll on open ground. Tap Jump as you come up to jump or vault. |
+| R or Z | Roll forward from a standstill or walk. Sprint into a dive roll on open ground. Tap Jump as you come up to jump or vault. |
 | C or Ctrl | Slide while moving. Hold on landing from a long fall to roll. |
 | Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. Turn off Mouse look to drag instead. A and D move sideways without turning the camera. |
 | E near an elevator | Choose a destination in free roam. You can also pause and select **Change floor**. |
 | G | Face the current objective |
-| F | Yell “CYBERSECURITY!” between stunts |
+| F | Enter the casino while the invitation is visible. Elsewhere, yell “CYBERSECURITY!” between stunts. |
 | V | Signature yell. Finish the current stunt, then face the camera and raise one index finger. |
-| R | Return to the last stop and lose the combo and Rush. At results, retry the shift. |
+| Backspace | Return to the last stop and lose the combo and Rush. |
+| R at results | Retry the shift. |
 | Esc or P | Pause |
-| M | Toggle sound |
+| M | Mute all audio or restore the previous mix. |
 | B | Show the skeleton and collision inspector |
 
 On a touchscreen, drag the left stick to move and push it to the edge to sprint. Swipe to turn. Tap Jump for each vault. Tap Roll at low speed for a short roll or at a sprint for a dive. Tap the gold Rush button when you want the burst. The other buttons handle sliding, yelling and facing the target.
+
+**Music** starts on your first click, tap or Enter. The title and pause screens have a switch for **Out of Office**, an original ’80s rock track with a 104-second loop. The browser remembers your choice and respects older muted saves. Settings lets you turn voices and effects on or off separately. The music pauses with the game, lowers during dialogue and resumes where it left off.
 
 ## Rush and ghost races
 
@@ -69,15 +70,17 @@ The results show your biggest time loss on a single leg compared with your previ
 ## Campaign
 
 1. **Morning rounds** starts on the sales floor. Take the build sheet into the demo studio, collect the kit, rehearse on stage and pick up the client’s notes. Print the handouts, get coffee and take the meeting. Jump from the top step onto the conference table. Slide under the standing desk on the way home.
-2. **South wing** starts in reception. Get the training shoot rolling, collect the prop list and take the demo kit back. Run the loading bridge to open bay four, release the shipment, then scan it and return the manifest.
-3. **Sam’s robot** starts in the executive gallery. Step into the circle by the prototype. Sam calls for help from his private office at the back of the floor. The call pauses the clock and Space skips it. Follow the prototype into fabrication, shut down the test track and chase it over the control deck. Double back through the design office to disable the battery and reach the relay. Get within three metres and press F or tap Yell to trigger the voice override. The game uses a button input and never requests the microphone.
+2. **Warehouse** starts at dispatch. Image the client PCs, test the network switches and pack the order. Verify the serials, cross the loading bridge, open bay four and send the shipment. Pick up the label and scan the order on your way back.
+3. **Sam’s robot** starts in the executive gallery. Step into the circle by the prototype. Sam calls for help from his private office at the back of the floor. The call pauses the clock and Space skips it. The prototype paces itself ahead of you until the relay. Follow it into fabrication, shut down the test track and chase it over the control deck. Double back through the design office to disable the battery and reach the relay. Get within three metres and press F or tap Yell to trigger the voice override. The game uses a button input and never requests the microphone.
 4. **Incident response** starts with a call from Fadi Basma at Cytek reception. Get the flagged invoice from Finance, recover the original, compare it with Purchasing and take the evidence to Security. Confirm containment, print the incident response report, get the client’s signature in the boardroom and collect Fadi’s tea at the kettle. Deliver both to his office. The espresso carts still give Andrew a speed boost. You can walk the whole route. For the 500-point challenge, jump onto the conference table and slide across it during the meeting.
 5. **On the roof** starts near the outdoor lunch tables. Take the steps to the weather mast, climb the exchanger, slide under the pipes, read the meter and cross the bridge. Check the water tank and antenna, switch on the beacon, roll off the deck and restore the glasshouse vents and irrigation before returning to the elevator.
 6. **Server room** takes you into a shaking data center. Check the cluster, restart the pump, switch to backup power and restore the cooling loop. Then confirm replication and return the spare host to service. At the migration console, choose three batches with **1** and **2**, undo with **Z** and confirm with **Enter**. Tap the on-screen controls on mobile. Aim for equal load, then get to the last console to verify it. **Reduce motion** disables the shaking.
 
 During Fadi’s call, press **H** or tap **Library route** for a detour after the copier. Follow the stairs, take the memo, sprint off the mezzanine and hold C in the air. A clean roll within five seconds of the pickup earns 1,500 extra points. Release C before the table slide. Skip the call or let it finish for the direct route.
 
-In the front office, South wing and Cytek, people react to nearby stunts and yells. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
+**Hidden casino.** After verifying the serials in the Warehouse, press **F** or tap the invitation to meet Loai and Logan. Keep running to pass. At the table the clock pauses. Choose red (**1**) or black (**2**), or leave with **Space**. You get one spin per run. A match pays **5,000 points** and lets you run through the side passage to the label printer. Green zero pays **6,000 points** and sends you straight to dispatch. A miss adds five seconds, including in Overtime. Press **Space** or tap the result button to resume. The payout compensates for the skipped tricks and stops. Both routes use the same leaderboard.
+
+In the front office, Warehouse and Cytek, coworkers ahead of you turn, flinch, raise their hands and comment on stunts. Look for the yellow exclamation marks. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
 
 **Next shift** or Enter continues the campaign. All eight shifts, including the bonus runs, are available from **Choose shift** immediately. The title screen selects your first unfinished shift when you return. Close-ups and the migration planner pause the timer. Press Space or tap Skip during a close-up to get moving again.
 
@@ -86,7 +89,7 @@ In the front office, South wing and Cytek, people react to nearby stunts and yel
 1. **Paper chase** reverses the route and requires five yellow memos. If you reach the last leg short of five, the arrow points to a missing memo.
 2. **Last pickup** gives you 100 seconds to finish an office lap and a longer studio delivery run.
 
-On the returns aisle, repair line and cold aisle, look for the striped wall. Jump alongside it to clear a case with a wall run instead of a vault. Use the side ramps to avoid drops, or hold Slide as you land to roll.
+In the quality control aisle, repair line and cold aisle, look for the striped wall. Jump alongside it to clear a case with a wall run instead of a vault. Use the side ramps to avoid drops, or hold Slide as you land to roll.
 
 Chain moves within 3.25 seconds for a multiplier up to ×8. Vary your tricks for full credit. Each trick pays up to five times per leg, at least 2.25 metres apart. Resetting breaks the combo. Memos pay 75 points. Earn a star for finishing, one for beating par and one for a shift-specific 500-point challenge. XP unlocks six titles and quarter-zip colors in Settings. Personal records, progression and settings stay on this browser. The security camera replay covers the last 180 seconds of movement and skips close-ups.
 
@@ -103,7 +106,7 @@ The overlay shows bones in turquoise, joint limits in gold, body collision capsu
 - The browser constructs the office and skinned characters locally. The geometry and movement controller share a layout in metres. The gameplay clock advances at 60 Hz, with two collision substeps. Traversal curves drive the root across furniture. Blended poses, limb IK, stance locks and inertial corrections drive the skeleton.
 - Impact reactions use constrained body segments and localized forces anchored to the player controller. Contact uses simplified shapes. The solver does not simulate individual clothing vertices or every finger against the room.
 - Auto graphics adapts resolution. Performance disables the lens pass and live shadows and uses lower resolution. Quality favors detail. Reduce motion cuts impact shake and speed zoom.
-- Six local MP3s provide Andrew’s three takes of “CYBERSECURITY!”, Sam’s call for help, Fadi’s phone call and the successful rebalance announcement. The browser mixes dialogue and effects using Web Audio. Playback needs no API key or voice service.
+- Local voice clips include Andrew’s three takes of “CYBERSECURITY!”, Sam’s call for help, Fadi’s phone call, the successful rebalance announcement and the roulette win. The win pairs [“Hurray!”](https://www.youtube.com/shorts/HN6SvH20nxk) with [“Free loot! Score!”](https://www.youtube.com/shorts/oVXxmJ3ii0g). The browser mixes dialogue, effects and the local music loop using Web Audio. Playback needs no API key or voice service.
 - The menu illustration in `app/public/desk-vault.webp` is separate from the real-time game. The reference photographs are not distributed.
 
 ## Hosting
@@ -114,7 +117,7 @@ Vite builds a static site in `app/dist` with the base path `/cybersecurity-parko
 
 Select **Post score** after a successful shift and enter a display name or alias (up to 64 characters). A single completed shift qualifies. The overall top ten sums each player’s best posted points per shift. Equal totals favor less total time and then the earlier submission. A retry replaces the previous run if it scores higher or ties in less time.
 
-The published game submits the public name, random browser ID, shift, clock mode, scoring events and movement recording. Posting always includes the recording. Unposted runs stay on the device. A Cloudflare Worker checks checkpoint order and travel times and computes the score. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. It also keeps the highest-scoring posted recording per player, shift and mode, breaking ties by time. Only the current overall top five have public ghosts. A player with an older score can add a ghost by posting a new finish, even if the new score is lower. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
+The published game submits the public name, random browser ID, shift, clock mode, scoring events and movement recording. Posting always includes the recording. Unposted runs stay on the device. A Cloudflare Worker checks checkpoint order and travel times and computes the score. For roulette the browser draws the pocket locally. The Worker checks that the wager took place at the fork, accepts at most one outcome and replays the corresponding route or penalty. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. It also keeps the highest-scoring posted recording per player, shift and mode, breaking ties by time. Only the current overall top five have public ghosts. A player with an older score can add a ghost by posting a new finish, even if the new score is lower. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
 
 The Worker is deployed separately from Pages. For local testing, install dependencies in both app and scores, then run these commands from scores.
 

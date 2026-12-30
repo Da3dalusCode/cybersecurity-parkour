@@ -1,25 +1,29 @@
 import {furnish} from './departmentArt'
-import {studio as soundstage} from './departments'
+import {studio as warehouse} from './departments'
 import { Mesh, PlaneGeometry, type Group } from 'three'
 import type { Box } from '../game/types'
-import { BOXES, WING_CEILING, WING_START } from './layout'
+import { BOXES, FREIGHT_SHAFT, OFFICE_SHAFT, WING_CEILING, WING_START } from './layout'
 import { SetBuilder } from './geometry'
 import { ground, sign, lobbyDoor } from './architecture'
-import { fixture, officeChair, softSeat } from './furniture'
-import { archive, flightCase, lectern, projection, seminarDesk, studio } from './training'
-import { bistro, island, reception, signIn, waitingBench } from './reception'
+import { fixture, officeChair } from './furniture'
+import { stockRoom, imagingCart, fleetBoard, stagingBench, networkBench } from './staging'
+import { bistro, reception, signIn } from './reception'
+import { conveyor, shipment } from './warehouse'
 import type { Art } from './finishes'
-import { elevator } from './elevator'
-import { acousticWall, directory, rearWall, rigging, vestibule, windows } from './wingShell'
+import { acousticWall, directory, liftCores, rearWall, rigging, vestibule, windows } from './wingShell'
 import { freightRack, manifest, parcels, scanTable } from './dispatch'
 
 const half=Math.PI/2
 const ceiling=WING_CEILING
 const metal='#4b555b', wall='#dcd6ce'
-const wood='#cca071'
+const yellow='#ffaf37'
 
 function shell(scene: Group, s: SetBuilder, art: Art) {
   ground(scene,art,-9,18,21,42,0,0)
+  for(const k of [-1,1]){
+    s.block(5.82,.004,23.2+k*1.421,6.79,.005,.071,yellow,'trim')
+    s.block(-6.51+k*1.642,.004,33.551,.071,.005,16.86,yellow,'trim')
+  }
   const roof=new Mesh(new PlaneGeometry(30,24),art.ceiling)
   roof.position.set(6,ceiling,30)
   roof.rotation.x=half
@@ -27,12 +31,13 @@ function shell(scene: Group, s: SetBuilder, art: Art) {
   s.block(6,(ceiling+4.25)*.5,18,30,ceiling-4.25,.15,wall,'trim')
   for(let i=0;i<9;i++) for(let j=0;j<8;j++) {
     const x=-9+(i+.5)*30/9,z=18+(j+.5)*3
+    if([OFFICE_SHAFT,FREIGHT_SHAFT].some(b=>Math.abs(x-b.x)<b.w/2+.83&&Math.abs(z-b.z)<b.d/2+.4))continue
     s.block(x,ceiling-.035,z,1.66,.067,.791,'#9e9b96','trim')
     s.block(x,ceiling-.071,z,1.581,.015,.717,'#fffcf8','light')
   }
   lobbyDoor(s.at(4.17,0,41.91,Math.PI),art)
   vestibule(s.at(0,0,18.152),art)
-  elevator(s.at(10.93,0,27.36,-half),art)
+  liftCores(s,art)
   rigging(s,art)
 }
 
@@ -40,12 +45,15 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
   const {x,z,w,h,d}=b, y=b.y-h/2
   const m=s.at(x,y,z)
   switch(b.label){
+    case 'liftJamb': case 'liftHeader':
+      m.block(0,h/2,0,w,h,d,'#273e4b','trim')
+      break
     case 'arch':
       m.block(0,h/2,0,w,h,d,wall,'trim')
       m.block(0,0,0,w,.072,.178,metal,'trim')
       for(const side of [-1,1]) m.block(side*(w/2-.01),-y/2,0,.074,y,.209,metal,'trim')
       directory(m.at(0,.346,-.099,Math.PI),art,
-        x<0 ? 'SHIPPING' : x>11 ? 'TRAINING ROOM' : 'SOUTH WING',1.96)
+        x<0 ? 'SHIPPING' : x>11 ? 'IT STAGING' : 'WAREHOUSE',1.96)
       sign(m.at(0,.346,.099),art,x>11 ? 'CONFERENCE' : 'FRONT OFFICE',1.96)
       break
     case 'wingWest': case 'wingEast':
@@ -56,7 +64,7 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       if(x===3.25)s.block(6,5.1,42.07,30,1,.16,wall,'trim')
       break
     case 'trainingWall':
-      acousticWall(m,art)
+      acousticWall(m,art,d)
       break
     case 'shippingWall':
       m.block(0,h/2,0,w,h,d,'#b4b8b5','trim')
@@ -71,7 +79,10 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
     case 'tier':
       m.block(0,h/2-.018,0,w,h,d,'#79777e','trim')
       ground(scene,art,x-w/2,z-d/2,x+w/2,z+d/2,h,h)
-      m.block(0,h-.024,-d/2,w,.048,.061,'#a88d6a','trim')
+      // The shaft splits two level strips. Only mark actual changes in height.
+      if(Math.abs(Math.abs(z-d/2-FREIGHT_SHAFT.z)-FREIGHT_SHAFT.d/2)>.001)
+        m.block(0,h-.024,-d/2,w,.048,.061,yellow,'trim')
+      for(const k of [-1,1])m.block(16.5-x+k*1.457,h+.004,0,.072,.003,d,yellow,'trim')
       break
     case 'wingStep':
       m.block(0,h/2,0,w,h,d,'#84776c','trim')
@@ -88,41 +99,38 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       break
     case 'balustrade':
       m.plane(0,h/2,0,w,h,'#8b9ba4','glass')
-      m.block(0,h-.029,0,w,.058,.087,wood,'oak')
+      m.block(0,h-.029,0,w,.058,.087,yellow,'trim')
       for(const dx of [-1,0,1]) m.block(dx*(w/2-.03),h/2,0,.045,h,.061,metal)
       break
     case 'returnBin': {
-      const bx=8.5+z-29.55
+      const bx=8.5+z-30.12
       fixture(s.at(x,0,z,-half).at(-bx,0,-z),{...b,x:bx,w:d,d:w,label:'bin'},art)
       break
     }
-    case 'avStand': case 'avLeg': case 'dispatchCart':
-      fixture(s.at(x,0,z,half).at(-x,0,-z), {...b,w:d,d:w,
-        label:{avStand:'standing',avLeg:'leg',dispatchCart:'cart'}[b.label]!},art)
-      break
+    case 'avStand': conveyor(m,w,d,h);break
+    case 'avLeg': m.block(0,h/2,0,w,h,d,metal);break
     case 'cart': case 'leg': case 'supply': case 'planter': case 'sideTable':
       fixture(s,b,art); break
-    case 'sofa':
-      softSeat(m.at(0,0,0,z>29 ? Math.PI : 0)); break
-    case 'trainingDesk': case 'rowDesk': seminarDesk(m,b,art); break
+    case 'sofa':case 'trainingDesk':case 'avCase':
+      shipment(m,art,w,d,h,Math.round(z));break
+    case 'rowDesk': stagingBench(m,b,art);break
     case 'studentChair':
       officeChair(m.at(0,0,0,Math.PI),'#4a6472',false); break
-    case 'studio': studio(m,b,art); break
+    case 'studio': networkBench(m,b,art);break
     case 'console': case 'tracking': break
-    case 'presentation': projection(m,b,art); break
+    case 'presentation': fleetBoard(m,b,art);break
     case 'reception': reception(m,b,art); break
     case 'guestBook': signIn(m,b,art); break
     case 'manifest': manifest(m,b,art); break
-    case 'island': island(m,b,art); break
+    case 'island':case 'bench':case 'dispatchCart':
+      conveyor(m.at(0,0,0,half),d,w,h,true);break
     case 'scan': scanTable(m,b,art); break
     case 'bistro': bistro(m,b,art); break
-    case 'lectern': lectern(m,b,art); break
-    case 'bench': waitingBench(m,b); break
+    case 'lectern': imagingCart(m,b,art); break
     case 'freightPallet': fixture(s,{...b,label:'pallet'},art); break
     case 'parcel': parcels(m,b,art); break
-    case 'avCase': flightCase(m,b,art); break
     case 'freightRack': freightRack(m,b,art); break
-    case 'books': archive(m.at(0,0,0,Math.PI),b,art); break
+    case 'books': stockRoom(m.at(0,0,0,Math.PI),b,art);break
   }
 }
 
@@ -136,7 +144,7 @@ export function southWing(scene: Group, art: Art) {
     const region=b.kind==='wall' || b.label==='arch' ? architecture : areas[row*3+col]
     props(scene,region,art,b)
   }
-  furnish(scene,art,soundstage)
-  scene.add(architecture.finish('South wing',art.materials))
-  areas.forEach((s,i)=>scene.add(s.finish('South zone '+i,art.materials)))
+  furnish(scene,art,warehouse)
+  scene.add(architecture.finish('Warehouse',art.materials))
+  areas.forEach((s,i)=>scene.add(s.finish('Warehouse zone '+i,art.materials)))
 }

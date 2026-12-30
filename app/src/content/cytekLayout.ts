@@ -1,4 +1,5 @@
 import type {Box,Point,Task} from '../game/types'
+import {CYTEK_LIFT} from './liftLayout'
 
 export const CYTEK_SPAWN:Point=[259,0,-2]
 export const CYTEK_ROUTE:number[]=[25,30,31,32,33,34,35,26,27,28,29]
@@ -55,6 +56,7 @@ add('floor','floor',270,19,38,.2,50,-.2)
 add('floor','floor',319,19,60,.2,50,-.2)
 for(const x of [250.9,349.1])add('wall','wall',x,19,.2,5.8,50)
 for(const z of [-6.1,44.1])add('wall','wall',300,z,98,5.8,.2)
+CYTEK_BOXES.push(...CYTEK_LIFT.boxes)
 
 // Fadi's office opens directly into the kitchen corridor.
 for(const z of [1,15])glass(270,z,12,.14)

@@ -5,10 +5,19 @@ import {ROOF_BOXES,ROOF_TASKS,TERRACE_TASKS} from '../content/roofLayout'
 import {EXEC_BOXES,EXEC_TASKS,ROBOT_HOME} from '../content/executiveLayout'
 import {DATA_BOXES,DATA_TASKS} from '../content/dataLayout'
 import {CYTEK_BOXES,CYTEK_TASKS} from '../content/cytekLayout'
-import type {Box,Task} from './types'
+import {RADIUS} from './controllerWorld'
+import type {Box,Point,Task} from './types'
 
 type Footprint=Pick<Box,'x'|'z'|'w'|'d'>
 type Feet={x:number;y:number;z:number}
+
+// The paint marks the outer edge of the target. Count contact with the
+// runner's capsule instead of requiring its centre to cross the line. A
+// half-centimetre covers the gap between 60 Hz samples on a grazing pass.
+export function touchesRing(p:Feet,center:Point,radius:number){
+  const reach=radius+RADIUS+.005
+  return (p.x-center[0])**2+(p.z-center[2])**2<=reach**2
+}
 
 // The ring is always a valid approach. Also accept a runner within arm's
 // reach of the real fixture, using the same bounds as movement and rendering.
@@ -39,7 +48,9 @@ attach(CYTEK_TASKS,CYTEK_BOXES)
 export function arrived(task:Task,p:Feet){
   const [x,y,z]=task.point
   if(Math.abs(p.y-y)>1.65)return false
-  if((p.x-x)**2+(p.z-z)**2<=task.radius**2)return true
+  // The voice command has a separate, fixed range.
+  if(task===EXEC_TASKS[4])return (p.x-x)**2+(p.z-z)**2<=task.radius**2
+  if(touchesRing(p,task.point,task.radius))return true
   const objects=fixtures.get(task)
   if(!objects||p.y<y-.32)return false
   // The projector screen is mounted on the shared conference room wall.

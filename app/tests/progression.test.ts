@@ -8,12 +8,13 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {checkRun} from '../../scores/replay'
 import {validateTrack} from '../src/game/ghostFormat'
 import {DT,Engine} from '../src/game/engine'
-import {clearInput,lift,press,steer} from '../src/game/input'
+import {clearInput,press,steer} from '../src/game/input'
+import {aim,drive,vaultKey} from './manual'
 import {configure,decideCare,home,patch,pause,request,resume,start,state} from '../src/game/session'
 import {events,COFFEE_SECONDS,SHIFT_ORDER,Shift,readProfile,punches,outfitReady} from '../src/game/shift'
 
 function visit(id:number,area:number|undefined,run:(engine:Engine,tick:(frames?:number)=>void,camera:PerspectiveCamera)=>void,overtime=false){
-  configure({sound:false,mouse:false,assists:true,reduced:false})
+  configure({sound:false,mouse:false,reduced:false})
   start(id,false,area!==undefined,area,overtime)
   assert.equal(state().phase,'loading')
   const engine=new Engine()
@@ -28,7 +29,6 @@ function visit(id:number,area:number|undefined,run:(engine:Engine,tick:(frames?:
   }
 }
 function sprint(){press('ShiftLeft');press('KeyW')}
-function button(k:string,on:boolean){if(on)press(k);else lift(k)}
 
 test('all eight routes open on a fresh save, but Overtime follows a finish on that route',()=>{
   assert.deepEqual(SHIFT_ORDER,[0,3,4,7,5,6,1,2])
@@ -84,13 +84,14 @@ test('coffee accelerates a real sprint, wears off on game time and cannot be far
     // Pass the cart in the normal lane, then cut half a step toward the cup
     // using the same analog input as the mobile stick. No pickup key.
     steer(0,-1)
-    tick(162)
+    for(let i=0;i<162;i++){vaultKey(game);tick()}
     assert.equal(game.shift.boost,0)
     assert.ok(game.frame.position.z>14)
     request('reset');tick()
     const approach=()=>{
       const {x,z}=game.frame.position
       steer(z>6&&x>258.43?.12:0,-1)
+      vaultKey(game)
       tick()
     }
     steer(0,-1)
@@ -176,8 +177,7 @@ test('the doctor takes four seconds of the actual run, including a deadline expi
     assert.ok(Math.abs(game.shift.elapsed-4)<1e-6)
     sprint()
     for(let i=0;i<4400&&!game.shift.outcome;i++){
-      button('Space',game.message.startsWith('Hold Space'))
-      button('KeyC',game.message.startsWith('C now'))
+      drive(game)
       tick()
     }
     const s=game.shift
@@ -203,11 +203,8 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
     const punched=state().profile.records[id].overtime
     sprint()
     for(let frame=0;frame<5900&&state().phase==='running';frame++){
-      const {x,z}=game.frame.position
-      if(frame%5===0){
-        button('Space',id===1&&s.taskIndex<40?s.taskIndex===1&&z<11.7&&z>8.1:game.message.startsWith('Hold Space'))
-        button('KeyC',id===1&&s.taskIndex<40?s.taskIndex===2&&x>2.6&&x<6.4||s.taskIndex===1&&z<7.9&&z>5.2:game.message.startsWith('C now')||game.message.startsWith('C to slide'))
-      }
+      if(frame%5===0)drive(game)
+      else aim(game)
       if(game.message.startsWith('Press F')&&!s.stopped)request('yell')
       if(s.migrating){s.plan(0);s.plan(1);s.plan(0);s.applyMigration()}
       tick()
@@ -267,10 +264,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
           decideCare(false)
           sprint()
         }
-        if(n%5===0){
-          button('Space',game.message.startsWith('Hold Space'))
-          button('KeyC',game.message.startsWith('C now')&&(route!=='limp'||!s.waypoint))
-        }
+        if(n%5===0)drive(game,{slide:route==='limp'&&s.waypoint?false:undefined})
         tick()
       }
       t.diagnostic([route,s.stop,s.lastAction,s.score,s.elapsed.toFixed(2)].join(' · '))

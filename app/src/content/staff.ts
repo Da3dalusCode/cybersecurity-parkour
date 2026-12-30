@@ -1,4 +1,4 @@
-import {Group,Vector3} from 'three'
+import {Group,Vector3,type Mesh} from 'three'
 import type {Art} from './finishes'
 import {OFFICE_SEATS} from './officeSeats'
 import {deskActor} from './colleagues'
@@ -7,6 +7,7 @@ import {Figure,dye,type Ring,type Sweep} from './staffSculpt'
 import {fadiSuit} from './fadiSuit'
 import {portrait,team,feminine} from './staffFaces'
 import {reactionTrack,type Reaction,type Seat} from './staffReactions'
+import {surpriseMarks} from './staffMark'
 export type {Reaction,Seat} from './staffReactions'
 
 function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
@@ -290,34 +291,43 @@ export function coworkers(scene:Group,art:Art) {
   return seatedTeam(scene,art,OFFICE_SEATS)
 }
 
-type Actor=ReturnType<typeof employee>&{facing:number;react:ReturnType<typeof reactionTrack>}
+type Actor=ReturnType<typeof employee>&{
+  facing:number;react:ReturnType<typeof reactionTrack>;mark:Mesh
+}
 const sides=[-1,1]
 export function seatedTeam(scene:Group,art:Art,seats:Seat[]) {
   const actors:Actor[]=[]
   const foreground:ReturnType<typeof deskActor>[]=[]
+  const markForSeat=surpriseMarks()
   for(const seat of seats){
     const {x,y,z,facing,id}=seat
+    const mark=markForSeat()
     if(id<2){
-      foreground.push(deskActor(scene,x,y,z,facing,id))
+      foreground.push(deskActor(scene,x,y,z,facing,id,mark))
       continue
     }
     const actor=employee(id,art)
     actor.mesh.position.set(x,y,z)
     actor.mesh.rotation.y=facing
     actor.look.rotation.order='YXZ'
+    actor.mesh.add(mark)
     scene.add(actor.mesh)
-    actors.push({...actor,facing,react:reactionTrack(seat,seats)})
+    actors.push({...actor,facing,mark,react:reactionTrack(seat,seats)})
   }
-  const update=(target:Vector3,time:number,dt:number,reaction?:Reaction,reduced=false)=>{
-    for(const react of foreground)react(target,time,dt,reaction,reduced)
+  const update=(target:Vector3,clock:number,dt:number,reaction?:Reaction,reduced=false)=>{
+    for(const react of foreground)react(target,clock,dt,reaction,reduced)
+    const time=reduced?0:clock
     const ease=1-Math.exp(-Math.min(dt,.06)*5)
-    for(const {mesh,look,lids,glance,right,left,facing,id,detail,spine,fingers,react} of actors){
+    for(const {mesh,look,lids,glance,right,left,facing,id,detail,spine,fingers,react,gasp,mark} of actors){
       const dx=target.x-mesh.position.x,dz=target.z-mesh.position.z
       const dist=dx*dx+dz*dz
       detail(dist)
       const a=Math.atan2(dx,dz)-facing
       const angle=Math.atan2(Math.sin(a),Math.cos(a))
-      const pose=react(angle,time,reaction,reduced)
+      const pose=react(angle,clock,reaction,reduced)
+      mark.visible=!!pose?.mark
+      if(mark.visible)mark.scale.setScalar(pose!.mark)
+      if(gasp)gasp.scale.y=.001+(pose?.gasp??0)
       const focus=pose?.focus??0,jolt=pose?.jolt??0,yaw=pose?.yaw??0
       const near=Math.max(0,1-dist/37)
       const interest=near*Math.max(0,Math.min(1,2.4-Math.abs(angle)))*(id===7?.34:id===2?.64:1)
@@ -332,7 +342,7 @@ export function seatedTeam(scene:Group,art:Art,seats:Seat[]) {
       const tilt=(pose?.tilt??0)*(phone?.11:1)
       spine.rotation.x=.011*breath+(meeting?.031:.012)-lean
       spine.rotation.z=.018*Math.sin(id)+.008*Math.sin(.93*time+id)+tilt*.37
-      const rotate=(phone?.012:.021*Math.cos(id))+follow*.049+(phone?0:.18)*focus*yaw
+      const rotate=(phone?.012:.021*Math.cos(id))+follow*.049+(phone?0:.36)*focus*yaw
       spine.rotation.y+=(rotate-spine.rotation.y)*alert
       const pitch=down-(down+.061)*interest+.018*Math.sin(time*1.65+1.7*id)
       const aim=focus*(phone?.12:1)
@@ -340,7 +350,7 @@ export function seatedTeam(scene:Group,art:Art,seats:Seat[]) {
       look.rotation.x+=(pitch*(1-aim)+aim*(pose?.pitch??0)+lean*.72-look.rotation.x)*alert
       look.rotation.z+=(.032*Math.sin(time*1.3+1.1*id)+interest*.047*Math.sign(angle)+tilt-look.rotation.z)*alert
       const beat=(time+id*1.39)%(3.75+.1*(id%5))
-      lids.scale.y=1+.09*focus-.94*Math.max(0,1-Math.abs(beat-1.68)*11,pose?.blink??0)
+      lids.scale.y=1+.09*focus+.46*(pose?.gasp??0)-.94*Math.max(0,1-Math.abs(beat-1.68)*11,pose?.blink??0)
       const scan=.145*Math.sin(time*2.8+id)
       const glanceTo=interest*Math.max(-.88,Math.min(.88,angle-look.rotation.y))+(1-interest)*scan
       const glanceAt=Math.max(-.81,Math.min(.81,yaw-look.rotation.y))

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {PerspectiveCamera,Vector3} from 'three'
 import {Chase,wrap} from '../src/game/camera'
+import {createController} from '../src/game/controller'
+import {RADIUS} from '../src/game/controllerWorld'
+import {WORLD} from '../src/content/building'
 import {DT,Engine} from '../src/game/engine'
 import {clearInput,lift,look,press,steer} from '../src/game/input'
 import {home,patch,request,start,state} from '../src/game/session'
@@ -9,6 +12,7 @@ import {arrived} from '../src/game/arrival'
 import {Shift,STOPS} from '../src/game/shift'
 import {ROOF_LIFT,ROOF_SPAWN} from '../src/content/roofLayout'
 import {checkRun} from '../../scores/replay'
+import {drive} from './manual'
 
 test('sidestepping never turns the view, including without mouse capture',()=>{
   try{
@@ -27,17 +31,17 @@ test('sidestepping never turns the view, including without mouse capture',()=>{
     steer(-1,0)
     view.advance(DT,false)
     assert.equal(view.yaw,1)
-    assert.equal(view.canAssist,false)
+    assert.equal(view.inputYaw,1)
   }finally{clearInput()}
 })
 
-test('minor mouse noise preserves an assisted corner, deliberate aim takes over smoothly',()=>{
+test('minor mouse noise preserves a requested pan, deliberate aim takes over smoothly',()=>{
   const view=new Chase()
   const quarter=Math.PI/2
   look.x=.00285
   view.advance(DT,false)
-  assert.ok(view.canAssist)
-  view.turn(quarter)
+  assert.ok(Math.abs(view.yaw-.00285)<1e-6)
+  view.recenter(quarter)
   for(let i=0;i<6;i++)view.advance(DT,false)
   look.x=-.00285
   view.advance(DT,false)
@@ -46,18 +50,18 @@ test('minor mouse noise preserves an assisted corner, deliberate aim takes over 
   look.x=.05
   view.advance(DT,false)
   assert.ok(view.yaw>angle)
-  assert.equal(view.canAssist,false)
+  assert.notEqual(view.inputYaw,quarter)
   assert.ok(Math.abs(view.inputYaw-quarter)<.2)
   const manual=view.yaw
   for(let i=0;i<36;i++)view.advance(DT,false)
   assert.equal(view.yaw,manual)
   assert.ok(Math.abs(view.inputYaw-manual)<1e-6)
-  assert.ok(view.canAssist)
+  assert.equal(view.yaw,manual)
 })
 
 function play(id:number,run:(game:Engine,tick:()=>void,camera:PerspectiveCamera)=>void){
   const profile=state().profile
-  patch({profile:{...profile,assists:true,mouse:false,reduced:false,sound:false}})
+  patch({profile:{...profile,mouse:false,reduced:false,sound:false}})
   start(id)
   const g=new Engine(),cam=new PerspectiveCamera(52,16/9,.038,90)
   patch({phase:'running'})
@@ -71,10 +75,7 @@ test('forward and the optical axis agree through a vault, jump, landing and slid
     press('KeyW');press('ShiftLeft')
     let nudged=false
     for(let i=0;i<4200&&!g.shift.outcome;i++){
-      if(i%5===0){
-        ;(g.message.startsWith('Hold Space')?press:lift)('Space')
-        ;(g.message.startsWith('C now')||g.message.startsWith('C to slide')?press:lift)('KeyC')
-      }
+      if(i%5===0)drive(g,{smooth:true})
       if(g.shift.stop===3&&!nudged&&Math.abs(wrap(g.chase.inputYaw-g.chase.yaw))>1){
         look.x=.00285
         nudged=true
@@ -90,6 +91,46 @@ test('forward and the optical axis agree through a vault, jump, landing and slid
   })
 })
 
+test('the camera clears the bench smoothly on slide jumps and late slides from a stop',()=>{
+  const runner=createController(WORLD,()=>{})
+  const view=new Chase(),cam=new PerspectiveCamera(52,16/9,.038,90)
+  const last=new Vector3(),dir=new Vector3()
+  const bench=WORLD.find(b=>b.label==='studioBench'&&b.x===-36)!
+  for(const {zoom,yaw=0,offset=0,jump=false,late=false,reduced=false} of [
+    {zoom:2.86,jump:true},{zoom:5.7,yaw:.42,jump:true,reduced:true},{zoom:1.5,reduced:true},
+    {zoom:2.86,yaw:1.2,jump:true},{zoom:2.86,late:true},{zoom:2.86,yaw:.35,offset:.8,jump:true}
+  ]){
+    runner.reset([bench.x+5,0,bench.z+offset],-Math.PI/2)
+    view.reset(-Math.PI/2+yaw)
+    view.distance=zoom
+    let crossed=false,jumped=false,tapped=false,stumbled=false
+    const f=runner.frame
+    for(let i=0;i<164;i++){
+      const slide=late?i>=62:f.position.x<bench.x+3.3
+      const tap=jump&&!tapped&&f.action==='slide'&&f.progress>.47
+      if(tap)tapped=true
+      runner.step({x:-1,z:0,sprint:true,jump:tap,held:false,slide},DT)
+      if(f.action==='jump')jumped=true
+      if(f.action==='stumble')stumbled=true
+      last.copy(cam.position)
+      view.apply(cam,f,DT,reduced)
+      const p=cam.position
+      if(i)assert.ok(p.distanceTo(last)<.45,'camera cut at '+i+' on zoom '+zoom)
+      if(Math.abs(p.x-bench.x)<bench.w/2){
+        crossed=true
+        assert.ok(p.y>.2&&p.y<bench.y-bench.h/2-.1)
+        assert.ok(p.distanceTo(f.position)>.85,'camera pushed into the runner by a leg')
+      }
+      cam.getWorldDirection(dir)
+      assert.ok(Math.abs(wrap(Math.atan2(dir.x,-dir.z)-view.yaw))<1e-6)
+      if(p.x<bench.x-2.6)break
+    }
+    assert.equal(stumbled,late)
+    assert.equal(jumped,jump)
+    assert.ok(crossed&&cam.position.x<bench.x-2.6&&cam.position.y>1)
+  }
+})
+
 test('a badge at the counter guides the player through the doorway, including after a reset',()=>{
   for(const reset of [false,true])play(3,(g,tick)=>{
     press('KeyW')
@@ -99,7 +140,7 @@ test('a badge at the counter guides the player through the doorway, including af
     if(reset){request('reset');tick()}
     else press('Space')
     press('KeyW');press('ShiftLeft')
-    for(let i=0;i<240&&g.shift.stop<2;i++)tick()
+    for(let i=0;i<240&&g.shift.stop<2;i++){drive(g);tick()}
     assert.equal(g.shift.stop,2)
   })
 })
@@ -153,6 +194,40 @@ test('each objective accepts its floor ring and the reachable side of its fixtur
   const laps=new Shift(2)
   laps.stop=3
   assert.equal(arrived(laps.goal,{x:-7,y:0,z:12.5}),false,'lap two starts in the aisle')
+})
+
+test('a grazing pass touches the painted ring and replays without expanding the voice command',()=>{
+  // Cross the tangent between 60 Hz samples with the runner's centre outside.
+  for(const task of Object.values(STOPS)){
+    const [x,y,z]=task.point
+    const p={x:x+task.radius+RADIUS,y,z:z+.08}
+    assert.equal(arrived(task,p),task!==STOPS[14],task.title)
+    assert.equal(arrived(task,{...p,y:y+1.7}),false,task.title)
+  }
+  const s=new Shift(5)
+  s.started=true
+  for(const id of s.config.route){
+    const [x,y,z]=s.goal.point
+    const contact={x:x+s.goal.radius+RADIUS,y,z:z+.08}
+    if(id===19)assert.equal(arrived(s.goal,{...contact,x:contact.x+.03}),false,'clear miss at the lift')
+    for(let i=0;i<240;i++)s.elapsed+=DT
+    s.tick(DT,contact)
+  }
+  assert.equal(s.outcome,'success')
+  assert.deepEqual(checkRun(5,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
+})
+
+test('a glancing doorway marker advances the route without awarding the actual pickup',()=>{
+  play(0,(g,tick)=>{
+    const s=g.shift
+    s.stop=s.config.route.indexOf(48)
+    const [x,y,z]=g.goal
+    assert.equal(g.goal,s.goal.via![0])
+    g.controller.reset([x+g.goalRadius+RADIUS,y,z])
+    tick()
+    assert.equal(g.goal,s.goal.point)
+    assert.equal(s.taskIndex,48)
+  })
 })
 
 test('console and tea stops still require their prerequisites',()=>{

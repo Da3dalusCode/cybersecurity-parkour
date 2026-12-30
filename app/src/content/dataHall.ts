@@ -4,6 +4,8 @@ import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import type { Art } from './finishes'
 import { SetBuilder } from './geometry'
 import { DATA_BOXES } from './dataLayout'
+import { DATA_LIFT } from './liftLayout'
+import { enclosedLift } from './elevator'
 import { hallArt, raisedFloor, rackLights } from './dataHallArt'
 import type { Box } from '../game/types'
 
@@ -152,6 +154,12 @@ function envelope(b:SetBuilder,lights:SetBuilder,beacons:SetBuilder,art:Atlas){
     for(const z of [-8,64]){
       if(z===64&&x!==208)continue
       const end=b.at(x,0,z,z===64?pi:0)
+      for(const side of [-3.54,3.54]){
+        end.block(side,1.31,.152,1.89,2.614,.292,'#5c707c','trim')
+        end.label(side,2.03,.309,1.62,.818,art.vent)
+        for(const k of [-.408,.408])end.label(side+k,.874,.308,.762,.762,art.fan)
+      }
+      if(x===DATA_LIFT.shaft.x&&z===-8)continue
       end.block(0,1.31,.035,2.63,2.623,.154,'#384652','trim')
       for(const side of [-1,1]){
         end.block(side*.603,1.268,.096,1.186,2.536,.069,'#768792','trim')
@@ -161,11 +169,6 @@ function envelope(b:SetBuilder,lights:SetBuilder,beacons:SetBuilder,art:Atlas){
         end.block(side*.56,.986,.202,1.04,.065,.095,'#c4cdd0','trim')
       }
       end.label(0,2.841,.047,.668,.203,art.sign('EXIT','#23764d'))
-      for(const side of [-3.54,3.54]){
-        end.block(side,1.31,.152,1.89,2.614,.292,'#5c707c','trim')
-        end.label(side,2.03,.309,1.62,.818,art.vent)
-        for(const k of [-.408,.408])end.label(side+k,.874,.308,.762,.762,art.fan)
-      }
     }
   }
   // The camera passes between the two outward-open fire doors.
@@ -347,6 +350,10 @@ export function createDataHall(art:Art){
     `)
   }
   const materials={...art.materials,signage:face}
+  // The directory uses the building signage atlas, separate from the racks.
+  const lift=new SetBuilder()
+  enclosedLift(lift,art,DATA_LIFT,4,'#526c80','#e3ab4a')
+  room.add(lift.finish('Server hall elevator',art.materials))
   envelope(sets,lamps,warning,atlas)
   services(sets,lamps,atlas)
   wayfinding(sets,warning,atlas)

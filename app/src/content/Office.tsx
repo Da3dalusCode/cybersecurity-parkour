@@ -78,7 +78,6 @@ export function createGround(art:Art) {
   room.add(workers)
   function update(player: Vector3, time: number, dt: number, still=false, reaction?:Reaction) {
     door(player,dt)
-    if(still) return
     animatePeople(player,time,dt,reaction,still)
     animateStudio(player,time,dt,reaction,still)
   }

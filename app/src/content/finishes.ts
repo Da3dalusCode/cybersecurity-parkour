@@ -521,9 +521,9 @@ function artwork() {
     text('INTEROFFICE',72,23,15,ink)
     text('MAIL',72,44,18,ink)
   })
-  tile('SOUTH WING',144,36,1902,2008,'#315958',()=>{
+  tile('WAREHOUSE',144,36,1902,2008,'#315958',()=>{
     c.textAlign='center'
-    text('SOUTH WING',72,25,17,'#fff9ef')
+    text('WAREHOUSE',72,25,17,'#fff9ef')
   })
   return { map, atlas: texture(c) }
 }

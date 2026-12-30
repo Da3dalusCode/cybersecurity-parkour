@@ -185,7 +185,7 @@ test('vaulting three desks on centre and offset lines plants a spread palm and c
     reset([offset, 0, 12.5], Math.PI)
     const desks = new Set<number>()
     for (let i = 0; i < 220; i++) {
-      tick({ ...idle, sprint: true, z: -1 })
+      tick({ ...idle, sprint: true, z: -1, jump:frame.vaultDistance!==undefined })
       if (frame.action !== 'vault' || frame.progress < .45 || frame.progress > .531) continue
       const target = frame.handTarget!
       desks.add(target.z)

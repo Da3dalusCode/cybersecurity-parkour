@@ -1,4 +1,4 @@
-import {Bone, Group, MathUtils, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3} from 'three'
+import {Bone, Group, MathUtils, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, type Mesh} from 'three'
 import {Tailor, blend, type Skin, type Point} from '../character/modelMesh'
 import {reactionTrack,type Reaction} from './staffReactions'
 
@@ -184,6 +184,9 @@ function portrait(a:Atelier) {
     a.tube([F([-3.91,3.48,11.44]),F([-2.38,3.67,12.28]),F([-.68,3.76,12.67]),F([.64,3.75,12.66]),F([2.41,3.74,12.27]),F([3.84,3.55,11.57])],[.04,.13,.14,.14,.12,.01],0x733e34,head)
     a.tube([F([-2.31,3.52,12.04]),F([-.66,3.52,12.48]),F([.55,3.51,12.48]),F([2.31,3.52,12.04])],[.01,.18,.18,.02],0xe09172,head)
   }
+  const mouth=reader?4.39:3.78
+  a.lens(F([0,mouth,12.85]),[2.25,1.73,.32],0x461e2a,'gasp',14,7)
+  a.lens(F([0,mouth+.86,13.09]),[1.73,.39,.14],0xfff3e6,'gasp')
   coiffure(a)
 }
 
@@ -508,7 +511,7 @@ function memo(a:Atelier) {
   }
 }
 
-export function deskActor(scene:Group, x:number, y:number,z:number, rest:number, id:number) {
+export function deskActor(scene:Group, x:number, y:number,z:number, rest:number, id:number,mark:Mesh) {
   const reader=id===0
   const bones:Record<string,Bone>={}
   const positions:Record<string,Point>={}
@@ -527,6 +530,7 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
   bone(pelvis,null,[0,56,-2])
   bone(chest,pelvis,[0,73,0])
   const pivot=bone(head,chest,[0,reader?111:114,reader?7:8.8])
+  const gasp=bone('gasp',head,[0,reader?113.39:115.78,reader?19.85:21.65])
   pivot.rotation.order='YXZ'
   if(reader)bone('memo',pelvis,[0,78,16])
   for(const s of sides){
@@ -584,7 +588,7 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
   mesh.name=reader?'Reading a memo':'Typing'
   mesh.boundingSphere = new Sphere(new Vector3(0,.78,.16),.93)
   const root=new Group()
-  root.add(bones.hips,mesh)
+  root.add(bones.hips,mesh,mark)
   root.updateMatrixWorld(true)
   const skeleton=new Skeleton(joints)
   mesh.bind(skeleton)
@@ -595,11 +599,15 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
   let follow=0
   let gaze=reader?-.095:-.31
   const response=reactionTrack({x,y,z,id,facing:rest})
-  function react(target:Vector3,time:number,dt:number,reaction?:Reaction,reduced=false){
+  function react(target:Vector3,clock:number,dt:number,reaction?:Reaction,reduced=false){
+    const time=reduced?0:clock
     const dx=target.x-x,dz=target.z-z
     const delta=Math.atan2(dx,dz)-rest
     const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
-    const pose=response(turn,time,reaction,reduced)
+    const pose=response(turn,clock,reaction,reduced)
+    mark.visible=!!pose?.mark
+    if(mark.visible)mark.scale.setScalar(pose!.mark)
+    gasp.scale.y=.001+(pose?.gasp??0)
     const focus=pose?.focus??0,jolt=pose?.jolt??0
     const yaw=pose?.yaw??0,tilt=pose?.tilt??0,lean=pose?.lean??0
     // She glances up from the memo when he reaches the cubicle. The typist
@@ -631,8 +639,8 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
     for(const side of ['r','l']){
       const s=side==='r'?-1:1
       const lift=pose&&(pose.spread||s===pose.side)?pose.raise:0
-      bones[side+'lid'].scale.y=.072+(.71+.16*follow+.15*focus)*Math.min(blink,1-(pose?.blink??0))
-      bones[side+'brow'].position.y=.1348+(s<0?.005:.001)*follow+.008*jolt+focus*(s<0?.006:.002)
+      bones[side+'lid'].scale.y=.072+(.71+.16*follow+.15*focus+.39*(pose?.gasp??0))*Math.min(blink,1-(pose?.blink??0))
+      bones[side+'brow'].position.y=.1348+(s<0?.005:.001)*follow+.013*jolt+focus*(s<0?.008:.005)
       const elbow=bones[side+'elbow']
       if(reader)elbow.rotation.x=paper
       if(!reader) {

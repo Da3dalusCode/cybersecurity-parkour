@@ -4,6 +4,7 @@ export {ROOF_ROUTE,TERRACE_TASKS,TERRACE_MEMOS} from './roofAnnexLayout'
 
 export const ROOF_SPAWN: Point = [118,0,-3]
 export const ROOF_LIFT: Point = [118,0,-6]
+export const ROOF_FACE=-7.6
 export const ROOF_TASKS: Task[] = [
   { room:'Sky terrace',title:'Reserve the patio',point:[118,0,12],radius:1.3, fixtures:['menu'],
     camera:[114,3.5,13.7],hint:'Sprint over both picnic tables.' },
@@ -30,7 +31,7 @@ for (const x of [109.9,155.1]) place('roofFence','wall',x,0,14,.2,5.9,48.4)
 place('roofFence','wall',132.5,0,38.1,45,5.9,.2)
 place('roofFence','wall',126.5,0,-10.1,33,5.9,.2)
 place('roofFence','wall',154.5,0,-10.1,1,5.9,.2)
-place('lift','prop',118,0,-8.8,8.2,4.12,2.4)
+place('lift','prop',ROOF_LIFT[0],0,ROOF_FACE-1.2,8.2,4.12,2.4)
 place('serviceDeck','floor',132.5,0,32.6,35,1.44,10.8)
 for(let i=0;i<9;i++)place('roofStep','stair',118,0,18.7+i*.4,5,.16*(i+1),.4)
 place('landing','floor',118,0,24.65,5,1.44,5.1)
