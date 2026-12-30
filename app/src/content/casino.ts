@@ -1,10 +1,11 @@
 import {
-  AdditiveBlending,CanvasTexture,Color,DirectionalLight,DoubleSide,Fog,HemisphereLight,InstancedMesh,MathUtils,
+  AdditiveBlending,CanvasTexture,Color,DirectionalLight,DoubleSide,Fog,Group,HemisphereLight,InstancedMesh,MathUtils,
   Mesh,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,Object3D,PerspectiveCamera,PlaneGeometry,PointLight,
   Scene,Shape,ShapeGeometry,SRGBColorSpace,Vector3,type Material,
 } from 'three'
 import {SPIN_TIME} from '../game/roulette'
 import {SetBuilder,type Finishes} from './geometry'
+import type {Art} from './finishes'
 import {casinoHosts} from './casinoHosts'
 import {roulette} from './roulette'
 
@@ -30,16 +31,20 @@ function halo(){
 
 const ink='#101326',plum='#351637',wine='#672446',brass='#c47f38',gold='#ffcf6c'
 const amber='#ffc75f',cream='#ffedb7',teal='#34f5d6',pink='#ff477c'
-function warehouse(scene:Scene,materials:Finishes){
+function warehouse(scene:Object3D,materials:Finishes,walkIn=false){
   const b=new SetBuilder()
-  b.block(0,-.065,0,14,.13,13,ink)
-  b.block(0,2.3,-3.75,12,8,.1,'#17102e')
-  b.block(0,1.52,-2.11,3.02,7,.1,plum)
+  if(!walkIn){
+    b.block(0,-.065,0,14,.13,13,ink)
+    b.block(0,2.3,-3.75,12,8,.1,'#17102e')
+  }
+  b.block(0,walkIn?1.84:1.52,-2.11,3.02,walkIn?3.68:7,.1,plum)
   // A fan of illuminated brass inlay, set into fluted burgundy velvet.
-  const back=b.at(0,1.15,-2.01)
+  const lift=walkIn?.52:0
+  const back=b.at(0,1.15+lift,-2.01)
+  const y=walkIn?.69-lift:0,h=walkIn?3.68:6
   for(let i=-19;i<20;i++){
-    back.can(i*.075,0,0,.04,6,i%2?wine:'#511735')
-    if(i%4===0)back.can(i*.075,0,.04,.006,6,brass)
+    back.can(i*.075,y,0,.04,h,i%2?wine:'#511735')
+    if(i%4===0)back.can(i*.075,y,.04,.006,h,brass)
   }
   for(let i=-10;i<=10;i++){
     const beam=back.at(0,-.49,.088,0,0,i*.113)
@@ -67,7 +72,7 @@ function warehouse(scene:Scene,materials:Finishes){
   spade.bezierCurveTo(.325,.167,.042,.283,0,.394)
   for(const [scale,z,color] of [[1,.078,brass],[.959,.085,cream],[.866,.09,'#321740'],[.798,.096,amber]] as const){
     const relief=new Mesh(new ShapeGeometry(spade),new MeshBasicMaterial({color}))
-    relief.position.set(0,1.19,-1.888+z)
+    relief.position.set(0,1.19+lift,-1.888+z)
     relief.scale.setScalar(scale)
     scene.add(relief)
   }
@@ -78,8 +83,8 @@ function warehouse(scene:Scene,materials:Finishes){
   crest.plane(0,0,.138,1.27,1.27,'#ae402f','glass')
   for(const side of [-1,1]){
     // Leave the warehouse equipment in sight, converted into lights for the club.
-    for(let j=0;j<3;j++){
-      const rack=b.at((1.49+.84*j)*side,0,-1.68+.27*j,-side*.31)
+    for(let j=0;j<(walkIn?1:3);j++){
+      const rack=b.at((1.49+.84*j)*side,walkIn?.07:0,-1.68+.27*j,-side*.31)
       rack.block(0,1.25,0,.82,2.64,.49,'#16152b')
       rack.block(0,1.25,.231,.743,2.54,.055,'#070918')
       for(const k of [-1,1]){
@@ -89,6 +94,11 @@ function warehouse(scene:Scene,materials:Finishes){
       for(let i=0;i<20;i++){
         const unit=rack.at(0,.077+.123*i,.27)
         unit.block(0,0,0,.684,.106,.037,i%3?'#222036':'#2a263e')
+        if(walkIn){
+          unit.block(-.13,0,.021,.301,.047,.007,'#0a0d1e')
+          unit.block(.19,0,.021,.109,.009,.007,i%4?teal:amber,'light')
+          continue
+        }
         for(let k=0;k<5;k++){
           unit.block(.049*k-.29,0,.021,.039,.07,.007,'#0a0d1e')
           unit.block(.049*k-.29,-.024,.026,.021,.006,.003,(i+j+k)%3?'#0a443c':teal,'light')
@@ -102,10 +112,10 @@ function warehouse(scene:Scene,materials:Finishes){
         rack.wire([[.31,.45+k*.246,.29],[.413,.54+k*.24,.41],[.484,1.69+k*.1,.38],
           [.366,1.96+k*.123,.4],[.29,2.05+k*.123,.304]],.012,[wine,'#00888e',brass][k],18,5)
       }
-      rack.plane(0,1.29,.46,1.14,2.92,j===1?'#a83f83':'#026e91','glass')
+      rack.plane(0,1.29,.46,1.14,walkIn?2.62:2.92,j===1?'#a83f83':'#026e91','glass')
     }
     // Suspended shades, hot glass and pull chains.
-    const lamp=b.at(1.605*side,1.75,-.67)
+    const lamp=b.at(1.605*side,1.75,walkIn?-1.07:-.67)
     lamp.can(0,1,0,.012,2,brass)
     for(const [y,r] of [[.306,.048],[.265,.122],[.201,.179],[-.215,.18],[-.264,.13]]){
       lamp.can(0,y,0,r,.04,brass,.93,12)
@@ -119,9 +129,85 @@ function warehouse(scene:Scene,materials:Finishes){
       ribs.can(0,-.341,.105,.004,.14,brass)
       ribs.ball(0,-.43,.105,.027,.077,.027,amber,'light')
     }
-    lamp.plane(0,0,.215,1.44,1.67,'#ee753f','glass')
+    lamp.plane(0,0,.215,walkIn?.93:1.44,1.67,'#ee753f','glass')
   }
+  if(walkIn)clubStand(b)
   scene.add(b.finish('After-hours server aisle',materials))
+}
+
+// The roulette builder measures from the wheel. Its padded rail spans
+// local z=-.58 to +1.213, so shift the actors and tabletop as a unit.
+const tableOffset=-.3165
+
+// The close shot cuts off below the padded rail. In the room the mahogany
+// pedestal and brass kick plate need to reach all the way to the floor.
+function clubStand(b:SetBuilder){
+  b.contact(0,.002,0,4.06,2.16)
+  b.bevel(0,.049,0,3.02,.098,1.31,.042,ink)
+  b.bevel(0,.103,0,3.1,.035,1.39,.016,brass,'trim')
+  b.bevel(0,.318,0,3.04,.41,1.33,.046,'#431a2a')
+  b.bevel(0,.51,0,3.16,.082,1.44,.037,ink)
+  b.bevel(0,.486,0,3.163,.024,1.442,.011,gold,'trim')
+  for(let i=-14;i<=14;i++){
+    b.block(i*.101,.292,.668,.065,.342,.014,i%2?wine:plum)
+    if(i%4===0)b.block(i*.101,.292,.677,.009,.342,.004,brass,'trim')
+  }
+  for(const s of [-1,1]){
+    const frame=b.at(0,.294,.696,0,0,s*Math.PI/4)
+    for(const side of [-1,1])frame.block(side*.102,0,0,.012,.213,.013,gold,'trim')
+  }
+  b.block(0,.461,.686,2.96,.011,.009,amber,'light')
+  // Complete the dealer's waist-up rig for oblique views from the door.
+  const dealer=b.at(-.752,0,tableOffset-.779,.297)
+  dealer.contact(0,.002,0,.75,.68)
+  b.contact(.802,.002,tableOffset-.83,.92,.72)
+  for(const side of [-1,1]){
+    const leg=dealer.at(side*.091,0,-side*.014,side*.13)
+    leg.loft([[.066,.069,.071],[.08,.079,.087],[.123,.073,.078],[.302,.072,.08,-.018],
+      [.407,.074,.083,.009],[.597,.085,.096],[.706,.085,.091]],'#171e35',14)
+    leg.bevel(0,.026,.046,.148,.052,.282,.024,'#100e1d')
+    leg.bevel(0,.061,.044,.145,.081,.279,.04,'#231e2e')
+  }
+}
+
+// Reuse the betting scene's rigs and table with the office's own lights.
+// The warm spill and pink rim are confined to this set's material, including
+// the skinned hosts. No extra lights or shadow maps enter the main scene.
+export function clubInterior(room:Group,art:Art){
+  const set=new Group()
+  set.name='Warehouse club'
+  set.position.set(1.6,0,50.95)
+  set.rotation.y=Math.PI/2
+  const body=new MeshLambertMaterial({vertexColors:true})
+  body.customProgramCacheKey=()=> 'club-lamps'
+  body.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 nClub=inverseTransformDirection(normal,viewMatrix);
+      float lamp=max(0.,dot(nClub,vec3(-.375,.44,.812)));
+      float rim=max(0.,dot(nClub,vec3(.78,.18,-.59)));
+      outgoingLight+=diffuseColor.rgb*(vec3(.45,.32,.207)*lamp+vec3(.71,.21,.41)*rim);
+      #include <opaque_fragment>
+    `)
+  }
+  const falloff=halo()
+  const glass=new MeshBasicMaterial({map:falloff,vertexColors:true,transparent:true,depthWrite:false,
+    blending:AdditiveBlending,visible:!!falloff})
+  const palette:Finishes={...art.materials,body,trim:body,glass}
+  warehouse(set,palette,true)
+
+  const table=new Scene()
+  table.name='Dealer and roulette'
+  table.position.z=tableOffset
+  set.add(table)
+  room.add(set)
+  const hosts=casinoHosts(table,body)
+  const wheel=roulette(table,palette)
+  function tick(time:number,reduced:boolean){
+    const palm=hosts(time,-1,false,reduced)
+    wheel.pose(time,null,0,false,reduced,palm&&table.worldToLocal(palm))
+  }
+  tick(0,true)
+  return tick
 }
 
 // Launch in camera space. The wheel close-up and the pullback have very

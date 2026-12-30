@@ -4,7 +4,7 @@ import {
   RingGeometry, SRGBColorSpace, Vector3, type PerspectiveCamera,
 } from 'three'
 import {WORLD as BOXES,floorAt} from '../content/building'
-import {MEMOS} from './shift'
+import {DISPATCH_MEMOS,MEMOS} from './shift'
 import {turnCue} from './guide'
 import type {Engine} from './engine'
 
@@ -99,11 +99,15 @@ export function createMarkers(){
     stack.visible=!lab&&!replay&&!shift.interaction&&!shift.cutaway&&!shift.hurt&&!game.performing
     halo.visible=stack.visible&&(!shift.roam||shift.waterRoute)&&!shift.stopped
     if(!stack.visible)return
+    // The two bonus papers below Network Test look like a path down the
+    // wrong ramp. Reveal them on entry to Dispatch, before pickup range.
+    const onDeck=shift.wing&&(shift.taskIndex===6||shift.taskIndex===80)&&p.x>11
     let index=0
     for(let i=0;i<MEMOS.length;i++) {
       if(shift.collected.has(i))continue
       const m=MEMOS[i]
       if(floorAt(m[0])!==floorAt(p.x))continue
+      if(onDeck&&DISPATCH_MEMOS.includes(m))continue
       paper.position.fromArray(m)
       if(!reduced)paper.position.y+=.031*Math.sin(clock*3+i)
       paper.quaternion.copy(camera.quaternion)
@@ -116,13 +120,16 @@ export function createMarkers(){
     stack.instanceMatrix.needsUpdate=true
     const el=document.getElementById('pin')
     if(el){
-      el.hidden=shift.stopped||game.canShutDown
+      el.hidden=shift.stopped||game.canShutDown||game.casinoOffer
       local.set(target[0],target[1]+2.01,target[2])
       local.project(camera)
       const behind=local.z>1 || local.z< -1
       let x=local.x,y=local.y
       if(behind){x=x>0?-1.5:1.5;y=0}
       const off=behind||Math.abs(x)>.92
+      // Leave the reveal unobstructed. If the player is looking away the
+      // edge cue still offers a way to face the opening, including on touch.
+      if(shift.visiting&&!off){el.hidden=true;return}
       const edge=x>0?'right':'left'
       el.dataset.dir=off?edge:'down'
       const cue=turnCue(f,game.chase.yaw,target,game.nextGoal,off)

@@ -14,9 +14,9 @@ const cut:Ring[]=[
   [-118,301,217,-8],[-32,298,218,-7],[35,299,223,-3],[79,302,226,2],
   [112,305,232,6],[136,308,234,8],[163,315,234,11],[187,319,234,11],
   [218,326,235,12],[251,331,235,12],[283,337,236,12],[314,343,236,11],
-  [348,350,234,9],[376,354,232,6],[411,357,228,4],[448,358,223,0],
-  [487,352,216,-3],[521,339,206,-4],[542,314,196,-5],[563,280,183,-5],
-  [588,230,168,-3],[619,176,147,4],[646,141,126,16],[657,109,92,30],[660,1,1,37],
+  [348,350,234,9],[376,354,232,6],[411,359,228,4],[448,361,223,0],
+  [487,361,216,-3],[521,353,206,-4],[542,340,196,-5],[563,315,183,-5],
+  [588,258,168,-3],[619,180,147,4],[646,141,126,16],[657,109,92,30],[660,1,1,37],
 ]
 
 function front(x:number,y:number,extra=0):Point{
@@ -86,7 +86,7 @@ function jacketFront(f:Figure,s:number){
 
 function coat(f:Figure,skin:string){
   // Densify only the band of wool gathered under each arm. Three folds
-  // fan away from the back shoulder as he reaches behind for the cane.
+  // fan away from the shoulder as he leans on the cane.
   const pattern:Ring[]=[]
   for(const [i,r] of cut.entries()){
     pattern.push(r)
@@ -162,27 +162,26 @@ function coat(f:Figure,skin:string){
 
 function sleeves(f:Figure,elbows:[Point,Point]){
   for(const s of [-1,1]){
-    const rear=s===-1
-    const elbow=elbows[rear?0:1]
-    // Sweep out from the clavicle before turning down around the biceps.
-    // Following the slope of the shoulder keeps the sleeves and jacket
-    // in a continuous silhouette, even with the cane arm drawn back.
+    const caneSide=s===-1
+    const elbow=elbows[caneSide?0:1]
+    // The cut rolls out over the shoulder, down the upper arm and forward
+    // around the elbow. Both forearms finish in front of the jacket.
     const rows:Sweep[]=[
-      [s*193,445,-5,135,146],[s*231,426,-6,144,152],[s*257,412,-6,145,153],
-      [s*279,399,-7,145,153],[s*299,385,-8,145,152],[s*318,370,-10,144,150],
-      [s*335,351,-16,143,146],[s*349,331,rear?-22:-20,141,142],
-      [s*358,309,rear?-28:-24,138,139],[s*366,285,rear?-37:-28,135,136],
-      [rear?-376:382,252,rear?-55:-34,132,131],[rear?-385:400,215,rear?-81:-38,126,126],
-      [rear?-395:412,182,rear?-111:-39,120,120],[...elbow,115,113],
+      [s*193,457,-5,135,146],[s*231,441,-6,144,152],[s*257,431,-6,145,153],
+      [s*279,421,-7,145,153],[s*299,409,-8,145,152],[s*318,394,-10,144,150],
+      [s*335,376,-11,143,146],[s*350,354,-11,141,142],
+      [s*363,331,-8,138,139],[s*375,304,-3,135,136],
+      [s*389,273,5,132,131],[s*402,241,15,126,126],
+      [s*413,206,31,120,120],[...elbow,115,115],
     ]
-    if(rear)rows.push([-402,124,-180,114,113],[-393,109,-215,110,109],[-366,98,-249,104,104],
-      [-329,90,-277,96,94],[-284,87,-304,87,84],[-245,86,-322,76,71],
-      [-221,89,-330,74,70],[-220,89,-330,68,63],[-219,89,-331,65,60],
-      [-188,87,-342,62,53],[-183,87,-344,46,36])
-    else rows.push([425,108,-30,114,112],[428,77,-21,109,109],[429,39,-8,106,104],
-      [428,5,4,100,101],[426,-28,16,94,96],[423,-57,27,88,91],
-      [420,-83,37,84,87],[420,-88,39,80,84],[419,-89,39,72,75],
-      [415,-125,52,67,69],[415,-127,53,52,55])
+    if(caneSide)rows.push([-422,149,89,110,112],[-419,134,120,108,108],[-410,129,147,103,104],
+      [-399,129,171,99,97],[-386,132,190,93,94],[-373,135,205,87,88],
+      [-362,137,216,83,82],[-359,137,219,79,77],[-358,137,220,74,74],
+      [-340,139,238,67,66],[-338,139,240,54,54])
+    else rows.push([423,165,91,111,112],[420,156,125,105,108],[413,155,158,102,104],
+      [401,160,186,98,97],[386,170,211,94,95],[370,180,235,89,88],
+      [356,187,254,85,84],[354,188,257,80,79],[353,189,258,75,74],
+      [331,202,282,68,67],[329,203,284,52,55])
     // Subdivide the cloth around the arm bend. The compressed inner
     // elbow gets less room for folds than the stretched outer surface.
     const section:Sweep[]=[]
@@ -195,14 +194,14 @@ function sleeves(f:Figure,elbows:[Point,Point]){
       }
       section.push([mid(0),mid(1),mid(2),mid(3),mid(4)])
     }
-    f.joint=rear?2:3
+    f.joint=caneSide?2:3
     f.sweep(section,wool,36,[1,0,0],(v,c,a,index)=>{
       const j=index<40?index*.5:index-20
       f.influence=smooth(j,11,15)
       if(j>=22)c.set(plum)
       const outer=s*Math.sin(a)
       const drape=j-8.47-.72*Math.cos(a)-.97*outer
-      const gather=(soft((drape-.74)/.88)-soft((drape+.34)/1.04))*smooth(outer,-.8,.14)*(rear?1:.63)
+      const gather=(soft((drape-.74)/.88)-soft((drape+.34)/1.04))*smooth(outer,-.8,.14)*(caneSide?1:.72)
       const broad=soft((j-11.5)/2.5)*Math.cos(3*a+j*.36)
       const dart=j-12.1+1.5*outer
       const elbowFold=(soft((dart+.8)/.7)-soft(dart/.61)+.63*soft((dart-1)/.85))*smooth(-Math.cos(a),-.41,.8)
@@ -220,66 +219,104 @@ function sleeves(f:Figure,elbows:[Point,Point]){
   }
 }
 
-function cane(f:Figure,skin:string){
-  f.joint=2
-  f.oval(-145,87,-348,80,60,52,skin,16)
-  f.oval(-117,78,-318,33,31,35,skin,12)
+// Both grips follow the same knuckle arc. The thick tumbler opens the
+// fingers and shifts the thumb behind the glass. The cane sits deeper
+// in the palm, leaving its polished head and collar visible.
+function hand(f:Figure,skin:string,side:-1|1){
+  const drink=side===1
+  const center=drink?264:-226
+  const h=drink?208:138,z=drink?344:304
+  const radius=drink?61:23
+  const x=(u:number)=>center+side*u
+  const nail=mix(skin,'#f7d4bc',.43)
+  f.joint=drink?3:2
+  f.sweep([[x(drink?97:116),h-3,z-87,48,51],[x(drink?77:95),h,z-63,50,51],
+    [x(65),h,z-35,58,54],[x(62),h,z-15,62,51],[x(65),h,z+12,60,47],
+    [x(59),h+3,z+30,56,34],[x(54),h+7,z+40,29,19],[x(52),h+8,z+41,1]],
+    skin,24,[0,1,0],(v,_c,_a,i)=>{if(drink)v.x+=19*smooth(i,1,5)})
+  const back=z-radius
+  f.sweep([[x(66),h+22,back-9,17],[x(37),h+33,back-9,26],[x(5),h+44,back-11,24],
+    [x(-25),h+44,back-5,21],[x(-radius-9),h+37,z-radius*.47,19],
+    [x(-radius-15),h+26,z-4,17],[x(-radius-11),h+21,z+6,8],[x(-radius-6),h+18,z+10,2]],
+    skin,14,[0,1,0])
   for(let i=0;i<4;i++){
-    const x=-158+i*23
-    f.sweep([[x,94,-369,16],[x,66,-375,16],[x,45,-361,14],[x,46,-336,13],[x,62,-321,8]],skin,10)
+    const level=h+45-i*30-(i===3?1:0)
+    const r=[17,18,17,15][i]
+    const knuckle=radius+(drink?27:49)-i*2
+    const tip=[-8,-21,-16,2][i]+(drink?11:0)
+    const lip=z+radius
+    f.sweep([[x(knuckle-8),level-3,z-12,r*.83],[x(knuckle+3),level,z+7,r*1.24],
+      [x(knuckle-2),level+1,z+radius*.56,r*1.14],
+      [x(knuckle-17),level,z+radius*.88+6,r],
+      [x(knuckle-31),level-2,lip+10,r*.98],[x(knuckle-41),level-1,lip+13,r*1.07],
+      [x(tip+15),level,lip+15,r*.91],[x(tip+2),level-3,lip+12,r*.88],
+      [x(tip-6),level-7,lip+6,r*.64],[x(tip-8),level-10,lip+1,2]],
+      skin,16,[0,1,0],(_v,c,a,j)=>c.multiplyScalar(.96+.067*Math.sin(a)-.13*soft((j-3)/.67)))
+    f.oval(x(tip+8),level-3,lip+13+r*.8,10,7,3,nail,10)
   }
-  // A dark taper with a narrow specular edge, brass ferrule and gilt handle.
-  f.joint=0
-  f.sweep([[-255,-831,-429,5],[-250,-793,-425,9],[-144,48,-348,14],[-136,134,-343,13]],leather,14,
-    [0,0,1],(_v,c,a)=>c.multiplyScalar(.81+5.4*soft((a-1.36)/.35)))
-  f.sweep([[-255,-835,-429,3],[-254,-829,-429,10],[-250,-799,-426,10]],brass,10)
-  f.sweep([[-147,22,-349,14],[-145,37,-348,17],[-142,69,-346,13]],gold,12)
-  f.oval(-134,143,-342,36,32,37,gold,16)
-  f.oval(-120,157,-324,16,10,13,light,10)
 }
 
-function restingHand(f:Figure,skin:string){
-  f.joint=3
-  // Heel of the hand against the trouser seam, thumb forward. The palm
-  // broadens towards the knuckles as the wrist drops out of the cuff.
-  f.loft([[-276,9,32,80,399],[-265,25,52,81,401],[-251,35,61,82,401],
-    [-233,40,64,82,402],[-215,44,61,80,403],[-189,43,55,74,407],
-    [-169,44,51,67,411],[-144,49,53,59,413],[-111,51,55,45,415]],
-    skin,24,(v,c,a)=>{
-      v.x-=.13*(v.z-80)
-      c.multiplyScalar(.96+.045*Math.sin(6*a))
-    })
+function cane(f:Figure,skin:string){
+  hand(f,skin,-1)
+  // Heavy gold watch at the edge of the sleeve, facing the player.
+  f.sweep([[-340,139,238,55],[-337,140,242,64],[-334,140,245,65],
+    [-311,139,267,64],[-308,139,270,64],[-305,139,273,56]],
+    gold,40,[0,1,0],(_v,c,a,j)=>c.multiplyScalar(.84+.22*Math.cos(a*20)+(j===1||j===4?.28:0)))
+  f.sweep([[-356,159,291,30],[-361,163,298,30],[-363,165,302,24]],light,24,[0,1,0])
+  f.sweep([[-362,164,301,23],[-365,166,304,22],[-367,167,306,1]],silk,24,[0,1,0])
+  f.sweep([[-375,174,304,2],[-368,167,309,2.4],[-356,174,315,2]],gold,7)
 
-  // The bracelet shares the fall of the sleeve. The dial faces out and
-  // slightly forwards, set into a raised gilt bezel.
-  f.sweep([[415,-126,52,51,55],[414,-131,54,58,61],[413,-136,56,61,63],
-    [412,-161,65,60,62],[411,-166,67,57,59],[410,-169,68,49,53]],gold,40,
-    [1,0,0],(_v,c,a,j)=>c.multiplyScalar(.84+.21*Math.cos(a*20)+(j===1||j===4?.28:0)))
-  f.sweep([[444,-145,88,25],[451,-144,95,30],[457,-143,101,30]],brass,24,[0,1,0])
-  f.sweep([[456,-143,100,30],[460,-143,104,28],[461,-143,105,22]],light,24,[0,1,0])
-  f.sweep([[460,-143,104,22],[462,-143,106,22],[463,-143,107,1]],silk,24,[0,1,0])
-  f.sweep([[456,-136,115,1.5],[464,-143,108,2.4],[466,-127,106,1.5]],gold,7)
+  // Anchor the cane to the floor. Its tip leans back just enough to clear
+  // the rear lip of the table while the handle stays forward of the jacket.
+  f.sweep([[-419,-834,-119,8],[-414,-803,-106,10],[-253,5,244,18],[-241,65,270,19],
+    [-226,138,304,21],[-209,226,342,22]],leather,24,[0,0,1],
+    (_v,c,a)=>c.multiplyScalar(1+6.3*soft((a-1.26)/.39)+2.7*soft((a-2.41)/.2)))
+  f.sweep([[-419,-836,-119,4.6],[-418,-827,-116,11],[-414,-804,-106,11]],brass,16)
+  f.offset.set(18,0,9)
+  f.sweep([[-267,4,235,18],[-266,13,239,23],[-265,20,242,21],[-262,37,249,19],
+    [-261,43,252,24],[-260,50,255,18]],gold,20)
+  f.sweep([[-233,196,319,24],[-231,203,322,31],[-230,212,325,27],
+    [-228,219,328,28],[-226,226,331,34]],brass,24)
+  f.loft([[210,21,21,327,-229],[215,36,36,328,-228],[226,42,42,331,-226],
+    [243,44,44,336,-224],[258,38,38,340,-222],[267,28,28,343,-220],
+    [271,13,13,344,-219],[272,1,1,344,-219]],gold,32,(_v,c,a,j)=>{
+    c.multiplyScalar(.79+.43*Math.cos(3*a)+.18*Math.cos(12*a)+.6*soft((j-4)/.67))
+  })
+  f.oval(-235,250,375,8,8,3,'#fff3be',12)
+  f.offset.set(0,0,0)
+}
 
-  // Opposed thumb and four staggered fingers. The little finger curls
-  // furthest towards the palm, the index stays the most extended.
-  const nail=mix(skin,'#f3c8ac',.34)
-  f.sweep([[406,-186,96,22],[397,-205,116,23],[384,-221,134,20],
-    [368,-237,146,18],[357,-253,149,16],[354,-264,148,13],[354,-270,147,2]],
-    skin,16,[0,0,1])
-  f.oval(356,-256,164,9,10,3,nail,10)
-  for(let i=0;i<4;i++){
-    const x=396+i*5,y=[-249,-254,-250,-241][i],z=125-i*30
-    const r=[17,17,16,14][i],h=[88,93,84,72][i]
-    const hook=25+i*6
-    f.sweep([[x,y+13,z,r],[x+3,y,z,r*1.1],[x+4,y-h*.23,z+2,r*.92],
-      [x+2,y-h*.42,z+3,r],[x-hook*.18,y-h*.59,z+3,r*.89],
-      [x-hook*.46,y-h*.78,z+3,r*.83],[x-hook*.72,y-h*.9,z+2,r*.8],
-      [x-hook,y-h,z+1,r*.7],[x-hook-5,y-h-2,z,2]],skin,14,[0,0,1],
-      (_v,c,a,j)=>c.multiplyScalar(.97+.064*Math.sin(a)-.087*soft((j-4)/.73)))
-    f.sweep([[x-hook*.31+10,y-h*.79-4,z+2,1],
-      [x-hook*.63+10,y-h*.89-6,z+2,7,1.6],
-      [x-hook*.92+8,y-h-8,z+2,5,1.5]],nail,8,[0,0,1])
+// Faceted rocks glass. The unfilled band below the rim stays open except
+// for glints on the crystal, so the suit is visible through the glass.
+function tumbler(f:Figure,skin:string){
+  hand(f,skin,1)
+  const x=264,z=344,crystal='#b8dae8',spark='#fff6d9'
+  f.loft([[116,1,1,z,x],[117,53,53,z,x],[121,58,58,z,x],[136,59,59,z,x],
+    [142,58,58,z,x],[143,51,51,z,x]],crystal,40,(_v,c,a,j)=>{
+    c.multiplyScalar(.73+.29*Math.cos(a*10)+(j===2||j===4?.39:0))
+  })
+  f.loft([[135,55,55,z,x],[142,58,58,z,x],[164,58,58,z,x],
+    [223,60,60,z,x],[232,60,60,z,x],[236,57,57,z,x],[235,1,1,z,x]],'#bd590f',40,
+    (_v,c,a,j)=>c.multiplyScalar(.82+.2*Math.cos(a*10)+1.1*soft((j-2)/.62)+.8*soft((j-5)/.38)))
+  for(const [dx,dz,h,t] of [[-22,-4,236,.51],[19,-13,237,-.23],[-2,20,236,-.6]]){
+    f.loft([[-21,22],[-17,27],[17,27],[21,22],[21,1]].map(([y,r])=>[h+y,r,r,z+dz,x+dx]),
+      '#fad59a',4,(v,c,a,j)=>{
+        const u=v.x-x-dx,w=v.z-z-dz
+        v.x=x+dx+u*Math.cos(t)-w*Math.sin(t)
+        v.z=z+dz+u*Math.sin(t)+w*Math.cos(t)
+        v.y+=u*t*.53
+        c.multiplyScalar(.64+.16*j+.25*Math.cos(a))
+      })
   }
+  for(let i=0;i<10;i++){
+    const a=(i+.5)*Math.PI/5
+    const line:Sweep[]=[[121,59,1],[140,60,1.6],[236,62,1],[276,64,.7],[280,64,1]]
+      .map(([y,r,w])=>[x+Math.sin(a)*r,y,z+Math.cos(a)*r,w])
+    f.sweep(line,i%2?crystal:spark,6)
+  }
+  f.loft([[276,64,64,z,x],[282,65,65,z,x],[285,64,64,z,x],
+    [285,59,59,z,x],[282,58,58,z,x],[276,59,59,z,x]],crystal,40,
+    (_v,c,a,j)=>c.multiplyScalar(.82+.47*Math.cos(6*a)+(j===2?.56:0)))
 }
 
 function legs(f:Figure){
@@ -334,19 +371,18 @@ function legs(f:Figure){
 }
 
 export function loganSuit(f:Figure,skin:string):[Point,Point]{
-  const elbows:[Point,Point]=[[-402,149,-143],[420,145,-36]]
+  const elbows:[Point,Point]=[[-418,174,58],[421,183,59]]
   legs(f)
   coat(f,skin)
   sleeves(f,elbows)
   cane(f,skin)
-  restingHand(f,skin)
+  tumbler(f,skin)
   f.joint=0
   return elbows
 }
 
 export function loganArms(left:Bone,right:Bone,watching:number,react:number,win:boolean){
-  // A small swing from the elbow keeps the loose hand beside the thigh.
-  left.rotation.set(-.032*watching+(win?.07:-.066)*react,.045*watching-.024*react,
-    .016*watching+(win?.035:-.017)*react,'YXZ')
-  right.rotation.set(.031*watching,-.024*watching,.023*react)
+  // The cane supports his weight. The other hand raises the glass slightly.
+  left.rotation.set(-.024*watching-(win?.048:.145)*react,-.032*watching-.044*react,-.02*react)
+  right.rotation.set(0,0,0)
 }

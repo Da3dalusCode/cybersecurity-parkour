@@ -89,7 +89,7 @@ function makeBuilding(){
     track(pos)
     const sample=state().phase==='replay'?game.tape.current:undefined
     const department=id===1?office?.room:id===2?executive:id===4?hall:undefined
-    department?.userData.department?.(run,sample?.room??run.taskIndex,t,dt,state().profile.reduced)
+    department?.userData.department?.(run,sample?.room??run.taskIndex,t,dt,state().profile.reduced,sample?.time)
     const reaction=sample?sample.reaction:run.cutaway?undefined:game.reactions.latest
     const action=sample?.action??game.frame.action
     serve(game,id,state().phase==='replay',state().profile.reduced)

@@ -119,38 +119,6 @@ export function shipment(m:SetBuilder,art:Art,w:number,d:number,h:number,seed:nu
   if(h<1&&w>1.75)vaultMat(m.at(0,h,0),d)
 }
 
-// A small blade sign catches the eye from quality control. The side door
-// is an open portal on both sides, never a fake wall or a forced diversion.
-export function shortcut(m:SetBuilder,art:Art){
-  const frame=m.at(-8,0,53.25,half)
-  const magenta='#ff4a95',gold='#ffcb77',plum='#301c2b'
-  for(const dx of [-1,1]){
-    const post=frame.at(dx*1.423,0,0)
-    post.block(0,1.51,0,.145,3.02,.301,plum)
-    post.block(.025*dx,1.51,0,.034,3,.314,gold,'light')
-    post.block(-.061*dx,1.51,0,.033,3,.321,magenta,'light')
-    post.block(0,.17,0,.154,.34,.34,navy)
-  }
-  frame.block(0,3.464,0,2.992,.95,.265,plum)
-  frame.block(0,4.373,0,2.996,.86,.167,navy)
-  for(const side of [-1,1]){
-    const sign=frame.at(0,3.46,.137*side,side===1?0:Math.PI)
-    sign.label(0,0,0,2.82,.91,art.signs.casino)
-    for(const k of [-1,1])for(let i=-8;i<=8;i++){
-      sign.ball(i*.162,k*.43,.013,.052,.052,.033,gold,'light')
-    }
-  }
-  const blade=m.at(-7.322,2.53,54.751)
-  blade.block(0,0,0,1.233,1.19,.087,plum)
-  for(const side of [-1,1])blade.at(0,0,side*.049,side===1?0:Math.PI).label(0,0,0,1.14,1.14,art.signs.diamond)
-  for(const y of [-.46,.46])blade.block(-.612,y,0,.144,.079,.144,gold)
-  for(let j=0;j<4;j++){
-    const pip=m.at(-4.3-j*.965,.009,55.88-j*.75,Math.PI/4)
-    pip.block(0,0,0,.294,.005,.294,plum,'trim')
-    pip.block(0,.003,0,.191,.005,.191,magenta,'light')
-  }
-}
-
 // Dock markings stay on walls and floor, outside the traversable lane.
 export function dockSigns(m:SetBuilder,art:Art){
   const wall=m.at(-33.811,0,76,half)

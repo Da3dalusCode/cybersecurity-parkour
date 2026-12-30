@@ -10,7 +10,7 @@ import {arrived} from './arrival'
 import type { MoveEvent, Point } from './types'
 import {LINK_SECONDS,Rush} from './rush'
 import type {GhostTrack} from './ghostFormat'
-import {jackpot,shortcut,LOSS_SECONDS,PAYOUT,type Roulette,type Wager} from './roulette'
+import {enterClub,jackpot,shortcut,resumeAssembly,tableSpot,LOSS_SECONDS,PAYOUT,type Roulette,type Wager} from './roulette'
 
 export const INTERACTION_TIME=.92
 export const REFILL_TIME=2.2
@@ -58,13 +58,14 @@ register(80,studio.tasks)
 register(90,lab.tasks)
 register(100,plant.tasks)
 const lapLine={...TASKS[3],fixtures:undefined,point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
+export const DISPATCH_MEMOS: Point[] = [[8.2,1.64,35.5],[1.8,1.46,35.5]]
 export const MEMOS: Point[] = [
   [0,1.35,8], [0,1.35,3.3], [0,1.35,-1.4], [0,.95,-7.8],
   [4.9,.95,-11.6], [9,1.75,-12.9], [13.2,.95,-11.6],
   [16.5,1.38,-2.15], [11.1,1.2,-1.5], [16.5,1.65,4.1], [16.5,1.99,8],
   [9.6,1.22,12.5], [5,.49,12.5],
   [6.25,1.6,20.6],[10,1.3,23.2],[16.5,2.11,26.2],[16.5,1.48,30.8],
-  [8.2,1.64,35.5],[1.8,1.46,35.5],[-6.5,.48,30.1],[-6.5,1.39,26.55],
+  ...DISPATCH_MEMOS,[-6.5,.48,30.1],[-6.5,1.39,26.55],
   [-2.5,1.4,23.2],[2,1.37,23.2],[-4.23,2.01,39.095],[.71,1.46,28.26],
   [-2.31,1.26,29.47],[18.82,2.7,39.54],[-8.15,1.55,29.64],
   [76.2,1.44,8],[80.1,1.4,8],[84,1.5,13.24],[84,1.85,25.38],[65.4,1.4,33],
@@ -177,15 +178,29 @@ export class Shift {
   }
   get goal() { return this.goalAt(this.stop) }
   get via() {
+    if((this.declined||this.wager==='house')&&this.taskIndex===80)return resumeAssembly
+    if(this.visiting&&this.taskIndex===80)return enterClub
     if(this.wager==='express'&&this.taskIndex===87)return shortcut
     if(this.wager==='jackpot'&&this.taskIndex===9)return jackpot
     return this.goal.via
   }
   casino?:Roulette
+  rackAt=Infinity
+  exitAt=Infinity
+  sealedAt=Infinity
+  visiting=false
+  get rackOpen(){return this.rackAt<=this.elapsed&&this.elapsed<this.sealedAt}
+  get shortcutOpen(){return this.wager==='express'||this.wager==='jackpot'}
   declined=false
   wager?:Wager
   get wagerPoints(){return this.wager?PAYOUT[this.wager]:0}
+  get canVisit(){
+    return this.wing&&!this.roam&&this.started&&!this.outcome&&!this.wager&&!this.declined&&
+      this.taskIndex===80
+  }
   canBet({x,y,z}:Position){
+    if(this.canVisit)return Math.hypot(x-tableSpot[0],z-tableSpot[2])<=1.13&&y>=-.1&&y<1.5
+    // Older recordings made their choice at the scanner on stop 7.
     return this.wing&&!this.roam&&this.started&&!this.outcome&&!this.wager&&!this.declined&&
       this.taskIndex===84&&x>=-11&&x<=1&&z>=49&&z<=61.5&&y<1.5
   }
@@ -194,6 +209,7 @@ export class Shift {
   settleBet(result:Wager,p:Position,record?:()=>void){
     if(!this.canBet(p))return false
     this.wager=result
+    this.visiting=false
     this.mark(result,p)
     if(result==='house'){
       for(let n=0;n<LOSS_SECONDS*60;n++){
@@ -204,6 +220,7 @@ export class Shift {
       this.breakChain()
       this.note('House wins · +'+LOSS_SECONDS+'s')
     }else{
+      this.exitAt=this.elapsed
       const target=result==='jackpot'?9:87
       while(this.taskIndex!==target&&this.stop<this.config.route.length){
         this.splits.push(0)

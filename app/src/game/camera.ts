@@ -1,6 +1,7 @@
 import {Box3, MathUtils, PerspectiveCamera, Ray, Vector3} from 'three'
 import {WORLD as BOXES,ceilingAt,floorAt} from '../content/building'
 import {look,turning} from './input'
+import {doors,type DoorState} from './roulette'
 import type {Box,MotionFrame,Point} from './types'
 
 // Angle around +Y, increasing clockwise from north when viewed from above.
@@ -9,20 +10,48 @@ export function heading(p: {x:number;z:number},goal:Point) {
 }
 export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 // A low tracking shot can also run into a neighbouring desk below waist height.
-const stops=BOXES.filter(b=>!b.ramp && (b.kind==='desk'||b.y+b.h/2>.85) && b.label!=='ceiling')
-  .map(b=>new Box3().setFromCenterAndSize(new Vector3(b.x,b.y,b.z),new Vector3(b.w+.24,b.h+.26,b.d+.24)))
+const bounds=(b:Box)=>new Box3().setFromCenterAndSize(new Vector3(b.x,b.y,b.z),new Vector3(b.w+.24,b.h+.26,b.d+.24))
+const stops=BOXES.filter(b=>!b.ramp && (b.kind==='desk'||b.y+b.h/2>.85) && b.label!=='ceiling').map(bounds)
+const gates={closed:doors.closed.map(bounds),inside:doors.inside.map(bounds),won:doors.won.map(bounds)}
 // Floors are separate ranges along X. Include straddling walls in both lists
 // and fall back to the full list if the sight line crosses a boundary.
 const byFloor=Array.from({length:6},(_,i)=>stops.filter(b=>floorAt(b.min.x)<=i&&floorAt(b.max.x)>=i))
 const ray=new Ray(), hit=new Vector3()
 const homeZoom=2.86, homePitch=.365
 const benches=BOXES.filter(b=>b.kind==='low')
-export function clearance(from:Vector3,offset:Vector3) {
+const arch=BOXES.find(b=>b.label==='arch')!
+const counters=BOXES.filter(b=>b.label==='reception'||b.label==='trainingDesk')
+
+// The office and Warehouse share a low lintel. Hold the shot below it
+// until both ends of the boom have crossed, in either direction.
+function headroom(p:Vector3,dz:number){
+  const room=ceilingAt(p.x,p.z)
+  if(floorAt(p.x)!==1)return room
+  const gap=Math.abs(p.z+dz/2-arch.z)-Math.abs(dz/2)-arch.d/2
+  return MathUtils.lerp(arch.y-arch.h/2-.1,room,MathUtils.smoothstep(gap,.24,3.5))
+}
+
+// A low pitch on landing can drop the camera behind the counter, then
+// snap it back to the near edge. Clear the top before the boom gets there.
+function overCounter(p:Vector3,dx:number,dz:number,y:number){
+  for(const b of counters){
+    const top=b.y+b.h/2+.37
+    if(y>=top)continue
+    const gap=Math.max(Math.abs(p.x+dx/2-b.x)-(b.w+Math.abs(dx))/2,
+      Math.abs(p.z+dz/2-b.z)-(b.d+Math.abs(dz))/2)
+    y=MathUtils.lerp(top,y,MathUtils.smoothstep(gap,.2,1.5))
+  }
+  return y
+}
+export function clearance(from:Vector3,offset:Vector3,doorState:DoorState='closed') {
   const length=offset.length()
   const floor=floorAt(from.x)
   const nearby=floorAt(from.x+offset.x)===floor?byFloor[floor]:stops
   ray.set(from,offset.normalize())
   let cap=length
+  if(floor===1)for(const box of gates[doorState]){
+    if(!box.containsPoint(from)&&ray.intersectBox(box,hit))cap=Math.min(cap,from.distanceTo(hit)-.055)
+  }
   for(const box of nearby){
     if(box.containsPoint(from))continue
     if(ray.intersectBox(box,hit))cap=Math.min(cap,from.distanceTo(hit)-.055)
@@ -30,6 +59,7 @@ export function clearance(from:Vector3,offset:Vector3) {
   return Math.max(.14,cap)
 }
 export class Chase {
+  doors:DoorState='closed'
   yaw=0
   private aim=0
   pitch=homePitch
@@ -49,6 +79,7 @@ export class Chase {
   private nudge=0
   private carry=0
   shake=0
+  private clearance(from:Vector3,offset:Vector3){return clearance(from,offset,this.doors)}
   reset(angle:number,sideView=false) {
     this.ready=false;this.aim=this.yaw=angle;this.pitch=homePitch
     this.distance=sideView?3.05:homeZoom
@@ -95,13 +126,13 @@ export class Chase {
   }
   apply(cam:PerspectiveCamera,f:MotionFrame,dt:number,reduced:boolean) {
     const {position:p,velocity:v}=f
-    const ceiling=ceilingAt(p.x,p.z)
     const speed=Math.min(1,Math.hypot(v.x,v.z)/6.8)
     this.speed=MathUtils.damp(this.speed,speed,5,dt)
     const c=Math.cos(this.yaw), s=Math.sin(this.yaw)
     const run=reduced?0:this.speed
     const distance=this.distance+run*.19
     const horizontal=distance*Math.cos(this.pitch)
+    const ceiling=headroom(p,c*horizontal)
     const duck=f.action==='slide'||f.action==='roll'||f.action==='recover'
     const target=p.y+(duck?.64:1.12)
     this.elevation=this.ready?MathUtils.damp(this.elevation,target,14,dt):target
@@ -128,14 +159,18 @@ export class Chase {
       const short=Math.min(horizontal,1.88,Math.max(.65,(room+.85)/Math.max(.01,Math.abs(lateral))))
       const behind=(along?-s:c)*short
       const gap=Math.abs(long+behind/2)-Math.abs(behind)/2-(along?b.w:b.d)/2
-      const ease=Math.max(3,1.5*(horizontal-short))
+      const roller=b.label==='avStand'
+      const ease=Math.max(3+(roller?Math.max(0,this.pitch-.4)*2.8:0),1.5*(horizontal-short))
+      // Braking on the steps or tapping slide at walking speed should
+      // follow the same roller-bench shot as sprinting down this lane.
       // Anticipate a run at the bar, but keep the low view at its lip even
       // after a collision. A late slide can start from a dead stop.
-      const approach=Math.max(1-MathUtils.smoothstep(Math.abs(long),1.05,1.45),
+      const approach=roller?1:Math.max(1-MathUtils.smoothstep(Math.abs(long),1.05,1.45),
         MathUtils.smoothstep(Math.abs(along?v.x:v.z),2,5))
+      const heightFade=roller?MathUtils.smoothstep(p.y-floor,.7,1.1):MathUtils.smoothstep(p.y-floor,.28,.85)
       const k=(1-MathUtils.smoothstep(gap,.25,.25+ease))*
         (1-MathUtils.smoothstep(Math.abs(across),width-.18,width+.8))*
-        (active?1:(1-MathUtils.smoothstep(p.y-floor,.28,.85))*approach)
+        (active?1:(1-heightFade)*approach)
       if(k>under){
         under=k;base=floor;trail=MathUtils.lerp(horizontal,short,k)
         const side=across+lateral*short
@@ -149,26 +184,35 @@ export class Chase {
     const lookY=MathUtils.lerp(this.elevation,base+.57,under)
     // Keep the optical axis parallel to the movement line during a slide or zoom.
     this.focus.set(p.x+shiftX,Math.min(ceiling-.3,lookY),p.z+shiftZ)
-    const height=MathUtils.clamp(this.focus.y+distance*Math.sin(this.pitch),.28,ceiling-.19)
+    const height=MathUtils.clamp(this.focus.y+distance*Math.sin(this.pitch),Math.max(.28,this.elevation-.84),ceiling-.19)
     const rise=p.x<15&&p.z<16?MathUtils.smoothstep(p.x-s*horizontal,8.35,11)*.63:0
-    const y=MathUtils.lerp(height,base+.45+rise,under)
     const dx=-s*trail, dz=c*trail
+    const y=overCounter(this.focus,dx,dz,MathUtils.lerp(height,base+.45+rise,under))
     this.arm.set(dx,y-this.focus.y,dz)
-    const cap0=clearance(this.focus,this.arm)
+    const reach=this.arm.length()
+    const cap0=this.clearance(this.focus,this.arm)
     let lift=0
     const atScreen=p.x>12 && p.x<21 && p.z>9 && p.z<13.93 && c>.1
-    if(cap0<2.08 && under<.2 && !atScreen) {
+    if(cap0<Math.min(2.08,reach-.01) && under<.2 && !atScreen) {
       // Keep the same horizontal bearing when rising above furniture.
       for(const level of [.48,1.05,1.72,2.25]){
         const targetY=Math.min(ceiling-.2,y+level)
         this.high.set(dx,targetY-this.focus.y,dz)
         const full=this.high.length()
-        if(clearance(this.focus,this.high)>=full-.01){lift=targetY-y;break}
+        if(this.clearance(this.focus,this.high)>=full-.01){lift=targetY-y;break}
       }
     }
     this.lift=this.ready?MathUtils.damp(this.lift,lift,lift>this.lift?24:6,dt):lift
     this.arm.set(dx,Math.min(ceiling-.19,y+this.lift)-this.focus.y,dz)
-    let cap=clearance(this.focus,this.arm)
+    let cap=this.clearance(this.focus,this.arm)
+    // A wide pan can sweep sideways into the lift shaft. Look a fraction
+    // of a turn ahead so the boom starts shortening before contact.
+    if(this.turning&&trail>4&&cap>3.6&&this.ready){
+      const ahead=this.yaw+wrap(this.aim-this.yaw)*.4
+      this.high.set(-Math.sin(ahead)*trail,y+this.lift-this.focus.y,Math.cos(ahead)*trail)
+      const room=Math.max(3.6,this.clearance(this.focus,this.high))
+      if(room<cap)cap=Math.min(cap,MathUtils.damp(this.armLength,room,14,dt))
+    }
     // Ease in ahead of the screen at the far end of the meeting table.
     if (atScreen && this.arm.z>0) {
       cap=Math.min(cap,(13.71-this.focus.z)/this.arm.z)
@@ -183,8 +227,8 @@ export class Chase {
       const eye=Math.min(ceiling-.3,p.y+(duck?.94:2.03))
       const rise=(eye-this.focus.y)*close
       if(rise>0){
-        this.focus.y+=Math.min(rise,clearance(this.focus,this.high.set(0,rise,0)))
-        length=Math.min(length,clearance(this.focus,this.high.copy(this.arm).multiplyScalar(length)))
+        this.focus.y+=Math.min(rise,this.clearance(this.focus,this.high.set(0,rise,0)))
+        length=Math.min(length,this.clearance(this.focus,this.high.copy(this.arm).multiplyScalar(length)))
       }
     }
     cam.position.copy(this.focus).addScaledVector(this.arm,length)

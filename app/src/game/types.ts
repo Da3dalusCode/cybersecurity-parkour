@@ -61,6 +61,7 @@ export interface MoveEvent {
 }
 export interface Controller {
   frame: MotionFrame
+  setObstacles: (boxes: readonly Box[]) => void
   reset: (point: Point, yaw?: number) => void
   step: (input: Input, dt: number) => void
   knock: (impulse: Vector3) => void

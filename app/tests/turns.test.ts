@@ -9,7 +9,7 @@ import {home,patch,request,start,state} from '../src/game/session'
 import {readProfile,saveProfile,STOPS} from '../src/game/shift'
 import {HIGH_ROUTE} from '../src/content/cytekLayout'
 import {SPAWN} from '../src/content/layout'
-import {vaultKey} from './manual'
+import {drive,vaultKey} from './manual'
 
 test('legacy movement preferences are ignored and removed on save without losing progress',()=>{
   const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
@@ -65,6 +65,33 @@ test('a left sign previews the studio, holding sprint stays straight, Recenter t
     assert.equal(cue(),undefined)
     assert.equal(turnCue(g.frame,angle+Math.PI,g.goal,g.nextGoal,false)?.turn,'back')
     assert.equal(turnCue(g.frame,angle-Math.PI+.005,g.goal,g.nextGoal,true)?.turn,'back')
+  })
+})
+
+test('Network Test points through Rack Assembly without sending a sprint down the dispatch ramp',()=>{
+  for(const delay of [0,6,24])manual(3,(g,tick)=>{
+    patch({profile:{...state().profile,reduced:delay===0}})
+    const p=g.frame.position
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<600&&g.shift.stop<3;i++){
+      if(i%5===0)drive(g)
+      if(g.shift.taskIndex===6&&p.z>29){
+        assert.equal(g.nextGoal?.[2],42,'preview the door, not the side ramp')
+        assert.equal(turnCue(g.frame,g.chase.yaw,g.goal,g.nextGoal,false),undefined)
+      }
+      tick()
+    }
+    assert.equal(g.shift.taskIndex,80)
+    assert.ok(g.goal[2]>p.z+5)
+    for(let i=0;i<120&&p.z<42.2;i++){
+      if(i===delay)request('center')
+      tick()
+      assert.ok(p.x>11&&p.y>1.22,'stay on the upper deck')
+      assert.notEqual(turnCue(g.frame,g.chase.yaw,g.goal,g.nextGoal,false)?.turn,'back')
+    }
+    assert.ok(p.z>=42.2&&p.x<14.45,'enter between the jambs on a single press')
+    assert.equal(g.goal,STOPS[80].point)
+    assert.equal(g.shift.injuries,0)
   })
 })
 

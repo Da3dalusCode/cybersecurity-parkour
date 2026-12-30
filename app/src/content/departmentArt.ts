@@ -6,7 +6,8 @@ import type {Box} from '../game/types'
 import {studio,plant,lab,type Department} from './departments'
 import {freightRack} from './dispatch'
 import {keyboard,monitor} from './furniture'
-import {conveyor,dockSigns,networkRack,shipment,shortcut} from './warehouse'
+import {conveyor,dockSigns,networkRack,shipment} from './warehouse'
+import {stockRoom} from './stockRoom'
 
 const pi=Math.PI,half=pi*.5,steel='#404b55',silver='#a5b2ba',ink='#222c39',yellow='#ffc24a'
 const light='#fff9ea'
@@ -189,8 +190,8 @@ export function furnish(room:Group,art:Art,d:Department){
   services(s,d,accent)
   const rotors=new SetBuilder()
   const shutter=d===studio?loadingBay(room,s,art):undefined
+  const stock=d===studio?stockRoom(room,s,art):undefined
   if(d===studio){
-    shortcut(s,art)
     dockSigns(s,art)
   }
   const machines:Group[]=[]
@@ -263,6 +264,10 @@ export function furnish(room:Group,art:Art,d:Department){
         const panel=a.at(0,0,0,sideways?half:0)
         if(d===studio){
           shipment(panel,art,Math.max(w,depth),Math.min(w,depth),h,Math.abs(Math.round(x+z)))
+          if(label==='case'&&base>1&&z===48){
+            const slip=panel.at(-1.04,.49,-depth/2-.018,Math.PI,0,-.106)
+            slip.label(0,0,0,.42,.28,art.signs.rackNote)
+          }
           break
         }
         const top=d===lab?'#547681':'#485a67'
@@ -351,7 +356,8 @@ export function furnish(room:Group,art:Art,d:Department){
   const fans=d===plant?turbines(room,rotors,art):undefined
   const first=d===studio?80:d===lab?90:100
   let raised=0,angle=0
-  room.userData.department=(run:Shift,id:number,time:number,dt:number,reduced:boolean)=>{
+  room.userData.department=(run:Shift,id:number,time:number,dt:number,reduced:boolean,elapsed=run.elapsed)=>{
+    stock?.(run,time,reduced,elapsed)
     const active=id>=first&&id<first+d.tasks.length
     const route=run.config.route as readonly number[]
     const at=route.indexOf(first)

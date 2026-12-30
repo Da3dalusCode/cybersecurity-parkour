@@ -5,10 +5,9 @@ import './Casino.css'
 
 export function Invitation(){
   const touch=useSession(s=>s.touch)
-  return <button className="casino-invite" onClick={()=>request('casino')}>
-    <span className="chip">{touch?'♠':'F'}</span>
-    <span><small>Hidden casino</small>Bet 5s on a shortcut?</span>
-    <Icon name="arrow"/>
+  return <button className="casino-invite" onPointerDown={e=>{if(e.button===0)request('casino')}}
+    onClick={e=>{if(e.detail===0)request('casino')}}>
+    {!touch&&<kbd>F</kbd>} Knock on Rack 07
   </button>
 }
 
@@ -31,7 +30,7 @@ export function Casino(){
     </header>
     <footer aria-live="polite">
       {!bet?<><div className="payouts">
-          <span>Match <strong>+{PAYOUT.express.toLocaleString()} pts</strong><small>Skip the bridge · Save ~17s</small></span>
+          <span>Match <strong>+{PAYOUT.express.toLocaleString()} pts</strong><small>Back door to the printer</small></span>
           <span>Zero <strong>+{PAYOUT.jackpot.toLocaleString()} pts</strong><small>Straight to dispatch</small></span>
         </div>
         <div className="bets">
@@ -42,13 +41,13 @@ export function Casino(){
         <small>Clock paused · One spin · Lose and add {LOSS_SECONDS}s</small>
       </>:result?<>{!house&&<strong className="paid">+{s.wagerPoints.toLocaleString()} pts</strong>}
         <p>{s.outcome?'The five-second penalty used up your overtime.':
-        house?'Logan adds five seconds. You’re taking the bridge.':
+        house?'Five seconds added. Head out the way you came in.':
         paidAt<3.25?cheer:
-        jackpot?'Loai handled the shipment. Run straight to dispatch.':
-        'Logan cleared the bridge paperwork. Take the shortcut to the label printer.'}</p>
+        jackpot?'The back door is open. Run straight to dispatch.':
+        'Logan opened the back door. Head to the label printer.'}</p>
         <button className="cash" onClick={leave}>
-          {s.outcome?'Show results':house?'Back to work':jackpot?'Run to dispatch':'Take the shortcut'}
-          {!touch&&<kbd>Space</kbd>} <Icon name="arrow"/>
+          {s.outcome?'Show results':house?'Back to work':'Sprint out'}
+          {!touch&&<kbd>{house?'Space':'W'}</kbd>} <Icon name="arrow"/>
         </button></>:<p className="dealer"><b>Loai</b> “{line}”</p>}
     </footer>
   </div>

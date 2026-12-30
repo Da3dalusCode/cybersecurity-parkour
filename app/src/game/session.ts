@@ -143,6 +143,7 @@ export function casinoAction(action:Bet|'leave'){
   if(action==='leave'){
     if(table.bet&&!shift.wager)return
     shift.declined=!table.bet
+    shift.visiting=false
     shift.casino=undefined
     if(shift.outcome){finish();return}
     capture(profile.mouse&&!touch)
@@ -151,7 +152,8 @@ export function casinoAction(action:Bet|'leave'){
     table.play(action)
     sound.consoleKey()
   }
-  patch({request:null,stats:{...state().stats,casinoOffer:false}})
+  patch({request:action==='leave'&&shift.shortcutOpen?{type:'sprintOut'}:null,
+    stats:{...state().stats,casinoOffer:false}})
 }
 export function resume(){
   capture(!state().shift.hurt&&!state().shift.migrating&&!state().shift.casino&&state().profile.mouse&&!state().touch&&!state().lab)

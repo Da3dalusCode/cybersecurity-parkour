@@ -54,8 +54,8 @@ function crate(m:SetBuilder,art:Art,w:number,h:number,d:number,id:number) {
 }
 
 /** Beams, cross braces and parcels are one static batch per part of the bay. */
-export function freightRack(s:SetBuilder,b:Box,art:Art) {
-  const m=s.at(0,0,0,b.d>b.w?-half:Math.PI)
+export function freightRack(s:SetBuilder,b:Box,art:Art,mobile=false) {
+  const m=s.at(0,0,0,mobile?0:b.d>b.w?-half:Math.PI)
   const w=Math.max(b.w,b.d), d=Math.min(b.w,b.d)
   const index=b.x<0 ? 1 : b.x<2 ? 2 : 3
   for(const x of [-w*.5+.063,0,w*.5-.063]){
@@ -79,10 +79,11 @@ export function freightRack(s:SetBuilder,b:Box,art:Art) {
       for(const x of [-.339,.199,.353])face.plane(x*w,0,.047,.158,.047,'#dadcd2','body')
     }
     if(j===3)break
-    for(let k=0;k<8;k++){
+    const count=mobile?4:8
+    for(let k=0;k<count;k++){
       const seed=j*13+k*11+index*3
       if((seed%9===4 || seed%11===3) && j>0)continue
-      const range=w/8, x=(k-3.5)*range
+      const range=w/count, x=(k-(count-1)*.5)*range
       const item=tray.at(x,.029,.036*Math.sin(seed),.045*Math.cos(seed))
       const width=range-.119, h=.34+(seed%5)*.061, depth=.766+.072*Math.sin(seed*9)
       if(seed%4===0)crate(item,art,width,h,depth,seed)
@@ -94,7 +95,7 @@ export function freightRack(s:SetBuilder,b:Box,art:Art) {
   }
   const frame=m.at(0,2.542,d/2+.009)
   frame.block(0,0,0,.791,.211,.025,steel)
-  frame.label(0,0,.014,.759,.186,art.signs['RACK  0'+index])
+  frame.label(0,0,.014,.759,.186,art.signs[mobile?'RACK  07':'RACK  0'+index])
 }
 
 export function scanTable(s:SetBuilder,b:Box,art:Art) {

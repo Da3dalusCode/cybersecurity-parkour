@@ -129,8 +129,8 @@ function ShiftHUD(){
       <strong>{r.waterRoute?['Fill water bottle','Back to the office','Deliver water'][r.water]:r.collected.size===MEMOS.length?'Found them all!':'Find the memos'}</strong>
       <button onClick={showLift}>Change floor <Icon name="arrow"/></button>
     </div>:<div className="note">
-      <div><span>{r.waypoint?'Library route':r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
-      <strong>{r.waypoint?['Take the stairs','Grab the memo','Roll on landing'][r.detour]:urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
+      <div><span>{r.visiting?'Stock room':r.waypoint?'Library route':r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
+      <strong>{r.visiting?'Walk inside':r.waypoint?['Take the stairs','Grab the memo','Roll on landing'][r.detour]:urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
       <i>{Array.from({length:stamps},(_,i)=><span key={i} className={i<r.stop?r.splits[i]?'done':'skipped':i===r.stop?'active':''}/>)}</i>
     </div>}
     <div className="scoreboard">

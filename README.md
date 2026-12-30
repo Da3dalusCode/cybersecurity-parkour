@@ -43,7 +43,7 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. Turn off Mouse look to drag instead. A and D move sideways without turning the camera. |
 | E near an elevator | Choose a destination in free roam. You can also pause and select **Change floor**. |
 | G | Face the current objective |
-| F | Enter the casino while the invitation is visible. Elsewhere, yell “CYBERSECURITY!” between stunts. |
+| F | Knock when standing at the hidden entrance. Elsewhere, yell “CYBERSECURITY!” between stunts. |
 | V | Signature yell. Finish the current stunt, then face the camera and raise one index finger. |
 | Backspace | Return to the last stop and lose the combo and Rush. |
 | R at results | Retry the shift. |
@@ -70,7 +70,7 @@ The results show your biggest time loss on a single leg compared with your previ
 ## Campaign
 
 1. **Morning rounds** starts on the sales floor. Take the build sheet into the demo studio, collect the kit, rehearse on stage and pick up the client’s notes. Print the handouts, get coffee and take the meeting. Jump from the top step onto the conference table. Slide under the standing desk on the way home.
-2. **Warehouse** starts at dispatch. Image the client PCs, test the network switches and pack the order. Verify the serials, cross the loading bridge, open bay four and send the shipment. Pick up the label and scan the order on your way back.
+2. **Warehouse** starts at dispatch. Image the client PCs, test the network switches and pack the order. Run into the ring at Quality Control, cross the loading bridge, open bay four and send the shipment. Pick up the label and scan the order on your way back.
 3. **Sam’s robot** starts in the executive gallery. Step into the circle by the prototype. Sam calls for help from his private office at the back of the floor. The call pauses the clock and Space skips it. The prototype paces itself ahead of you until the relay. Follow it into fabrication, shut down the test track and chase it over the control deck. Double back through the design office to disable the battery and reach the relay. Get within three metres and press F or tap Yell to trigger the voice override. The game uses a button input and never requests the microphone.
 4. **Incident response** starts with a call from Fadi Basma at Cytek reception. Get the flagged invoice from Finance, recover the original, compare it with Purchasing and take the evidence to Security. Confirm containment, print the incident response report, get the client’s signature in the boardroom and collect Fadi’s tea at the kettle. Deliver both to his office. The espresso carts still give Andrew a speed boost. You can walk the whole route. For the 500-point challenge, jump onto the conference table and slide across it during the meeting.
 5. **On the roof** starts near the outdoor lunch tables. Take the steps to the weather mast, climb the exchanger, slide under the pipes, read the meter and cross the bridge. Check the water tank and antenna, switch on the beacon, roll off the deck and restore the glasshouse vents and irrigation before returning to the elevator.
@@ -78,7 +78,14 @@ The results show your biggest time loss on a single leg compared with your previ
 
 During Fadi’s call, press **H** or tap **Library route** for a detour after the copier. Follow the stairs, take the memo, sprint off the mezzanine and hold C in the air. A clean roll within five seconds of the pickup earns 1,500 extra points. Release C before the table slide. Skip the call or let it finish for the direct route.
 
-**Hidden casino.** After verifying the serials in the Warehouse, press **F** or tap the invitation to meet Loai and Logan. Keep running to pass. At the table the clock pauses. Choose red (**1**) or black (**2**), or leave with **Space**. You get one spin per run. A match pays **5,000 points** and lets you run through the side passage to the label printer. Green zero pays **6,000 points** and sends you straight to dispatch. A miss adds five seconds, including in Overtime. Press **Space** or tap the result button to resume. The payout compensates for the skipped tricks and stops. Both routes use the same leaderboard.
+<details>
+<summary>Warehouse secret and shortcut</summary>
+
+After Network Test (stop 3), follow the yellow arrows straight through the green Rack Assembly doorway. Step off the right side of the deck beside the first pallet. Approach the front of Rack 07 and press **F** or tap **Knock**. The shelf slides out of the way. Go through the opening and approach Loai and Logan at the table.
+
+The clock pauses at the table. Pick red (**1**) or black (**2**) for one spin, or pass with **Space**. A match earns **5,000 points** and unlocks the back door to the label printer. Zero earns **6,000 points** and opens a route straight to dispatch. Hold **W** or choose **Sprint out** to push off at full speed. Steer through the open shutter. A miss adds five seconds. If you lose or pass, head back out through the shelf to the patch panels. All routes use the same leaderboard.
+
+</details>
 
 In the front office, Warehouse and Cytek, coworkers ahead of you turn, flinch, raise their hands and comment on stunts. Look for the yellow exclamation marks. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
 
@@ -117,7 +124,7 @@ Vite builds a static site in `app/dist` with the base path `/cybersecurity-parko
 
 Select **Post score** after a successful shift and enter a display name or alias (up to 64 characters). A single completed shift qualifies. The overall top ten sums each player’s best posted points per shift. Equal totals favor less total time and then the earlier submission. A retry replaces the previous run if it scores higher or ties in less time.
 
-The published game submits the public name, random browser ID, shift, clock mode, scoring events and movement recording. Posting always includes the recording. Unposted runs stay on the device. A Cloudflare Worker checks checkpoint order and travel times and computes the score. For roulette the browser draws the pocket locally. The Worker checks that the wager took place at the fork, accepts at most one outcome and replays the corresponding route or penalty. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. It also keeps the highest-scoring posted recording per player, shift and mode, breaking ties by time. Only the current overall top five have public ghosts. A player with an older score can add a ghost by posting a new finish, even if the new score is lower. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
+The published game submits the public name, random browser ID, shift, clock mode, scoring events and movement recording. Posting always includes the recording. Unposted runs stay on the device. A Cloudflare Worker checks checkpoint order and travel times and computes the score. For roulette the browser draws the pocket locally. The Worker checks for the table position after Network Test (or the old scanner fork for earlier recordings), accepts at most one outcome and replays the corresponding route or penalty. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. It also keeps the highest-scoring posted recording per player, shift and mode, breaking ties by time. Only the current overall top five have public ghosts. A player with an older score can add a ghost by posting a new finish, even if the new score is lower. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
 
 The Worker is deployed separately from Pages. For local testing, install dependencies in both app and scores, then run these commands from scores.
 

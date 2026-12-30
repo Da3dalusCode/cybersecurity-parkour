@@ -175,22 +175,18 @@ export function wingArt() {
     c.textAlign='center'
     text('05',64,65,64,'#82f6e7')
   })
-  tile('casino',0,1536,768,256,'#1e1022',()=>{
+  tile('RACK  07',0,1536,512,128,'#b94b1b',()=>{
     c.textAlign='center'
-    c.strokeStyle='#f1ae60';c.lineWidth=4;c.strokeRect(14,14,740,228)
-    c.shadowBlur=15;c.shadowColor='#ef185b'
-    c.fillStyle='#ff5391';c.font='900 136px Barlow, Arial'
-    c.fillText('CASINO',384,154,486)
-    text('♦',86,161,102,'#fbd68e')
-    text('♦',682,161,102,'#fbd68e')
-    c.shadowBlur=0
-    text('S T A F F      O N L Y',384,208,29,'#fff0c4')
+    text('RACK  07',256,88,76,paper,800)
   })
-  tile('diamond',768,1536,256,256,'#221325',()=>{
-    c.textAlign='center'
-    c.strokeStyle='#ffad57';c.lineWidth=7;c.strokeRect(12,12,232,232)
-    c.shadowBlur=20;c.shadowColor='#ef185b'
-    text('♦',128,204,225,'#ff5b9e')
+  tile('rackNote',512,1536,384,256,'#ffec91',()=>{
+    c.fillStyle='#f9d973';c.fillRect(0,0,384,27)
+    c.fillStyle='#26364e';c.textAlign='center'
+    c.font='bold 81px Kalam, cursive'
+    c.fillText('Knock on',192,112,349)
+    c.fillText('Rack 07',192,214,320)
+    c.strokeStyle='#b04832';c.lineWidth=7
+    c.beginPath();c.moveTo(202,231);c.lineTo(344,219);c.stroke()
   })
   tile('dockPass',950,1792,74,96,paper,()=>{c.scale(2/3,2/3);pass('DOCK 4')})
   tile('ports',0,1792,948,96,'#354956',()=>{

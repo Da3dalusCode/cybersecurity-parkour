@@ -117,7 +117,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
         }
       }
     }
-    if(wasInteracting!==!!game.shift.interaction || m.hud>=.075 || s.phase==='loading' || s.stats.caption!==game.caption){
+    if(wasInteracting!==!!game.shift.interaction || m.hud>=.075 || s.phase==='loading' || s.stats.caption!==game.caption||!!s.stats.casinoOffer!==game.casinoOffer){
       m.hud=0
       const f=game.frame
       patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:m.scale,

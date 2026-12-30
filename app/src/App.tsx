@@ -88,7 +88,9 @@ function Guide() {
     <p>Turn where the gold arrow bends. {touch?'Swipe to steer. Tap the turn arrow or Recenter to face the marker once.':'Use the mouse or Q and E to steer. Press G to face the marker once.'}</p>
     <p>Link tricks within 3¼ seconds to charge Rush. Each different trick during Rush adds 0.8 seconds. Do three different tricks in one burst and finish the shift for a <b>hat trick</b>. Try a vault, slide and slide jump.</p>
     <p>Each memo earns 75 points. Brush past a steaming cup for five seconds of extra speed. Tap R to roll or sprint and tap R to dive.</p>
-    <p>In the Warehouse, look for the casino after verifying the serials. {touch?'Tap the invitation':'Press F'} to play or keep running. Match your color for 5,000 points and a shortcut. Zero pays 6,000 and sends you straight to dispatch. A loss adds five seconds.</p>
+    <details><summary>Warehouse hint</summary>
+      <p>After stop 3, follow the papers through the green doorway. Read the note on the first pallet. Step off the right edge beside it and walk up to the numbered shelf. {touch?'Tap Knock':'Press F to knock'}, then walk through.</p>
+    </details>
     <p>Every finish records Andrew’s movements. Race your fastest run or pick a ghost from the overall top five. Posting a score includes that recording. Only the highest-scoring recording for each shift and mode is kept on the board.</p>
     <p>Finish any shift to post your score and unlock Overtime on that route. In Overtime, every memo buys one extra second. Collect all eight stamps for a new quarter zip.</p>
     <p>Hold Slide as you land a long drop to roll. Miss the roll and Andrew can break his foot. Get it treated now or limp on and risk surgery.</p>

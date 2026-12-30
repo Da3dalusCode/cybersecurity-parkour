@@ -10,7 +10,9 @@ const headers={Origin:'https://da3daluscode.github.io','Content-Type':'applicati
 const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',contents:`
   import {PerspectiveCamera} from 'three'
   import {Engine,DT} from './game/engine'
-  import {press,clearInput} from './game/input'
+  import {press,lift,look,clearInput} from './game/input'
+  import {heading,wrap} from './game/camera'
+  import {RACK_07} from './game/roulette'
   import {drive} from '../tests/manual'
   import {casinoAction,configure,patch,request,start} from './game/session'
   export {playerName,sendScore,loadScores} from './game/ranked'
@@ -21,9 +23,17 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
     patch({phase:'running'})
     press('KeyW');press('ShiftLeft')
     for(let i=0;i<4800&&!game.shift.outcome;i++){
-      if(id===3&&game.casinoOffer){
-        request('casino')
+      const p=game.frame.position
+      if(id===3&&game.shift.taskIndex===80&&!game.shift.rackOpen&&p.z>=42){
+        if(game.casinoOffer)request('casino')
+        else{
+          lift('Space');lift('KeyC')
+          look.x=wrap(heading(p,p.z<44.5?[12.6,1.28,45]:[RACK_07.x,0,RACK_07.z])-game.chase.yaw)
+        }
         game.render(camera,DT)
+        continue
+      }
+      if(game.shift.casino){
         casinoAction('red')
         game.shift.casino!.pocket=7
         for(let j=0;j<160;j++)game.render(camera,DT)

@@ -146,16 +146,19 @@ function loaiArm(f:Figure,skin:string,s:number,elbow:Point){
 }
 
 function host(scene:Scene,material:Material,boss:boolean){
-  const f=new Figure(),skin=boss?'#bc9176':'#e2bb9e'
+  const f=new Figure(),skin=boss?'#ecc8b1':'#e2bb9e'
   const elbows=boss?loganSuit(f,skin):loaiVest(f,skin)
   const height=boss?683:693
   const head:Point=[0,height,boss?92:30]
   f.offset.set(...head)
-  f.scale.set(boss?1.16:1.03,boss?1.03:1.137,1.1)
+  f.scale.set(boss?1.12:1.03,boss?1.03:1.137,1.1)
   casinoFace(f,boss,skin)
   const {mesh,look,left,right,lids,glance}=f.finish(material,head,elbows,boss?17:16)
   mesh.name=boss?'Logan':'Loai'
-  mesh.position.set(boss?.802:-.752,boss?.838:.806,boss?-.83:-.779)
+  // Ground the taller figure by the soles so the planted cane reaches the
+  // same floor in the walk-in room and in the close shot.
+  if(boss)mesh.scale.set(1.048,1.078,1)
+  mesh.position.set(boss?.802:-.752,boss?.838*mesh.scale.y:.806,boss?-.83:-.779)
   scene.add(mesh)
   const palm=new Vector3()
   return (elapsed:number,t:number,win:boolean,reduced:boolean)=>{
@@ -166,10 +169,10 @@ function host(scene:Scene,material:Material,boss:boolean){
     const react=smooth(t,3.04,3.78)
     const nod=Math.sin(smooth(t,3.27,4.02)*Math.PI*2)
     const sign=boss?-1:1
-    mesh.rotation.y=(boss?.215-.24*watching:.297+.051*watching)+.013*Math.sin(clock)
+    mesh.rotation.y=boss?.069:.297+.051*watching+.013*Math.sin(clock)
     mesh.rotation.x=boss?0:-.018+.01*Math.sin(clock*2.6)
-    look.rotation.set((boss?-.215+.815*watching:.014+.565*watching)+.018*Math.sin(clock*1.77)+nod*.117,
-      (boss?-.111-.34*watching:.197+.21*watching)+.042*Math.sin(clock*1.16),(boss?-.026:-.044)+react*(win?.094:-.107),'YXZ')
+    look.rotation.set((boss?.055+.375*watching:.014+.565*watching)+.018*Math.sin(clock*1.77)+nod*(boss?.067:.117),
+      (boss?-.129-.32*watching:.197+.21*watching)+.042*Math.sin(clock*1.16),(boss?-.008:-.044)+react*(win?.094:-.107),'YXZ')
     glance.set((boss?-.21:-.31)+.65*sign*watching,(boss?-.12:.09)-.52*watching)
     const blink=((clock%3.23)-1.859)/.065
     lids.scale.y=1-.97*Math.exp(-blink*blink)

@@ -2,7 +2,7 @@ import type { Group } from 'three'
 import type { Art } from './finishes'
 import type { SetBuilder } from './geometry'
 import { clock, courtyardMaterials, groundLift, noticeboard, tree, whiteboard } from './architecture'
-import {WING_CEILING as ceiling,FREIGHT_SHAFT,FREIGHT_FACE,LIFT_REVEAL,OFFICE_SHAFT} from './layout'
+import {WING_CEILING as ceiling,FREIGHT_SHAFT,FREIGHT_FACE,LIFT_REVEAL,OFFICE_SHAFT,NETWORK_BENCH_X} from './layout'
 
 const half=Math.PI/2, graphite='#394047', steel='#8e9292'
 
@@ -116,7 +116,13 @@ export function rearWall(m:SetBuilder,art:Art,w:number){
   }
   if(w>10){
     directory(m.at(9.75,4.88,.098),art,'LOADING  BAY',2.66)
-    directory(m.at(-9.65,4.99,.098),art,'RACK ASSEMBLY',2.37)
+    const racks=m.at(-9.625,0,.098)
+    directory(racks.at(0,5.077,0),art,'RACK ASSEMBLY',3.39)
+    for(const side of [-1,1]){
+      racks.block(side*1.952,2.94,0,.154,3.32,.141,'#24534e','trim')
+      racks.block(side*1.952,2.94,.072,.05,3.32,.014,'#97ffdf','light')
+    }
+    racks.block(0,4.64,0,4.05,.079,.15,'#97ffdf','light')
   }
 }
 
@@ -222,7 +228,7 @@ export function rigging(s: SetBuilder,art: Art) {
     pendant.can(0,.127,0,.337,.243,'#426366',.55,16,'trim')
     pendant.can(0,.007,0,.311,.018,'#fff3d1',1,16,'light')
   }
-  const sign=s.at(16.51,4.601,37.94,Math.PI)
+  const sign=s.at(NETWORK_BENCH_X,4.601,37.94,Math.PI)
   directory(sign,art,'NETWORK TEST',2.999)
   for(const side of [-1,1])sign.block(side*1.09,.628,0,.039,.738,.04,graphite,'trim')
   for(let j=0;j<6;j++){

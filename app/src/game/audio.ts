@@ -116,6 +116,12 @@ class OfficeAudio {
   casinoWin(){return this.speak(shouts.length+4,true)}
   perform(){return this.speak(shouts.length+1,true)}
   consoleKey(){this.cue(1250,220,.09,.33,0,true);this.cue(970,970,.14,.092,.03)}
+  knock(){
+    for(const delay of [0,.135]){
+      this.cue(310,85,.1,.23,delay,true)
+      this.cue(148,74,.13,.3,delay)
+    }
+  }
   clusterCheck(){
     this.cue(1500,245,.098,.43,.44,true)
     this.cue(1120,1120,.18,.11,1.11)

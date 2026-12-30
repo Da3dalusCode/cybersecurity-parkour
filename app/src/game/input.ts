@@ -94,6 +94,13 @@ export function bindInput() {
       if(k==='Tab'||(k==='Enter'||k==='Space')&&e.target instanceof HTMLButtonElement)return
       e.preventDefault()
       if(e.repeat)return
+      // Key-up still works at the table. Let a player hold forward and
+      // sprint while picking up the payout, without losing the first step.
+      if(['ShiftLeft','ShiftRight','KeyW','ArrowUp'].includes(k)){
+        press(k)
+        if((k==='KeyW'||k==='ArrowUp')&&state().shift.shortcutOpen)casinoAction('leave')
+        return
+      }
       if(k==='Digit1')casinoAction('red')
       if(k==='Digit2')casinoAction('black')
       if(k==='Enter'||k==='Space'||k==='KeyF')casinoAction('leave')

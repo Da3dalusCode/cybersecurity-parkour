@@ -12,7 +12,7 @@ export const WING_TASKS: Task[] = [
     done:'Dock pass issued',hint:'Vault the dispatch counter or go around.',camera:[9.44,3.56,19.32] },
   { title:'Start the PC rollout',room:'IT staging',point:[16.5,.64,23.2],radius:1.24, fixtures:['lectern','presentation'],
     done:'Imaging client PCs',hint:'Take the steps to the staging benches.',camera:[19.88,4.46,19.92] },
-  { title:'Test the switches',room:'Network test',point:[16.5,1.28,35.5],radius:1.24, fixtures:['studio'],
+  { title:'Test the switches',room:'Network test',point:[16.5,1.28,35.5],radius:1.24, fixtures:['networkMat'],
     done:'All ports online',hint:'Vault the crates and slide under the roller bench.',camera:[20.08,5.05,35.71] },
   { title:'Scan the shipment',room:'Shipping',point:[-6.5,0,35.5],via:[[-6.5,0,46]],radius:1.24, fixtures:['scan'],
     done:'Shipment scanned',hint:'Carry the label through the loading door to the scanner.',camera:[-7.84,4.24,39.92] },
@@ -288,12 +288,17 @@ for(const [center,width] of [[13.3,3.16],[19.32,2.44]]) {
   }
 }
 for(const [x,w] of [[13.07,4.14],[19.45,3.1]]) box('balustrade','prop',x,1.28,33.22,w,.982,.087)
-box('studio','desk',16.5,1.28,37.743,3.182,.944,1.085)
-box('console','prop',16.5,2.224,37.971,1.411,.556,.235)
+// Keep the diagonal from Network Test to the assembly door open.
+export const NETWORK_BENCH_X=18.5
+// The anti-static mat keeps the original check-in footprint under the
+// switch end of the bench. Its top is flush with the staging deck.
+box('networkMat','floor',16.5,1.26,37.743,3.182,.02,1.085)
+box('studio','desk',NETWORK_BENCH_X,1.28,37.743,3.182,.944,1.085)
+box('console','prop',NETWORK_BENCH_X,2.224,37.971,1.411,.556,.235)
 plant(19.997,19.274,.64)
 plant(20.026,40.927,1.28)
 box('wingRamp','ramp',7.8,0,35.5,6.4,1.28,4.8,'x')
-for(const [x,z] of [[14.36,39.416],[18.822,39.535]]) box('avCase','desk',x,1.28,z,1.42,.89,.772)
+for(const [x,z] of [[17.66,39.416],[19.24,39.535]]) box('avCase','desk',x,1.28,z,1.42,.89,.772)
 box('books','prop',17.96,1.28,41.547,5.67,1.641,.656)
 
 // Dispatch. The clear wall lane bypasses the sorting table. Shelves, freight

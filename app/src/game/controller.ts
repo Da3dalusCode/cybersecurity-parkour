@@ -6,7 +6,8 @@ import { clamp, HEIGHT, LOW_HEIGHT, makeWorld, RADIUS, span, STEP, surface, touc
 import type { Solid } from './controllerWorld.ts'
 
 // m, m/s, s. At full speed a held jump travels just under five metres.
-const WALK = 2.3, RUN = 6.8
+const WALK = 2.3
+export const RUN = 6.8
 const JUMP = 6.6, RISE_GRAVITY = 17.5, DROP_GRAVITY = 21
 const BUFFER = .14, COYOTE = .105
 const SOLE = .095
@@ -56,7 +57,7 @@ function sampleTraversal(m: Traverse, t: number, out: Vector3) {
 
 type Actor = {x:number;y:number;z:number;speed:number;yaw:number}
 export function createController(boxes: readonly Box[], emit: (event: MoveEvent) => void, actor?:()=>Actor): Controller {
-  const world = makeWorld(boxes)
+  let world = makeWorld(boxes)
   const p = new Vector3(), v = new Vector3()
   const scratch = new Vector3()
   const frame: MotionFrame = {
@@ -732,5 +733,5 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     for (let i = 0; i < steps; i++) tick(input, delta / steps)
   }
 
-  return { frame, reset, step, knock }
+  return { frame, reset, step, knock, setObstacles(next){world=makeWorld(next)} }
 }

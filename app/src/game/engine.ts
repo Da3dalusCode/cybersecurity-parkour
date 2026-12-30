@@ -8,7 +8,7 @@ import {arrived,touchesRing} from './arrival'
 import {FADI_CALL} from '../content/fadiCall'
 import {DECK_BONUS,BOARDROOM,HIGH_ROUTE,onTable} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
-import {createController} from './controller'
+import {createController,RUN} from './controller'
 import {sound,shouts} from './audio'
 import {pastCorner,rejoinPoint,traversalCue,turnCue} from './guide'
 import {Chase,heading,clearance} from './camera'
@@ -17,7 +17,7 @@ import {TRIALS} from './lab'
 import {Reactions} from './reactions'
 import {Tape,securityView} from './replay'
 import {GhostRun} from './ghost'
-import {Roulette,SPIN_TIME} from './roulette'
+import {atRack,doors,inClub,slideProgress,Roulette,SPIN_TIME,type DoorState} from './roulette'
 import {RobotChase,SAM_CALL} from './robotRoute'
 import {makeWaterBottle} from '../character/motionCup'
 import {INTERACTION_TIME,KNITS,WATER,REFILL_TIME} from './shift'
@@ -35,7 +35,7 @@ export class Engine {
   readonly bottle=makeWaterBottle(this.avatar.bones.rightHand)
   readonly motion=createMotion(this.avatar.root,this.avatar.bones)
   readonly impacts=createImpacts(this.avatar.root,this.avatar.bones,BOXES)
-  readonly controller=createController(BOXES,event=>this.handle(event),()=>this.robot)
+  readonly controller=createController([...BOXES,...doors.closed],event=>this.handle(event),()=>this.robot)
   readonly frame=this.controller.frame
   readonly reactions=new Reactions()
   readonly chase=new Chase()
@@ -60,6 +60,7 @@ export class Engine {
   private readonly pursuit=new RobotChase()
   robot=this.pursuit.reset(10)
   private accumulated=0
+  private pushOffUntil=0
   private get area(){return this.shift.roam?state().area:shiftArea(this.shift.id)}
   private knit=-1
   private lastSpot: Point=AREAS[this.area].start
@@ -80,6 +81,7 @@ export class Engine {
   // A restart replaces run data without rebuilding the office, rig, shadow maps
   // and GPU programs, so replay -> next shift has the same cost as a reset.
   restart(){
+    this.setDoors('closed')
     this.reactions.reset(true)
     this.shift=state().shift
     if(this.area===6)this.shift.water=0
@@ -94,6 +96,7 @@ export class Engine {
     this.celebrating=false
     this.landedHard=false
     this.clock=this.shoutId=this.accumulated=this.replayId=0
+    this.pushOffUntil=0
     this.room=''
     this.robot=this.pursuit.reset(10)
     this.reset()
@@ -109,7 +112,45 @@ export class Engine {
   get goal():Point {return this.rejoin??this.destination}
   get casinoOffer(){
     return !this.lab&&!this.performing&&!this.shift.treatment&&!this.shift.hurt&&
-      !this.shift.casino&&this.shift.canBet(this.frame.position)
+      !this.shift.rackOpen&&!this.shift.interaction&&!this.shift.casino&&this.shift.canVisit&&atRack(this.frame.position)
+  }
+  private setDoors(next:DoorState){
+    if(this.chase.doors===next)return
+    this.controller.setObstacles([...BOXES,...doors[next]])
+    this.chase.doors=next
+  }
+  private updateDoors(){
+    const s=this.shift,p=this.frame.position
+    const reduced=state().profile.reduced
+    // Close behind the runner once clear, so the return trip past the
+    // stock room looks ordinary, too. No moving panel can trap the player.
+    if((s.shortcutOpen&&p.x< -3.8)||(!s.canVisit&&!s.shortcutOpen&&p.x>8.8)){
+      s.sealedAt=s.elapsed
+      this.setDoors('closed')
+      return
+    }
+    if(s.shortcutOpen){
+      if(reduced||slideProgress(s.elapsed-s.exitAt)>.8)this.setDoors('won')
+      return
+    }
+    if(reduced||slideProgress(s.elapsed-s.rackAt)>.79)this.setDoors('inside')
+    if(!s.canVisit)return
+    const inside=inClub(p)
+    if(!s.visiting&&inside){s.visiting=true;this.corner=1}
+    if(s.visiting&&!inside&&(p.x>9.2||Math.abs(p.z-49.7)>2.6)){
+      s.visiting=false
+      this.corner=0
+    }
+    if(inside&&s.canBet(p)&&!this.performing&&this.frame.grounded){
+      this.corner=0
+      this.rejoin=undefined
+      clearInput()
+      this.frame.velocity.x=this.frame.velocity.z=0
+      s.casino=new Roulette()
+      release()
+      sound.stopVoice()
+      patch({request:null})
+    }
   }
   get pickupTurn(){
     const s=this.shift
@@ -130,7 +171,7 @@ export class Engine {
   get nextGoal():Point|undefined {
     const s=this.shift
     if(s.waterRoute)return WATER[s.water+1]
-    if(s.roam||s.needsPapers||s.stopped||s.outcome)return
+    if(s.roam||s.needsPapers||s.stopped||s.outcome||s.visiting)return
     if(this.rejoin)return this.destination
     if(s.waypoint)return HIGH_ROUTE[s.detour+1]??s.goal.point
     if(this.turn)return s.via?.[this.corner+1]??s.goal.point
@@ -189,7 +230,9 @@ export class Engine {
     if(index>=30){
       const cue=traversalCue(this.frame,this.goal,jump,slide)
       if(cue||sliding)return cue
-      if(index===87&&this.shift.wager==='express')return 'Through the casino arch. Cut across to the label printer.'
+      if(this.shift.visiting)return 'Walk through the opening and up to the table.'
+      if(index===80&&(this.shift.declined||this.shift.wager==='house')&&this.turn)return inClub(this.frame.position)?'Head back out through the shelf.':'Follow the side aisle to the racks.'
+      if(index===87&&this.shift.wager==='express')return 'Take the back door to the label printer.'
       return this.shift.goal.hint
     }
     if(this.shift.cytek){
@@ -225,6 +268,7 @@ export class Engine {
     }
     if(this.shift.wing){
       if(sliding)return ''
+      if(this.shift.wager==='jackpot'&&inClub(this.frame.position))return 'Take the back door straight to dispatch.'
       if(this.shift.wager==='jackpot'&&z>29.6)
         return z<32.86?slide+' now to slide under the sorting bench!':'Straight through shipping. Skip the scanner.'
       if(this.leavingReception)return 'Vault the counter or walk around it.'
@@ -467,6 +511,8 @@ export class Engine {
       }else sound.stamp()
     }
     const waypoint=s.waypoint
+    if(s.rackOpen)this.updateDoors()
+    if(s.casino)return
     const turned=waypoint&&Math.abs(waypoint[1]-p.y)<.5&&touchesRing(p,waypoint,.54)
     if(turned)s.detour++
     const next=this.turn
@@ -515,6 +561,18 @@ export class Engine {
       input.roll=false
     }
     const profile=state().profile
+    // Keep forward at a sprint through the shutter. Steering, braking and
+    // the turn into shipping remain under the player's control.
+    if(s.shortcutOpen&&s.elapsed-s.exitAt<1.65){
+      input.sprint=true
+      // Give a thumb time to get back to the stick after tapping Sprint out.
+      // Starting any movement or stunt immediately takes over the push.
+      if(input.x||input.z||input.jump||input.slide||input.roll)this.pushOffUntil=0
+      if(s.elapsed<this.pushOffUntil){
+        input.x=Math.sin(this.chase.inputYaw)
+        input.z=-Math.cos(this.chase.inputYaw)
+      }
+    }
     this.controller.step({...input,boost:s.boost>0,rush:s.rush.remaining(s.elapsed)>0,
       penalty:this.lab?0:speedPenalty(profile.foot)/100},DT)
     if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
@@ -668,15 +726,30 @@ export class Engine {
     else if(request){
       patch({request:null})
       switch(request.type){
+        case 'sprintOut':
+          if(this.shift.shortcutOpen&&inClub(this.frame.position)){
+            // One explicit push-off from the result screen, like a standing
+            // roll. Return the camera facing that push without following turns.
+            const angle=heading(this.frame.position,this.goal)
+            const {pitch,distance}=this.chase
+            this.chase.reset(angle)
+            this.chase.pitch=pitch
+            this.chase.distance=distance
+            look.x=look.y=0
+            const speed=RUN*(1-speedPenalty(profile.foot)/100)
+            this.frame.velocity.set(Math.sin(angle)*speed,0,-Math.cos(angle)*speed)
+            this.pushOffUntil=this.shift.elapsed+.22
+          }
+          break
         case 'casino':
           if(this.casinoOffer){
-            this.accumulated=0
-            clearInput()
-            this.shift.casino=new Roulette()
-            release()
-            sound.stopVoice()
+            this.shift.rackAt=this.shift.elapsed
+            this.shift.sealedAt=Infinity
+            this.shift.visiting=true
+            this.corner=0
+            this.rejoin=undefined
+            sound.knock()
             patch({request:null})
-            return
           }
           break
         case 'perform':if(!this.performing&&!this.shift.stopped){this.pendingPose=true;this.trial=0}break
@@ -696,7 +769,10 @@ export class Engine {
           break
         }
         case 'rush':if(!this.lab&&!this.shift.stopped&&!this.performing&&this.shift.rush.spend(this.shift.elapsed))sound.rush();break
-        case 'reset':if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}break
+        case 'reset':
+          if(this.shift.rackOpen&&inClub(this.frame.position))this.shift.note('Walk out through the open door')
+          else if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}
+          break
         case 'center':{
           // Discard any last swipe delta queued in the same frame as Recenter.
           look.x=0
@@ -712,10 +788,11 @@ export class Engine {
     }
     this.chase.advance(dt,profile.reduced)
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
-    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating){
+    while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating&&!this.shift.casino){
       this.advance(readInput(this.chase.inputYaw))
       this.accumulated-=DT
     }
+    if(this.shift.casino)this.accumulated=0
     this.chase.apply(cam,this.frame,dt,profile.reduced)
     if(this.shift.finale&&!this.shift.outcome){
       const t=this.clock

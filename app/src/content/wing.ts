@@ -82,7 +82,17 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       // The shaft splits two level strips. Only mark actual changes in height.
       if(Math.abs(Math.abs(z-d/2-FREIGHT_SHAFT.z)-FREIGHT_SHAFT.d/2)>.001)
         m.block(0,h-.024,-d/2,w,.048,.061,yellow,'trim')
-      for(const k of [-1,1])m.block(16.5-x+k*1.457,h+.004,0,.072,.003,d,yellow,'trim')
+      if(h===1.28){
+        // Follow the upper deck past the bench and into the green doorway.
+        // The ramp to the right is a separate route back to Dispatch.
+        const lane=s.at(16.5,h+.006,35.5,Math.atan2(-3.65,6.5))
+        for(const k of [-1,1]){
+          s.block(16.5+k*1.457,h+.004,34.3,.072,.003,2.4,yellow,'trim')
+          for(const offset of [2.28,4.35,6.42]){
+            lane.at(k*.253,0,offset,-k*.96).block(0,0,0,.137,.004,.68,yellow,'trim')
+          }
+        }
+      }else for(const k of [-1,1])m.block(16.5-x+k*1.457,h+.004,0,.072,.003,d,yellow,'trim')
       break
     case 'wingStep':
       m.block(0,h/2,0,w,h,d,'#84776c','trim')
@@ -116,6 +126,10 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
     case 'rowDesk': stagingBench(m,b,art);break
     case 'studentChair':
       officeChair(m.at(0,0,0,Math.PI),'#4a6472',false); break
+    case 'networkMat':
+      m.block(0,h,0,w,.004,d,'#35494c','trim')
+      for(const side of [-1,1])m.block(0,h+.003,side*(d/2-.035),w-.05,.001,.036,'#75c4b3','trim')
+      break
     case 'studio': networkBench(m,b,art);break
     case 'console': case 'tracking': break
     case 'presentation': fleetBoard(m,b,art);break

@@ -1,4 +1,5 @@
 import type {Box,Point,Task} from '../game/types'
+import {RACK_07,BACK_DOOR} from '../game/roulette'
 
 // Extensions start at the open ends of three existing floors. Collision,
 // furniture and scoring all use these same dimensions, including doorways.
@@ -50,9 +51,11 @@ export const studio=department(-34,21,42.14,106,5.6,true)
   place('rostrum','floor',16,48.57,10,1.28,13.14)
   for(let i=0;i<8;i++)place('tread','stair',18.6,55.34+i*.4,3.4,(8-i)*.16,.4)
   obstacle('case',12.65,48,false,1.28)
-  objective('Rack assembly','Check the patch panels','Racks checked','Drop to the racks or take the stairs.',[12.65,0,68],-1.66,0,[[12.65,1.28,35.5]])
+  // Aim at the opening on the same deck. The side ramp leads to Dispatch.
+  objective('Rack assembly','Check the patch panels','Racks checked','Follow the upper deck to the racks. Drop or take the stairs.',[12.65,0,68],-1.66,0,[[12.85,1.28,42]])
   obstacle('under',12.65,61)
-  place('partition','wall',6,69.5,.16,4.8,54.8)
+  place('partition','wall',6,44.35,.16,4.8,2.5)
+  place('partition','wall',6,75.7,.16,4.8,42.4)
   place('partition','wall',9.67,73,7.34,4.8,.16)
   place('partition','wall',18.86,73,4.28,4.8,.16)
   objective('Client orders','Pick up the packing list','Packing list ready','Climb the pallet or use the aisle beside the crates.',[14.9,0,99],0,1.8,[[14.9,0,68]])
@@ -61,12 +64,19 @@ export const studio=department(-34,21,42.14,106,5.6,true)
   objective('Packing','Seal the PC crates','Crates sealed','Vault the cartons to reach the packing line.',[-1.5,0,99],0,1.7)
   obstacle('case',7.6,99,true)
   place('partition','wall',-8,84,.16,4.8,44)
-  // Side passage to the label printer. Leave the main westbound aisle clear.
-  place('partition','wall',-8,49.7,.16,4.8,4.4)
-  place('partition','wall',-8,54.75,.16,4.8,.3)
-  place('archHeader','prop',-8,53.25,.27,1.81,2.7,2.99)
-  place('bladeSign','prop',-7.322,54.751,1.233,1.19,.09,1.935)
-  objective('Quality control','Verify the serials','Serials matched','Follow the conveyor back to the scanner.',[-1.5,0,58],0,-1.7)
+  // A walkable stock room with two doorways. The moving barriers are
+  // handled per run so opening a door never changes the shared map.
+  for(const z of [45.6,54.5])place('stockWall','wall',2.575,z,7.01,3.8,.16)
+  for(const [x,z,d] of [[6,RACK_07.z,2.50],[BACK_DOOR.x,BACK_DOOR.z,BACK_DOOR.width]]){
+    const left=z-d/2,right=z+d/2
+    place('stockWall','wall',x,(45.68+left)/2,.16,3.8,left-45.68)
+    place('stockWall','wall',x,(54.42+right)/2,.16,3.8,54.42-right)
+    place('stockHeader','prop',x,z,.16,.96,d,2.84)
+  }
+  place('stockCeiling','prop',2.575,50.05,6.7,.12,8.74,3.74)
+  place('rouletteTable','wall',1.6,50.95,1.8,1.19,3.42)
+  place('dealerArea','wall',-.02,50.95,1.46,2.95,4.16)
+  objective('Quality control','Reach the scanner','Serials matched','Run into the yellow ring by the computer.',[-1.5,0,58],0,-1.7)
   for(const z of [90,73,65])obstacle('case',-1.5,z)
   obstacle('under',-1.5,82)
   objective('Freight office','Check the dock number','Dock 4 assigned','Slide under the conveyor to the dock office.',[-28,0,58],-1.65,0)
@@ -159,11 +169,11 @@ for(const [x,z] of [[-31.94,55],[-31.94,65],[-23.15,71],[-23.15,82],[-18.98,76],
 for(const x of [9.16,18.37]){
   studio.place('switchRack','prop',x,62,.96,2.08,1.25)
 }
-// Keep the paths past the racks, the quality gate and the arch open.
+// Keep the paths past the racks and the quality gate open.
 for(const x of [8.58,19.83])studio.place('stock','prop',x,67.52,1.56,2.85,6.3)
 for(const x of [-29.4,-22.37,1.4])studio.place('stock','prop',x,43.48,6.3,2.85,1.56)
 studio.place('partition','wall',10.31,71.9,5.96,4.6,.19)
-studio.place('partition','wall',7.34,61,.21,4.7,17)
+studio.place('partition','wall',7.34,65,.21,4.7,9)
 studio.place('wallLine','wall',-.49,72,.18,4.7,12)
 studio.memos.push([-1.07,2.51,73])
 for(const [x,z] of [[50.2,-17],[50.2,-38],[50.2,-52],[58.78,-29],[58.78,-48],[58.78,-63],
