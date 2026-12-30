@@ -167,10 +167,25 @@ export function worktop(s: SetBuilder, width: number, depth: number, height: num
   }
 }
 
+// The same three stripes identify clear, straight vaults across the building.
+// Keep every mark flush with the existing worktop and its collision surface.
+export function vaultMat(top:SetBuilder,depth:number){
+  const face=top.at(0,.005,0,0,-half)
+  face.plane(0,0,0,.85,depth,'#185364','body')
+  for(const sign of [-1,1]){
+    top.at(0,-.025,sign*(depth*.5+.005),sign<0?Math.PI:0)
+      .plane(0,0,0,1.18,.06,'#ef8142','body')
+    for(const [i,tint] of ['#f06444','#ffba56','#faf0bb'].entries()){
+      face.plane(sign*(.5625-.055*i),0,0,.055,depth,tint,'body')
+    }
+  }
+}
+
 function centralDesk(s: SetBuilder, b: Box, art: Art) {
   const side = Math.sign(b.x) || -1
   worktop(s.at(0,0,0,b.z>7 && b.label!=='shared' ? 0 : Math.PI),b.w,b.d,b.h,side,b.z>7 ? 0 : b.z>0 ? 1 : 2)
   const top = s.at(-b.x,b.h,0)
+  if(b.label==='desk')vaultMat(top,b.d)
   if (b.label==='shared') {
     const x = -.65
     top.block(.702,.008,.126,.085,.016,.078,'#ffe790')
@@ -308,8 +323,8 @@ export function taskChair(s: SetBuilder, id=0) {
 
 function partition(m: SetBuilder, id: number, art: Art) {
   const h = partitionHeight(id)
-  const felt = ['#b9b0aa','#a2a49c','#a2a49c','#b2b0a7','#b2a69c'][id%5]
-  const rail = id%3===0 ? '#ac9f96' : '#968e8a'
+  const felt = ['#458f90','#529493','#476b79','#4f7b85','#4a7883'][id%5]
+  const rail = '#314951'
   m.block(0,h/2,0,1.847,h-.043,.059,felt,'fabric')
   m.block(0,h-.017,0,1.89,.034,.067,rail)
   m.block(0,h-.004,.002,1.89,.008,.068,'#cfcbc3')

@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {checkRun} from '../../scores/replay'
+import {validateTrack} from '../src/game/ghostFormat'
 import {DT,Engine} from '../src/game/engine'
 import {clearInput,lift,press,steer} from '../src/game/input'
 import {configure,decideCare,home,patch,pause,request,resume,start,state} from '../src/game/session'
@@ -219,6 +220,8 @@ test('first Overtime wins award one stamp each and unlock both outfits. Exact po
     assert.ok(state().profile.records[id].overtime)
     assert.ok(outfitReady(state().profile,6))
     assert.deepEqual(checkRun(id,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
+    assert.deepEqual(checkRun(id,s.proof,true),{score:s.score,ms:Math.round(s.elapsed*1000)})
+    assert.ok(validateTrack(s.recording,id,Math.round(s.elapsed*1000),s.proof),report)
     if(id===7)assert.ok(s.tableSlide)
   },true)
   assert.equal(punches(state().profile),8)

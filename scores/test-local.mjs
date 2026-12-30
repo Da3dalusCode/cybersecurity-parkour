@@ -54,7 +54,7 @@ assert.deepEqual(local.map(({name,score,shifts})=>({name,score,shifts})),[
 ])
 
 const player=randomUUID()
-const submission=(run,name=fullName)=>({player,name,shift:run.id,proof:run.proof})
+const submission=(run,name=fullName)=>({player,name,shift:run.id,proof:run.proof,ghost:run.recording,overtime:run.overtime})
 const body=submission(morning)
 const send=(data,extra={})=>fetch(target,{method:'POST',headers:{...headers,...extra},body:JSON.stringify(data)})
 async function submit(data){
@@ -72,6 +72,10 @@ async function board(){
   return entries
 }
 const empty=!(await board()).length
+const ghosts=(shift,ot=0,token='')=>fetch(target.replace('/scores','/ghosts')+'?shift='+shift+'&overtime='+ot+(token?'&run='+token:''),{headers})
+assert.equal((await send({...body,ghost:undefined})).status,422)
+assert.equal((await send({...body,ghost:cytek.recording})).status,422)
+assert.equal((await send({...body,ghost:{...body.ghost,poses:'broken'}})).status,422)
 assert.equal((await send({...body,proof:[]})).status,422)
 assert.equal((await send({...body,proof:body.proof.slice(1,4)})).status,422)
 assert.equal((await send(body,{Origin:'https://example.com'})).status,403)
@@ -79,6 +83,7 @@ for(const name of ['<script>','   ','A'.repeat(65)])assert.equal((await send({..
 
 const first=await submit({...body,name:'  Mari\u0301a  José O’Neill-Sato ',score:9999999,ms:10})
 assert.equal(first.score,morning.score)
+assert.equal(first.shared,'saved')
 assert.equal(first.shifts,1)
 assert.ok(first.rank>=1&&first.improved)
 if(empty)assert.equal(first.rank,1)
@@ -97,9 +102,23 @@ assert.equal(best.score,total)
 assert.equal(best.shifts,2)
 const renamed="Zoë O'Connor"
 const retry=await submit(submission(missed,renamed))
+assert.equal(retry.shared,'kept')
 assert.equal(retry.improved,false)
 assert.equal(retry.score,total)
 const finalRows=await board()
 if(retry.rank<=10)assert.deepEqual(finalRows[retry.rank-1],{name:renamed,score:total,shifts:2})
 if(empty)assert.deepEqual(finalRows,[{name:renamed,score:total,shifts:2},{name:secondName,score:cytek.score,shifts:1}])
+const lineup=(await (await ghosts(7)).json()).entries
+assert.deepEqual(lineup.map(r=>r.name),finalRows.slice(0,5).map(r=>r.name))
+assert.ok(lineup.every(r=>Object.keys(r).sort().join()==='ms,name,rank,score,token'))
+if(retry.rank<=5){
+  const row=lineup[retry.rank-1]
+  assert.equal(row.score,cytek.score)
+  const recording=await (await ghosts(7,0,row.token)).json()
+  assert.deepEqual(recording.track,cytek.recording)
+  assert.equal((await ghosts(0,0,row.token)).status,404)
+  assert.equal((await ghosts(7,1,row.token)).status,404)
+  assert.equal((await (await ghosts(7,1)).json()).entries[retry.rank-1].token,null)
+}
+console.log('Required recordings, top-five aliases, matching playback, mode isolation and best-run retention passed.')
 console.log('Local and D1 rankings, full names, score verification, duplicates, retries and improvements passed.',{first,other,second,best,retry})

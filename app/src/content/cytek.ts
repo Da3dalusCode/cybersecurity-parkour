@@ -1,7 +1,7 @@
 import {Frustum,Group,Matrix4,Mesh,MeshLambertMaterial,PlaneGeometry,type PerspectiveCamera,type Vector3} from 'three'
 import {SetBuilder,type UV} from './geometry'
 import {employee} from './staff'
-import {fixture,keyboard,monitor,mug,officeChair,pencils,phone,plant,potted,softSeat,stack,taskChair,worktop} from './furniture'
+import {fixture,keyboard,monitor,mug,officeChair,pencils,phone,plant,potted,softSeat,stack,taskChair,vaultMat,worktop} from './furniture'
 import {clock} from './architecture'
 import {CYTEK_BOXES,CYTEK_SEATS,EAST_DOORS,HANDOUTS} from './cytekLayout'
 import {FADI_CALL,syllables} from './fadiCall'
@@ -27,6 +27,7 @@ function reception(a:SetBuilder,labels:SetBuilder,art:Art,brand:UV){
   a.bevel(0,.405,-.5,1.69,.453,.073,.026,gold)
   labels.at(259,.405,3.46,pi).label(0,0,0,1.64,.41,brand)
   const top=a.at(0,.76,0)
+  vaultMat(top,.94)
   monitor(top.at(1.66,0,-.12),art,2)
   keyboard(top.at(1.66,0,.216),art)
   phone(top.at(2.137,0,.178,-.26))
@@ -49,6 +50,7 @@ function workstation(a:SetBuilder,b:Box,art:Art){
   keyboard(desk.at(0,0,.236),art)
   mug(desk.at(-.551,0,.223,.42),id%2?'#dfb35a':'#ecebd7')
   if(off){
+    vaultMat(a.at(0,b.h,0),b.d)
     const end=a.at(-off,.76,0)
     stack(end.at(.065,0,.081,.21),art,.091)
     pencils(end.at(-.253,0,-.146))

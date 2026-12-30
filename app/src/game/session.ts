@@ -4,15 +4,20 @@ import {Shift, readProfile,saveProfile,SHIFTS,SHIFT_ORDER, type Profile} from '.
 import { sound } from './audio'
 import {capture,release} from './mouse'
 import type { Action } from './types'
+import type {Rival} from './ranked'
+import {personalGhostTime} from './ghost'
 
 export type Phase = 'home'|'loading'|'running'|'paused'|'result'|'replay'|'error'
-type Panel = 'scores'|'guide'|'shifts'|'settings'|'lift'|null
+type Panel = 'scores'|'guide'|'shifts'|'settings'|'lift'|'ghosts'|null
 export type Stats = {
+  pickupTurn?:'left'|'right'|'back'
+  ghostTime?:number
   speed:number; action:Action; fps:number; calls:number; triangles:number; scale:number
   remark?:Remark; caption:boolean; performing?:boolean; meters:number; message: string; elapsed:number; replayTime:number; duration:number; room:string
 }
 const blank: Stats = {speed:0,action:'idle',fps:0,calls:0,triangles:0,scale:1,caption:false,meters:0,message:'',elapsed:0,replayTime:0,duration:0,room:''}
 type Session = {
+  raceMode:boolean; opponent?:Rival|null
   phase:Phase; panel:Panel; profile:Profile; saved:boolean
   shift: Shift; lab:boolean; debug:boolean; slow:boolean; frozen:boolean; stats:Stats
   request: {type: string; value?:number}|null; selected:number; touch:boolean; area:number
@@ -22,7 +27,7 @@ const resumeAt=SHIFT_ORDER.find(i=>!initial.records[i].stars)??0
 export const useSession=create<Session>(()=>({
   phase:'home',panel:null,profile:initial,saved:true,
   shift:new Shift(0),lab:false,debug:false,slow:false,frozen:false,stats:blank,
-  request:null,selected:resumeAt,area:0,touch:typeof matchMedia==='function' && matchMedia('(pointer:coarse)').matches
+  request:null,selected:resumeAt,area:0,raceMode:false,touch:typeof matchMedia==='function' && matchMedia('(pointer:coarse)').matches
 }))
 export const state=useSession.getState
 export const patch=useSession.setState
@@ -32,13 +37,24 @@ export function configure(next:Partial<Profile>) {
   if(next.sound!==undefined) sound.unlock(profile.sound)
   patch({profile,saved:saveProfile(profile)})
 }
-export function start(selected=state().selected,lab=false,roam=false,area=0,overtime=false) {
-  const {profile}=state()
+export function showRaces(selected=state().selected,raceMode=false){
+  patch({selected,raceMode,panel:'ghosts'})
+}
+export function start(selected=state().selected,lab=false,roam=false,area=0,overtime=false,choice?:Rival|'solo'|'personal') {
+  const {profile,phase,shift}=state()
   if(!SHIFTS[selected]||overtime&&(!profile.records[selected].stars||lab||roam))return
+  if(phase==='home'&&!choice&&!lab&&!roam&&profile.ghost&&personalGhostTime(selected,overtime)){
+    showRaces(selected,overtime)
+    return
+  }
+  // Retry keeps this opponent. Starting a different route never does.
+  const retry=(phase==='paused'||phase==='result')&&selected===shift.id&&overtime===shift.overtime
+  const opponent=lab||roam||choice==='solo'?null:choice==='personal'?undefined:choice??(retry?state().opponent:undefined)
+  if(choice&&choice!=='solo'&&!profile.ghost)configure({ghost:true})
   capture(profile.mouse&&!state().touch&&!lab)
   sound.unlock(profile.sound)
   patch({phase:'loading',shift:new Shift(selected,roam,overtime),selected,area,lab,debug:lab,panel:null,request:null,
-    stats:blank,slow:false,frozen:false})
+    stats:blank,slow:false,frozen:false,opponent})
 }
 export function pause() {
   const {phase}=state()
@@ -89,7 +105,7 @@ export function finish() {
 export function home(){
   sound.stop()
   release()
-  patch({phase:'home',panel:null,request:null,lab:false,debug:false})
+  patch({phase:'home',panel:null,request:null,lab:false,debug:false,opponent:undefined})
 }
 export function escapeMenu(){
   const {phase,panel}=state()

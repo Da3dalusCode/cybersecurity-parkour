@@ -1,4 +1,7 @@
 const paths={
+  roll:'M21 11a9 9 0 1 0-2 7M21 5v6h-6M15 15a4 4 0 1 1-4-6',
+  rush:'M2 12L22 3l-7 18-4-7-9-2zm9 2L22 3',
+  ghost:'M4 20V10a8 8 0 1 1 16 0v10l-4-3-4 3-4-3-4 3zM9 9v2m6-2v2',
   coffee:'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM17 10h2a3 3 0 1 1 0 6h-2M6 5V3m4 2V2m4 3V3',
   play:'M6 3l14 9-14 9z',
   pause:'M8 5v14M16 5v14',

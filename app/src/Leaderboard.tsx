@@ -63,16 +63,18 @@ export function Leaderboard({shift,onBack}:{shift:Shift|number;onBack:()=>void})
       {receipt?<div role="status" className="lb-receipt">
         <Icon name="check"/>#{receipt.rank} overall · {points(receipt.score)} pts{!receipt.improved&&' · Best kept'}
       </div>:<form onSubmit={submit}>
-        <label htmlFor="lb-name">{scoresUrl?'Full name (public)':'Full name'}</label>
+        <label htmlFor="lb-name">{scoresUrl?'Display name (public)':'Display name'}</label>
         <input id="lb-name" autoCapitalize="words" autoComplete="off" spellCheck={false} dir="auto"
-          maxLength={nameLimit} required placeholder="Andrew Gole" value={name} disabled={!!pending}
+          maxLength={nameLimit} required placeholder="Name or alias" value={name} disabled={!!pending}
           aria-invalid={!!name.trim()&&!normalized} onChange={e=>setName(e.target.value)}/>
         <button className="primary" disabled={!!pending||!normalized}>
           {pending?'Sending…':failure?'Try again':'Submit score'}
         </button>
+        <small className="sharing">{scoresUrl?'Posting includes your movement recording. Anyone can race your best posted ghost while you’re in the overall top five.':'The score and ghost stay on this device.'}</small>
       </form>}
       {!!name.trim()&&!normalized&&<div className="lb-error" role="alert">Use letters, numbers, spaces and name punctuation.</div>}
       {failure&&<div className="lb-error" role="alert">{failure}</div>}
+      {receipt?.shared&&<div className="lb-ghost">{receipt.shared==='saved'?'Ghost saved for this shift.':receipt.shared==='kept'?'Your stronger ghost stays in the race.':'Score saved. Ghost storage unavailable.'}</div>}
     </div>}
     {error?<div className="lb-notice" role="status">Rankings unavailable.
         <button onClick={()=>setVersion(v=>v+1)}><Icon name="reset"/>Retry</button></div>:

@@ -8,7 +8,7 @@ import {SetBuilder} from './geometry'
 import {EXEC_BOXES} from './executiveLayout'
 import {elevator} from './elevator'
 import {lightExecutiveFloor} from './lighting'
-import {keyboard,monitor,mug,phone,potted,softSeat,stack,worktop,pencils} from './furniture'
+import {keyboard,monitor,mug,phone,potted,softSeat,stack,worktop,pencils,vaultMat} from './furniture'
 import type {Art} from './finishes'
 
 const pi=Math.PI, half=pi*.5
@@ -255,6 +255,7 @@ export function createExecutive(art:Art){
         const side=d>w, width=side?d:w, depth=side?w:d
         const table=m.at(0,0,0,side?half:0)
         worktop(table,width,depth,h,1,2)
+        if(b.label==='show')vaultMat(table.at(0,h,0),depth)
         table.block(0,h-.12,depth*.48,width-.22,.067,.02,brass)
         table.contact(0,0,0,width*1.38,depth*1.85)
         stack(table.at(width*.5-.26,h,0,.15),art,.044)

@@ -4,7 +4,7 @@ import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import type { Art } from './finishes'
 import { SetBuilder } from './geometry'
 import { DATA_BOXES } from './dataLayout'
-import { hallArt, raisedFloor } from './dataHallArt'
+import { hallArt, raisedFloor, rackLights } from './dataHallArt'
 import type { Box } from '../game/types'
 
 type Atlas=ReturnType<typeof hallArt>
@@ -37,6 +37,7 @@ function cabinetRow(frame:SetBuilder,banks:SetBuilder,led:SetBuilder,beacons:Set
     const front=cases.at(side*(w/2-.025),0,0,side*pi/2)
     const indicators=led.at(x+side*(w/2-.024),0,z,side*pi/2)
     front.block(0,.132,0,d,.092,.027,'#333f4e','trim')
+    indicators.plane(0,.14,.018,d-.11,.026,rackLights[section],'light')
     front.block(0,2.298,0,d,.105,.027,'#17232e','trim')
     front.block(0,2.357,.014,d,.018,.009,band,'trim')
     for(let i=0;i<count;i++){

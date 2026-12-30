@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {PerspectiveCamera,Vector3} from 'three'
+import {heading,wrap} from '../src/game/camera'
+import {DT,Engine} from '../src/game/engine'
+import {pastCorner,rejoinPoint,turnCue} from '../src/game/guide'
+import {clearInput,press} from '../src/game/input'
+import {home,patch,request,start,state} from '../src/game/session'
+import {readProfile,saveProfile,STOPS} from '../src/game/shift'
+import {HIGH_ROUTE} from '../src/content/cytekLayout'
+import {SPAWN} from '../src/content/layout'
+
+test('steering starts manual on new and legacy profiles, then remembers an opt-in',()=>{
+  const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  let data=''
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:()=>data,setItem:(_key:string,value:string)=>{data=value}
+  }})
+  try{
+    assert.equal(readProfile().assists,false)
+    data=JSON.stringify({xp:1700,assists:true,sound:false,knit:2})
+    const migrated=readProfile()
+    assert.equal(migrated.assists,false)
+    assert.ok(saveProfile({...migrated,assists:true}))
+    assert.deepEqual(readProfile(),{...migrated,assists:true})
+    assert.ok(saveProfile(migrated))
+    assert.deepEqual(readProfile(),migrated)
+  }finally{
+    if(storage)Object.defineProperty(globalThis,'localStorage',storage)
+    else Reflect.deleteProperty(globalThis,'localStorage')
+  }
+})
+
+function manual(id:number,run:(game:Engine,tick:()=>void)=>void){
+  const profile=state().profile
+  patch({profile:{...profile,assists:false,mouse:false,reduced:true,sound:false}})
+  start(id)
+  const game=new Engine(),cam=new PerspectiveCamera(52,16/9,.038,90)
+  patch({phase:'running'})
+  try{run(game,()=>game.render(cam,DT))}
+  finally{clearInput();game.dispose();home();patch({profile})}
+}
+
+test('a left sign previews the studio, holding sprint stays straight, Recenter turns once',()=>{
+  manual(0,(g,tick)=>{
+    const cue=()=>turnCue(g.frame,g.chase.yaw,g.goal,g.nextGoal,false)
+    assert.equal(cue(),undefined,'clear on the opening straight')
+    g.controller.reset([0,0,-6.6])
+    assert.deepEqual(cue(),{turn:'left',when:'ahead'})
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<90&&g.shift.stop===0;i++)tick()
+    assert.equal(g.shift.stop,1)
+    for(let i=0;i<12;i++)tick()
+    assert.equal(g.chase.yaw,0)
+    assert.equal(g.frame.position.x,0)
+    assert.deepEqual(cue(),{turn:'left',when:'now'})
+    clearInput()
+    for(let i=0;i<50;i++)tick()
+    const angle=heading(g.frame.position,g.goal)
+    request('center')
+    for(let i=0;i<30;i++)tick()
+    assert.ok(Math.abs(wrap(g.chase.yaw-angle))<1e-5)
+    assert.equal(cue(),undefined)
+    assert.equal(turnCue(g.frame,angle+Math.PI,g.goal,g.nextGoal,false)?.turn,'back')
+    assert.equal(turnCue(g.frame,angle-Math.PI+.005,g.goal,g.nextGoal,true)?.turn,'back')
+  })
+})
+
+test('a manual turn during the printer close-up exits cleanly with the earned Rush',()=>{
+  manual(0,(g,tick)=>{
+    patch({profile:{...state().profile,reduced:false,autoVault:true}})
+    press('KeyW');press('ShiftLeft')
+    for(let i=0;i<300&&!g.shift.interaction;i++)tick()
+    assert.equal(g.pickupTurn,'left')
+    assert.ok(g.shift.rush.ready)
+    const target=heading(g.frame.position,g.goal)
+    for(let i=0;i<20;i++)tick()
+    assert.equal(g.chase.yaw,0)
+    request('center')
+    tick()
+    assert.equal(g.shift.interaction,0)
+    assert.equal(g.pickupTurn,undefined)
+    for(let i=0;i<50;i++)tick()
+    assert.ok(Math.abs(wrap(g.chase.yaw-target))<1e-5)
+    assert.ok(g.frame.position.x < -3)
+    assert.ok(g.shift.rush.ready)
+    assert.equal(g.shift.injuries,0)
+  })
+})
+
+test('turn previews follow doorways and optional detours instead of cutting through rooms',()=>{
+  manual(7,g=>{
+    const s=g.shift
+    assert.equal(g.nextGoal,STOPS[30].via![0])
+    s.stop=1
+    assert.equal(g.goal,STOPS[30].via![0])
+    assert.equal(g.nextGoal,STOPS[30].via![1])
+    s.stop=s.config.route.indexOf(26)
+    s.detour=0
+    assert.equal(g.nextGoal,STOPS[26].point)
+    s.stop++
+    assert.equal(g.goal,HIGH_ROUTE[0])
+    assert.equal(g.nextGoal,HIGH_ROUTE[1])
+    s.detour=2
+    assert.equal(g.nextGoal,STOPS[27].point)
+    s.stop=s.config.route.length-1
+    assert.equal(g.nextGoal,undefined)
+  })
+  manual(2,g=>{
+    g.shift.stop=2
+    assert.equal(g.nextGoal,SPAWN)
+  })
+})
+
+test('an open corner cut advances the sign, a blocked line points back into the aisle',()=>{
+  manual(0,g=>{
+    const [bend]=STOPS[48].via!,printer=STOPS[48].point
+    assert.ok(pastCorner({x:1.2,z:.4},bend,printer))
+    assert.equal(pastCorner({x:2.4,z:-5.65},bend,printer),false)
+    g.controller.reset([2.4,0,-5.5])
+    const throughDoor=rejoinPoint(g.frame,bend,printer)
+    assert.ok(throughDoor&&throughDoor[0]===0&&throughDoor[2]>-6)
+    g.controller.reset([0,0,-5.5])
+    assert.equal(rejoinPoint(g.frame,bend,printer),undefined)
+  })
+})
+
+test('a wall behind the runner cannot force the camera into his back',()=>{
+  manual(0,g=>{
+    const cam=new PerspectiveCamera(52,16/9,.038,90)
+    for(const point of [[0,0,-12.15],[1.1,0,-13.25]] as const){
+      g.controller.reset([...point])
+      g.chase.reset(Math.PI)
+      g.chase.apply(cam,g.frame,DT,true)
+      const forward=cam.getWorldDirection(new Vector3())
+      assert.ok(cam.position.y>1.9,'above the standing avatar')
+      assert.ok(cam.position.z>-13.6,'inside the room')
+      assert.ok(Math.abs(forward.x)<1e-6&&forward.z>.85,'still looking down the aisle')
+    }
+  })
+})

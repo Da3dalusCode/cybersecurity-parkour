@@ -6,16 +6,17 @@ import {createImpacts} from '../character/impacts'
 import {SPAWN,VAULTS,WING_TASKS,TASKS} from '../content/layout'
 import {arrived} from './arrival'
 import {FADI_CALL} from '../content/fadiCall'
-import {DECK_BONUS,BOARDROOM,onTable} from '../content/cytekLayout'
+import {DECK_BONUS,BOARDROOM,HIGH_ROUTE,onTable} from '../content/cytekLayout'
 import {WORLD as BOXES, AREAS, atLift,shiftArea} from '../content/building'
 import {createController} from './controller'
 import {sound,shouts} from './audio'
-import {traversalCue} from './guide'
+import {pastCorner,rejoinPoint,traversalCue,turnCue} from './guide'
 import {Chase,heading,clearance} from './camera'
 import {clearInput,readInput,idleInput,look} from './input'
 import {TRIALS} from './lab'
 import {Reactions} from './reactions'
 import {Tape,securityView} from './replay'
+import {GhostRun} from './ghost'
 import {robotAt,SAM_CALL} from './robotRoute'
 import {makeWaterBottle} from '../character/motionCup'
 import {INTERACTION_TIME,KNITS,WATER,REFILL_TIME} from './shift'
@@ -24,6 +25,10 @@ import {configure,finish,patch,showLift,speedPenalty,state} from './session'
 import type { Input, MoveEvent, Point } from './types'
 
 export const DT=1/60
+function raceTrack(){
+  const {opponent}=state()
+  return opponent===null?null:opponent?.track
+}
 export class Engine {
   readonly avatar=createAndrew()
   readonly bottle=makeWaterBottle(this.avatar.bones.rightHand)
@@ -36,6 +41,7 @@ export class Engine {
   tape=new Tape(this.avatar)
   shift=state().shift
   lab=state().lab
+  ghost=new GhostRun(this.shift,this.lab,raceTrack())
   trial=0
   trialTime=0
   clock=0
@@ -57,7 +63,8 @@ export class Engine {
   private lastSpot: Point=AREAS[this.area].start
   private command=false
   private corner=0
-  // Turns guide the assisted line. A player who cuts a corner or goes around
+  private rejoin?:Point
+  // Turns guide the route. A player who cuts a corner or goes around
   // the furniture can still reach the actual objective from any direction.
   private get turn(){
     const s=this.shift
@@ -77,6 +84,7 @@ export class Engine {
     this.shift=state().shift
     if(this.area===6)this.shift.water=0
     this.lab=state().lab
+    this.ghost=new GhostRun(this.shift,this.lab,raceTrack())
     this.tape=new Tape(this.avatar)
     this.lastSpot=AREAS[this.area].start
     this.command=false
@@ -98,7 +106,13 @@ export class Engine {
   get replayDelivered(){
     return this.shift.cytek&&this.shift.outcome==='success'&&this.tape.time>=this.tape.duration
   }
-  get goal():Point {
+  get goal():Point {return this.rejoin??this.destination}
+  get pickupTurn(){
+    const s=this.shift
+    if(!s.interaction||s.outcome||s.roam&&!s.waterRoute||state().profile.assists)return
+    return turnCue(this.frame,this.chase.yaw,this.goal,undefined,false)?.turn
+  }
+  private get destination():Point {
     if(this.shift.waterRoute)return WATER[this.shift.water]
     if(this.shift.waypoint)return this.shift.waypoint
     if(this.turn)return this.turn
@@ -106,6 +120,23 @@ export class Engine {
     const p=this.frame.position
     if(this.turnHome&&!this.shift.needsPapers)return SPAWN
     return this.shift.needsPapers?this.shift.nearest(p.x,p.z):this.shift.goal.point
+  }
+  // A preview must follow the actual sequence of doorways, including the
+  // library detour and the start of lap two, not a line to the next fixture.
+  get nextGoal():Point|undefined {
+    const s=this.shift
+    if(s.waterRoute)return WATER[s.water+1]
+    if(s.roam||s.needsPapers||s.stopped||s.outcome)return
+    if(this.rejoin)return this.destination
+    if(s.waypoint)return HIGH_ROUTE[s.detour+1]??s.goal.point
+    if(this.turn)return s.goal.via?.[this.corner+1]??s.goal.point
+    if(this.leavingReception||this.turnHome)return s.goal.point
+    if(s.stop+1>=s.config.route.length)return
+    if(s.id===1&&s.stop+2===s.config.route.length)
+      return s.collected.size<s.config.pages?undefined:SPAWN
+    if(s.cytek&&s.taskIndex===26&&s.detour===0)return HIGH_ROUTE[0]
+    const next=s.goalAt(s.stop+1)
+    return next.via?.[0]??next.point
   }
   private get turnHome(){return this.shift.id===1&&this.shift.taskIndex===3&&!this.throughHall}
   // A badge can be picked up at the front of the counter. Clear the desk
@@ -116,6 +147,7 @@ export class Engine {
   }
   get goalRadius(){
     const s=this.shift
+    if(this.rejoin)return .75
     if(s.waterRoute)return s.water===0?.73:s.water===1?.59:.85
     if(s.waypoint)return .54
     if(this.turn)return .9
@@ -227,8 +259,11 @@ export class Engine {
       if(index===0) return x>6?'Grab the memos on your way to the printer.':''
       return this.turnHome?'Sprint across the desks to the end of the aisle.':'The office door opens as you approach.'
     }
-    if(index===0) return z>5 && this.frame.action!=='vault' && !this.shift.styles.has('vault')
-      ? (touch?'Push all the way forward to vault.':'Hold Shift to vault, or take the aisle.'):''
+    if(index===0&&z> -2&&this.frame.action!=='vault'){
+      if(!state().profile.assists&&!state().profile.autoVault)return 'Tap '+jump+' at each desk. Aim for gold.'
+      if(z>5&&!this.shift.styles.has('vault'))return touch?'Push all the way forward to vault.':'Hold Shift to vault, or take the aisle.'
+    }
+    if(index===0)return ''
     if(index===1) return x>11?'':z>-12.35?'Optional wall run · Jump along the left wall.':jump+' to wall run. Tap again to kick off.'
     if(index===2) {
       if(z<3.18) return z < -4?'':'Run up the stairs. Jump at the top.'
@@ -248,6 +283,7 @@ export class Engine {
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
     this.corner=0
+    this.rejoin=undefined
     const at=preset?.start ?? this.lastSpot
     const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
     // At a reset the previous frame may still be in front of reception.
@@ -284,7 +320,11 @@ export class Engine {
     const nearRobot=this.shift.taskIndex===14&&this.frame.position.z<23
     if(!nearRobot&&['jump','slide','vault','climb','wallrun','walljump','roll'].includes(type))this.yell()
     if(!this.lab){
-      this.shift.stunt(type,this.frame.position)
+      const rush=this.shift.rush,ready=rush.ready,styles=rush.styles.size
+      this.shift.stunt(type,this.frame.position,ev.perfect,ev.rollStyle)
+      if(!ready&&rush.ready)sound.charged()
+      else if(styles===2&&rush.styles.size===3)sound.hatTrick()
+      else if(ev.perfect)sound.perfect()
       this.reactions.trigger(type,this.frame.position,this.clock)
     }
     sound.step(ev)
@@ -348,7 +388,7 @@ export class Engine {
   }
   private updateShift(input:Input,passedReception:boolean) {
     const s=this.shift,p=this.frame.position
-    if(input.x||input.z||input.jump||input.slide)s.started=true
+    if(input.x||input.z||input.jump||input.slide||input.roll)s.started=true
     const before=s.stop, count=s.collected.size, wasMissing=s.needsPapers, stopPoint=s.goal.point
     const shutdown=this.command&&s.taskIndex===14&&!s.stopped&&Math.hypot(p.x-55,p.z-9.8)<3.35
     if(shutdown){
@@ -357,6 +397,8 @@ export class Engine {
     }
     const boost=s.boostUntil
     s.tick(DT,p,shutdown)
+    this.ghost.record(this.avatar)
+    if(s.outcome==='success')s.recording=this.ghost.shared
     if(s.boostUntil!==boost)sound.coffee()
     if(s.migrating){
       release()
@@ -427,10 +469,14 @@ export class Engine {
     const turned=waypoint&&Math.abs(waypoint[1]-p.y)<.5&&Math.hypot(waypoint[0]-p.x,waypoint[2]-p.z)<.54
     if(turned)s.detour++
     const next=this.turn
-    const rounded=next&&Math.hypot(next[0]-p.x,next[2]-p.z)<=.9
+    const manual=!state().profile.assists
+    const rounded=next&&(Math.hypot(next[0]-p.x,next[2]-p.z)<=.9||
+      manual&&pastCorner(p,next,s.goal.via?.[this.corner+1]??s.goal.point))
     if(rounded)this.corner++
     const clearedAisle=this.turnHome&&!s.needsPapers&&(p.z>11.93||p.x< -3.92&&p.z>10)
     if(clearedAisle){this.throughHall=true;this.lastSpot=SPAWN}
+    this.rejoin=manual&&!s.roam&&!s.waypoint&&!s.needsPapers&&!s.outcome
+      ?rejoinPoint(this.frame,s.goal.via?.[this.corner-1]??this.lastSpot,this.destination):undefined
     if((s.stop>before||wasMissing!==s.needsPapers||clearedAisle||turned||rounded||passedReception)&&!s.outcome) {
       this.lastDirection=heading(p,this.goal)
       if(state().profile.assists&&this.chase.canAssist) {
@@ -481,11 +527,14 @@ export class Engine {
         }
       }
     }
-    if(this.shift.taskIndex===14 && (this.shift.stopped || this.auto && Math.hypot(p.x-55,p.z-9.8)<2.44)){
+    if(this.shift.taskIndex===14 && (this.shift.stopped || state().profile.assists&&this.auto && Math.hypot(p.x-55,p.z-9.8)<2.44)){
       input.x=input.z=0
+      input.roll=false
     }
     const atCounter=this.leavingReception
-    this.controller.step({...input,boost:s.boost>0,penalty:this.lab?0:speedPenalty(state().profile.foot)/100},DT)
+    const profile=state().profile
+    this.controller.step({...input,boost:s.boost>0,rush:s.rush.remaining(s.elapsed)>0,
+      manualVault:!this.lab&&!profile.assists&&!profile.autoVault,penalty:this.lab?0:speedPenalty(profile.foot)/100},DT)
     if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
     this.pose()
     if(!this.lab)this.updateShift(input,atCounter&&!this.leavingReception)
@@ -580,7 +629,8 @@ export class Engine {
     }
     if(this.shift.interaction>0){
       const skip=request?.type==='skip'
-      this.shift.interaction=skip||request?.type==='reset'?0:Math.max(0,this.shift.interaction-dt)
+      const exit=request?.type==='center'&&this.pickupTurn
+      this.shift.interaction=skip||exit||request?.type==='reset'?0:Math.max(0,this.shift.interaction-dt)
       if(skip)patch({request:null})
       if(this.shift.finale&&this.shift.outcome){
         if(this.shift.interaction<=3.5)this.victory(cam,this.shift.interaction,profile.reduced)
@@ -623,6 +673,7 @@ export class Engine {
         case 'yell':this.command=true;this.yell(true);break
         case 'lift':if(this.shift.roam)showLift();break
         case 'ride':{
+          this.shift.rush.cancel()
           this.shift.water=this.area===6?0:-1
           this.shift.boostUntil=0
           this.shift.interaction=0
@@ -630,6 +681,7 @@ export class Engine {
           this.reset()
           break
         }
+        case 'rush':if(!this.lab&&!this.shift.stopped&&!this.performing&&this.shift.rush.spend(this.shift.elapsed))sound.rush();break
         case 'reset':if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}break
         case 'center':{
           // Discard any last swipe delta queued in the same frame as Recenter.

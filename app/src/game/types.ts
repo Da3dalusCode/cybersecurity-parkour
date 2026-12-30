@@ -21,7 +21,10 @@ export interface Task {
   via?: Point[] // approach doorways for navigation if needed
 }
 export type Action = 'idle'|'walk'|'run'|'jump'|'fall'|'land'|'vault'|'slide'|'wallrun'|'recover'|'roll'|'climb'|'stumble'
+export type RollStyle = 'forward'|'dive'
 export interface MotionFrame {
+  rollStyle?: RollStyle // a landing roll uses the original safety tuck
+  vaultDistance?: number
   limp?: number
   position: Vector3
   velocity: Vector3
@@ -36,6 +39,8 @@ export interface MotionFrame {
   groundAt: (x: number, z: number, maxY?: number) => number // top surface below maxY
 }
 export interface Input {
+  manualVault?: boolean
+  rush?: boolean
   x: number; z: number // normalized WORLD direction with analog magnitude
   boost?: boolean
   penalty?: number
@@ -43,8 +48,11 @@ export interface Input {
   jump: boolean // rising edge
   held: boolean // jump held
   slide: boolean // held
+  roll?: boolean // rising edge
 }
 export interface MoveEvent {
+  rollStyle?: RollStyle
+  perfect?: boolean
   landingSpeed?: number
   type: 'jump'|'vault'|'slide'|'wallrun'|'walljump'|'land'|'impact'|'recover'|'roll'|'climb'|'step'|'stumble'
   strength?: number

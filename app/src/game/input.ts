@@ -7,10 +7,19 @@ const pressed = new Set<string>()
 const stick = {x:0,y:0}
 export const steer = (x:number,y:number)=>{stick.x=x;stick.y=y}
 export const look = {x:0,y:0,zoom:0}
-let jump=false
-export const press = (key:string)=>{if(key==='Space'&&!pressed.has(key))jump=true;pressed.add(key)}
+let jump=false, roll=false
+export const press = (key:string)=>{
+  if(!pressed.has(key)){
+    if(key==='Space')jump=true
+    if(key==='KeyZ'){
+      const {lab,shift}=state()
+      if(!lab&&!shift.migrating&&!shift.cutaway&&!shift.interaction)roll=true
+    }
+  }
+  pressed.add(key)
+}
 export const lift = (key:string)=>{pressed.delete(key)}
-export const clearInput = ()=>{pressed.clear();steer(0,0);jump=false;look.x=look.y=look.zoom=0}
+export const clearInput = ()=>{pressed.clear();steer(0,0);jump=roll=false;look.x=look.y=look.zoom=0}
 const down=(...keys:string[])=>keys.some(key=>pressed.has(key))
 export function stickAngle(){
   const x=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))+stick.x
@@ -18,18 +27,18 @@ export function stickAngle(){
   return Math.hypot(x,y)>.12?Math.atan2(x,y):null
 }
 export const turning=()=>Number(down('KeyE'))-Number(down('KeyQ'))
-export const idleInput=():Input=>({x:0,z:0,sprint:false,jump:false,held:false,slide:false})
+export const idleInput=():Input=>({x:0,z:0,sprint:false,jump:false,held:false,slide:false,roll:false})
 export function readInput(yaw:number):Input {
   const x=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))+stick.x
   const y=Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown'))-stick.y
   const mag=Math.max(1,Math.hypot(x,y))
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const input={
-    x:(c*x+s*y)/mag,z:(s*x-c*y)/mag, jump,held:down('Space'),
+    x:(c*x+s*y)/mag,z:(s*x-c*y)/mag, jump,roll,held:down('Space'),
     sprint:down('ShiftLeft','ShiftRight') || Math.hypot(stick.x,stick.y)>.78,
     slide:down('KeyC','ControlLeft','ControlRight')
   }
-  jump=false
+  jump=roll=false
   return input
 }
 export function bindInput() {
@@ -59,12 +68,16 @@ export function bindInput() {
     if(panel) return
     if(e.target instanceof HTMLInputElement)return
     if(phase==='loading'){
-      if(/^(Key[WASDC]|Arrow(Left|Right|Down|Up)|Shift(Left|Right)|Space)$/.test(k))press(k)
+      if(/^(Key[WASDCZ]|Arrow(Left|Right|Down|Up)|Shift(Left|Right)|Space)$/.test(k))press(k)
       return
     }
     if(e.target instanceof HTMLSelectElement)return
     if(k==='KeyM' && !e.repeat) {configure({sound:!profile.sound});return}
     if(phase!=='running'){
+      if(phase==='result'&&k==='KeyR'&&!e.repeat){
+        start(state().selected,false,false,0,state().shift.overtime)
+        return
+      }
       if(k==='Enter' && !(e.target instanceof HTMLButtonElement) && !e.repeat) {
         if(phase==='home')start()
         else if(phase==='paused')resume()
@@ -104,6 +117,7 @@ export function bindInput() {
     if(k==='KeyB')patch({debug:!debug})
     if(k==='KeyF')request('yell')
     if(k==='KeyV')request('perform')
+    if(k==='KeyX'&&!lab)request('rush')
     if(k==='KeyR')request('reset')
     if(k==='KeyG')request('center')
     if(lab){

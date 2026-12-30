@@ -3,6 +3,7 @@ import {
 } from 'three'
 import type { Finishes, UV } from './geometry'
 import { BOXES, DAIS } from './layout'
+import { PERFECT_FAR, PERFECT_NEAR } from '../game/rush'
 import { wingArt } from './wingArt'
 
 function surface(w: number, h: number) {
@@ -184,6 +185,33 @@ function southFloor(c:CanvasRenderingContext2D,random:()=>number) {
   }
 }
 
+// The gold ticks teach the timing for the opening sprint to the printer.
+// Use the controller's window measured from the near edge of each desk.
+function salesFloor(c:CanvasRenderingContext2D){
+  c.fillStyle='#657982'
+  c.fillRect(-5.25,-6,12.75,17.65)
+  c.beginPath()
+  c.roundRect(-1.06,-5.98,2.12,19.43,.34)
+  c.fillStyle='#2c5260'
+  c.fill()
+  for(const sign of [-1,1]){
+    c.fillStyle='#66b2aa'
+    c.fillRect(sign*.953-.052,-5.57,.104,18.56)
+    c.fillStyle='#f2d6ad'
+    c.fillRect(sign*.84-.024,-5.57,.048,18.56)
+    for(const b of BOXES){
+      if(b.label!=='desk')continue
+      const edge=b.z+b.d/2
+      c.fillStyle='#ffbe47'
+      c.fillRect(sign*.832-.176,edge+PERFECT_NEAR,.352,PERFECT_FAR-PERFECT_NEAR)
+      for(const [i,tint] of ['#f39355','#d65c3d'].entries()){
+        c.fillStyle=tint
+        c.fillRect(sign*.832-.176,edge+PERFECT_FAR+.09+.19*i,.352,.112)
+      }
+    }
+  }
+}
+
 // One UV layout for the ground, ramp and platform. Contact and bounce light
 // are painted once from the physical footprints, not recomputed each frame.
 function carpet() {
@@ -197,6 +225,7 @@ function carpet() {
   c.fillRect(11, 3, 10, 15)
   c.fillStyle = '#22364522'
   c.fillRect(8, 9.5, 3, 6)
+  salesFloor(c)
   southFloor(c,random)
   // Vinyl in the kitchen, with fine grout and scattered flecks.
   c.fillStyle = '#cbc1ad'
@@ -249,6 +278,54 @@ function ceiling() {
   const t = texture(c, true)
   t.repeat.set(4.5, 5)
   return t
+}
+
+// The copy-room wall uses two free panels in the print atlas. The swoosh on
+// the left ends at a folded paper plane. On the right it wraps the real clock.
+function copyMural(c:CanvasRenderingContext2D,clock:boolean){
+  const ink='#143e4f', coral='#e8583b', gold='#ffbb57', white='#fff5d8', mint='#66cabe'
+  const bands=[mint,white,gold,coral]
+  function face(color:string,...points:number[]){
+    c.beginPath()
+    for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    c.fillStyle=color
+    c.fill()
+  }
+  const wash=c.createLinearGradient(0,0,0,384)
+  wash.addColorStop(0,'#112a3b')
+  wash.addColorStop(.29,ink)
+  wash.addColorStop(1,'#102639')
+  c.fillStyle=wash
+  c.fillRect(0,0,512,384)
+  for(const [i,color] of bands.entries()){
+    c.strokeStyle=color
+    c.lineWidth=22
+    c.beginPath()
+    if(clock){
+      c.moveTo(111-i*22,-5)
+      c.arc(152,173,41+i*22,Math.PI,Math.PI*.5,true)
+      c.lineTo(518,214+i*22)
+    }else{
+      c.moveTo(-6,164+i*22)
+      c.lineTo(110,164+i*22)
+      c.bezierCurveTo(197,164+i*22,220,250+i*22,319,250+i*22)
+      c.bezierCurveTo(420+i*25,250+i*22,445+i*23,138,519+i*23,138)
+    }
+    c.stroke()
+  }
+  if(clock){
+    c.fillStyle=white
+    c.font='900 76px Arial Black, Arial'
+    c.fillText('COPY',248,123,236)
+    c.fillText('ROOM',248,189,236)
+  }else{
+    face('#153341',95,123,385,48,311,214,234,173,199,188,197,140)
+    face(white,95,115,388,41,197,133)
+    face('#8caebb',197,133,388,41,200,181)
+    face('#437181',200,181,219,143,253,157)
+    face(white,219,143,388,41,311,206)
+    for(let i=0;i<3;i++)face(gold,47+i*31,81,58+i*31,94,68+i*31,94,57+i*31,81)
+  }
 }
 
 // All signs, screen faces, charts and skyline views share one small print atlas.
@@ -354,6 +431,8 @@ function artwork() {
       text('Xceltek', 15, 350, 23, tint)
     })
   }
+  tile('paperPlane',512,384,0,1664,ink,()=>copyMural(c,false))
+  tile('press',512,384,512,1664,ink,()=>copyMural(c,true))
   tile('sheet', 256, 336, 1024, 1472, '#fffdf9', () => {
     text('MEMO', 16, 40, 24, ink)
     c.fillStyle = '#849197'

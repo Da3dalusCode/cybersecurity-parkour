@@ -1,0 +1,35 @@
+.race-course,.race-personal,.race-picker h3,.lineup button{display:flex;align-items:center;justify-content:space-between;gap:.55em}
+.race-course{border-block:1px solid #16274528;padding:.64em 0;flex-wrap:wrap}
+.race-course b{font-size:1.12em}
+.race-course .options{margin:0}
+.race-course .options button{font-size:.82em;padding:.55em .8em}
+.race-personal{margin:1em 0 1.4em}
+.race-personal button{flex:1;background:var(--ink);color:var(--paper);border-radius:.4em;min-height:4em}
+.race-personal button:last-child{background:#125858;color:#fffceb}
+.race-personal small{display:block;color:#9df8f1}
+.race-personal .icon{color:var(--gold);width:1.5em;height:1.5em}
+.race-personal button:last-child .icon{color:#9df8f1}
+.race-personal button:not(:disabled):hover{box-shadow:0 0 0 3px var(--gold)}
+.race-picker h3{margin:0 0 .55em;text-transform:uppercase;font-size:.92em;font-weight:800;letter-spacing:.035em}
+.race-picker h3 small{color:#54617a;font-size:.73em}
+.lineup{display:grid;gap:.32em}
+.lineup button{min-height:3.26em;justify-content:start;text-align:left;padding:.48em .68em;background:#17243b0a;border-radius:.38em;border:1px solid #16274524}
+.lineup button[aria-pressed=true],.lineup button:enabled:hover{background:#dcf5ed;border-color:#178376}
+.lineup button:disabled{opacity:.73}
+.lineup button b{font:400 1.24em var(--display);width:1.43em;text-align:center;color:#145d59;flex-shrink:0}
+.lineup button bdi{flex:1;overflow-wrap:anywhere}
+.lineup button small{white-space:nowrap;font-size:.84em;color:#465470}
+.lineup button strong{font-variant-numeric:tabular-nums}
+.lineup .icon{color:#117168}
+.race-picker p{font-size:.88em;margin:1em 0 0}
+.race-refresh{color:#146058;text-decoration:underline}
+.title-block button.race-link{color:#a5fff7}
+#rival-tag{position:absolute;transform:translate(-50%,-100%);font-size:.8em;color:#9cfaff;background:#0c2442ec;padding:.3em .7em;border-radius:4px;font-weight:800;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:min(29vw,16em);border-bottom:2px solid #72ddd4}
+.hud .ghost-time bdi{max-width:8em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.recap bdi{overflow-wrap:anywhere}
+@media(max-width:520px){
+  .race-course .options{font-size:.9em}
+  .lineup button{gap:.42em;font-size:.94em}
+  .lineup button:enabled small{display:none}
+  #rival-tag{max-width:40vw}
+}

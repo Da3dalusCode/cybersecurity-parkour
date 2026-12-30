@@ -1,4 +1,5 @@
 import type {Shift} from './shift'
+import {validateTrack,type GhostTrack} from './ghostFormat'
 
 // Only the published game contacts the public Worker. Previews run entirely locally.
 export const scoresUrl:string=typeof location!=='undefined' && location.origin==='https://da3daluscode.github.io'
@@ -14,7 +15,9 @@ export function playerName(value:unknown):string {
 }
 
 export type Entry={name:string;score:number;shifts:number}
-export type Receipt={rank:number;score:number;shifts:number;improved:boolean}
+export type Receipt={rank:number;score:number;shifts:number;improved:boolean;shared?:'saved'|'kept'|'failed'}
+export type Challenger={rank:number;name:string;token:string|null;score:number|null;ms:number|null}
+export type Rival=Challenger & {track:GhostTrack;token:string;score:number;ms:number}
 export class ScoreError extends Error {}
 const key='xceltek.parkour.leaderboard.'
 
@@ -38,7 +41,7 @@ function playerId(){
 // local entries only. The hosted board keeps using the browser's player ID.
 type Best={name:string;shift:number;score:number;ms:number;posted:number}
 let sessionBests:Best[]|undefined
-const positive=(n:number)=>Number.isSafeInteger(n)&&n>0
+const positive=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0
 function localBests():Best[]{
   if(sessionBests)return sessionBests
   try {
@@ -86,18 +89,71 @@ export async function loadScores(signal:AbortSignal):Promise<Entry[]> {
 export async function sendScore(run:Shift,name:string):Promise<Receipt> {
   name=playerName(name)
   if(!name||run.roam||run.outcome!=='success')throw Error()
+  const ghost=run.recording
+  if(!ghost)throw new ScoreError('No recording found. Retry the shift to post a run.')
   save('name',name)
-  if(!scoresUrl)return saveLocal(run,name)
+  if(!scoresUrl){
+    const receipt=saveLocal(run,name)
+    receipt.shared=shareLocal(run,name,ghost)
+    return receipt
+  }
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),10000)
   try {
     const response=await fetch(scoresUrl+'/scores',{
       method:'POST',signal:controller.signal,credentials:'omit',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name,player:playerId(),shift:run.id,proof:run.proof})
+      body:JSON.stringify({name,player:playerId(),shift:run.id,proof:run.proof,ghost,overtime:run.overtime})
     })
     const data=await response.json() as Receipt & {ok?:boolean;error?:unknown}
     if(!response.ok&&typeof data?.error==='string')throw new ScoreError(data.error.slice(0,150))
     if(!response.ok||data?.ok!==true||typeof data.improved!=='boolean'||!positive(data.score)||!positive(data.shifts)||!positive(data.rank))throw Error()
+    if(ghost&&!data.shared)data.shared='failed'
     return data
   }finally{clearTimeout(timer)}
+}
+
+// Local previews share recordings only between players on this device.
+const localKey=(id:number,ot:boolean,name:string)=>'shared.'+id+'.'+Number(ot)+'.'+name.toLowerCase()
+function localGhost(id:number,ot:boolean,name:string):Rival|undefined {
+  try{
+    const row=JSON.parse(stored(localKey(id,ot,name)))
+    if(positive(row.ms)&&positive(row.score)&&validateTrack(row.track,id,row.ms))return row
+  }catch{/* First visit or unavailable storage. */}
+}
+function shareLocal(run:Shift,name:string,track:GhostTrack):Receipt['shared']{
+  const ms=Math.round(run.elapsed*1000)
+  if(!validateTrack(track,run.id,ms,run.proof))return 'failed'
+  const prior=localGhost(run.id,run.overtime,name)
+  if(prior&&(prior.score>run.score||prior.score===run.score&&prior.ms<=ms))return 'kept'
+  return save(localKey(run.id,run.overtime,name),JSON.stringify({track,ms,score:run.score,token:crypto.randomUUID()}))?'saved':'failed'
+}
+const ghostURL=(id:number,ot:boolean)=>scoresUrl+'/ghosts?shift='+id+'&overtime='+Number(ot)
+const eligible=(row:Challenger)=>row&&positive(row.rank)&&row.rank<=5&&playerName(row.name)&&
+  (row.token===null||typeof row.token==='string'&&positive(row.score)&&positive(row.ms))
+export async function challengers(id:number,ot:boolean,signal:AbortSignal):Promise<Challenger[]> {
+  if(!scoresUrl)return localScores(localBests()).slice(0,5).map(({name},i)=>{
+    const ghost=localGhost(id,ot,name)
+    return {rank:i+1,name,token:ghost?.token??null,ms:ghost?.ms??null,score:ghost?.score??null}
+  })
+  const res=await fetch(ghostURL(id,ot),{signal,credentials:'omit',cache:'no-store'})
+  if(!res.ok)throw Error()
+  const {entries}=await res.json() as {entries:Challenger[]}
+  if(!Array.isArray(entries)||entries.length>5||!entries.every(eligible))throw Error()
+  return entries
+}
+export async function downloadGhost(id:number,ot:boolean,row:Challenger,signal:AbortSignal):Promise<Rival>{
+  if(!row.token)throw Error()
+  let rival:Rival
+  if(scoresUrl){
+    const res=await fetch(ghostURL(id,ot)+'&run='+encodeURIComponent(row.token),{signal,credentials:'omit',cache:'no-store'})
+    if(!res.ok)throw Error()
+    rival=await res.json()
+  }else{
+    const local=localGhost(id,ot,row.name)
+    if(!local)throw Error()
+    rival={...row,...local}
+  }
+  if(!eligible(rival)||rival.token!==row.token||rival.name!==row.name||rival.rank!==row.rank||
+    !validateTrack(rival.track,id,rival.ms))throw Error()
+  return rival
 }

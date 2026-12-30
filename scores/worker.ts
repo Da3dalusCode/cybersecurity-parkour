@@ -1,4 +1,5 @@
 import {checkRun} from './replay'
+import {raceList,shareRun,validGhost} from './ghosts'
 import {playerName} from '../app/src/game/ranked'
 
 interface Env {
@@ -8,7 +9,7 @@ interface Env {
 }
 const origin='https://da3daluscode.github.io'
 const season=1
-const maxBytes=65536
+const scoreBytes=65536, maxBytes=scoreBytes+180000
 const isPlayer=(s:unknown):s is string=>typeof s==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-)4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(s)
 async function playerKey(id:string){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('parkour:'+id.toLowerCase()))
@@ -43,7 +44,8 @@ export default {
   }
   const reply=(data:unknown,status=200)=>Response.json(data,{status,headers})
   const fail=(error:string,status=400)=>reply({error},status)
-  if(url.pathname!=='/scores')return fail('Not found.',404)
+  const ghosts=url.pathname==='/ghosts'
+  if(!ghosts&&url.pathname!=='/scores')return fail('Not found.',404)
   if(from&&from!==origin)return fail('Use the published game.',403)
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers})
   if(request.method!=='GET'&&request.method!=='POST')return fail('Unsupported method.',405)
@@ -53,6 +55,11 @@ export default {
     const key=request.headers.get('CF-Connecting-IP')||'local'
     if(!(await limit.limit({key})).success)return fail('Too many attempts. Please wait a minute.',429)
     const db=env.DB
+    if(ghosts&&post)return fail('Unsupported method.',405)
+    if(ghosts){
+      const data=await raceList(db,season,url.searchParams)
+      return data?reply(data):fail('Recording unavailable. Refresh the list.',404)
+    }
     if(!post){
       const rows=await db.prepare('SELECT name,score,shifts FROM rankings WHERE season=? ORDER BY rank LIMIT 10')
         .bind(season).all()
@@ -61,17 +68,20 @@ export default {
     if(from!==origin)return fail('Submit from the published game.',403)
     if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail('Expected JSON.',415)
     const data=await readBody(request)
+    if(!isPlayer(data?.player))return fail('Missing player ID. Reload the game and try again.')
+    const player=await playerKey(data.player)
     const name=playerName(data?.name)
     if(!name)return fail('Enter a name of up to 64 characters.')
-    if(!isPlayer(data?.player))return fail('Missing player ID. Reload the game and try again.')
+    if(JSON.stringify(data.proof??[]).length>scoreBytes)return fail('Run is too large.')
     const {shift}=data
-    const verified=checkRun(shift,data.proof)
+    const verified=checkRun(shift,data.proof,data.overtime===true)
     if(!verified)return fail('This run could not be verified. Your local result is saved.',422)
     const {score,ms}=verified
-    const player=await playerKey(data.player)
+    if(!data.ghost)return fail('A recording is required. Refresh the game and retry the shift.',422)
+    if(!validGhost(shift,ms,data))return fail('Recording could not be verified. Your local result is saved.',422)
     // A new name also replaces old initials on an equal or lower-scoring run.
     // Best scores and the resulting rank are read in one atomic D1 batch.
-    const [,best,result]=await db.batch([
+    const [,best,result,shared]=await db.batch([
       db.prepare('INSERT INTO players (season,player,name) VALUES (?,?,?) '+
         'ON CONFLICT (season,player) DO UPDATE SET name=excluded.name WHERE name<>excluded.name')
         .bind(season,player,name),
@@ -80,9 +90,11 @@ export default {
         'WHERE excluded.score>score OR (excluded.score=score AND excluded.ms<ms)')
         .bind(season,player,shift,score,ms),
       db.prepare('SELECT score,shifts,rank FROM rankings WHERE season=? AND player=?')
-        .bind(season,player)
+        .bind(season,player),
+      shareRun(db,season,player,score,ms,data)
     ])
-    return reply({ok:true,improved:best.meta.changes>0,...result.results[0] as {score:number;shifts:number;rank:number}})
+    return reply({ok:true,shared:shared.meta.changes?'saved':'kept',
+      improved:best.meta.changes>0,...result.results[0] as {score:number;shifts:number;rank:number}})
   }catch{
     return fail('Scores are temporarily unavailable. Try again shortly.',503)
   }

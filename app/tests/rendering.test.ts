@@ -1,8 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group, PerspectiveCamera, Scene, Vector2, Vector4, type WebGLRenderer, type WebGLRenderTarget} from 'three'
+import {Group, Light, Mesh, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget} from 'three'
 import {prepareFloor} from '../src/game/prepare.ts'
 import {createLens} from '../src/game/lens.ts'
+import {lighting} from '../src/content/Office.tsx'
+import {AREAS} from '../src/content/building.ts'
+
+test('changing floors in the lift restores the original lighting without adding lights',()=>{
+  const site=new Group(), track=lighting(site)
+  const lights=site.children.filter((child):child is Light=>child instanceof Light)
+  const visit=(name:string)=>{
+    track(new Vector3(...AREAS.find(area=>area.name===name)!.start))
+    return lights.map(light=>[light.color.getHex(),light.intensity])
+  }
+  const morning=visit('Front office')
+  assert.notDeepEqual(visit('Server room'),morning)
+  assert.deepEqual(visit('Front office'),morning)
+  assert.deepEqual(site.children.filter(child=>child instanceof Light),lights)
+})
 
 test('floor preparation includes hidden props and restores scene and renderer after a failed draw',()=>{
   const scene=new Scene(), hidden=new Group(), visible=new Group()
@@ -44,6 +59,7 @@ test('floor preparation includes hidden props and restores scene and renderer af
 test('Auto uses one allocation across scale changes and restores full framing on preset change',()=>{
   let disposed=0
   const frames:number[][]=[], viewports:number[][]=[]
+  const wind:number[][]=[]
   const style={transform:'',transformOrigin:''}
   let first:WebGLRenderTarget|undefined
   const gl={
@@ -63,7 +79,9 @@ test('Auto uses one allocation across scale changes and restores full framing on
       assert.ok(target.viewport.equals(target.scissor))
       frames.push([target.width,target.height,target.viewport.z,target.viewport.w])
     },
-    render(){},
+    render(object:Scene|Mesh){
+      if(object instanceof Mesh)wind.push((object.material as ShaderMaterial).uniforms.rush.value.toArray())
+    },
   }
   const lens=createLens(gl as unknown as WebGLRenderer)
   const scene=new Scene(), camera=new PerspectiveCamera()
@@ -74,10 +92,14 @@ test('Auto uses one allocation across scale changes and restores full framing on
   }
   assert.deepEqual(frames,[[1200,675,1200,675],[1200,675,960,540],[1200,675,720,405],[1200,675,1200,675]])
   assert.deepEqual(viewports.at(-1),[0,0,960,540])
-  lens.draw(scene,camera,1,.75)
+  lens.draw(scene,camera,1,.75,.8,3.5)
   lens.draw(scene,camera,0,.75)
   assert.equal(style.transform,'')
   assert.equal(style.transformOrigin,'')
+  lens.draw(scene,camera,1,1.25)
+  // A low-preset draw skips the lens. Coming back out of Rush clears the
+  // previous intensity and simulation time, even if no time has passed.
+  assert.deepEqual(wind.slice(-2),[[.8,3.5],[0,0]])
   assert.equal(disposed,0)
   lens.dispose()
   assert.equal(disposed,1)

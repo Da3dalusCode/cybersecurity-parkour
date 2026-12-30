@@ -5,6 +5,7 @@ import {
 } from 'three'
 import {WORLD as BOXES,floorAt} from '../content/building'
 import {MEMOS} from './shift'
+import {turnCue} from './guide'
 import type {Engine} from './engine'
 
 function texture(size:number,paint:(c:CanvasRenderingContext2D)=>void) {
@@ -124,6 +125,22 @@ export function createMarkers(){
       const off=behind||Math.abs(x)>.92
       const edge=x>0?'right':'left'
       el.dataset.dir=off?edge:'down'
+      const cue=turnCue(f,game.chase.yaw,target,game.nextGoal,off)
+      if(cue){
+        el.dataset.turn=cue.turn
+        el.dataset.when=cue.when
+        el.toggleAttribute('data-still',reduced)
+        if(cue.when==='now'){
+          // A fixed side cue survives a camera compressed against the wall.
+          // Keep it above the virtual stick and inside the reaction bubbles.
+          el.style.left=cue.turn==='left'?'26%':cue.turn==='right'?'74%':'50%'
+          el.style.top=cue.turn==='back'?(camera.aspect<1?'26%':'16%'):'52%'
+          return
+        }
+      }else if(el.dataset.when){
+        delete el.dataset.turn
+        delete el.dataset.when
+      }
       const toX=(Math.max(-.85,Math.min(.85,x))+1)*50
       // A centered chase view can put the destination directly behind the
       // runner. Keep its arrow above his head while preserving the bearing.
@@ -137,7 +154,7 @@ export function createMarkers(){
       // While turning, keep a side arrow clear of the note and score.
       // CSS handles viewport changes without a layout read each frame.
       const side=toX<30||toX>70
-      const safe=side?'min(50%, calc(var(--edge) + 15em))':camera.aspect<1?'10em':'3.1rem'
+      const safe=side?'min(50%, calc(var(--edge) + 15em))':camera.aspect<1?'12em':cue?'16%':'min(18%, 7.8em)'
       el.style.left='clamp(2.2em,'+toX+'%,100% - 2.2em)'
       el.style.top='max('+safe+','+toY+'%)'
     }

@@ -3,6 +3,7 @@ import { DATA_BOXES, DATA_TASKS, DATA_SPAWN } from './dataLayout'
 import type { UV } from './geometry'
 
 const atlasSize = 2048
+export const rackLights=['#58deff','#61ffdd','#ffbb57']
 
 function canvas(w:number,h:number) {
   const surface=document.createElement('canvas')
@@ -233,7 +234,7 @@ const floorFinish = `
     (1.-smoothstep(222.,226.,hit.x))*(1.-smoothstep(61.,65.,hit.y))*smoothstep(-8.,-4.,hit.y);
   float core=(1.-smoothstep(.035,.68,lens))*(1.-smoothstep(.81,1.66,grid.y));
   float glow=1.-smoothstep(0.,2.7,length(grid));
-  outgoingLight+=(.54*core+.16*glow)*clarity*diffuseColor.rgb*
+  outgoingLight+=(.70*core+.2*glow)*clarity*diffuseColor.rgb*
     vec3(.96,1.04,1.13)*(1.-.54*joint);
 `
 
@@ -245,15 +246,15 @@ export function raisedFloor(){
     c.fillRect(x-w/2,z-d/2,w,d)
   }
   rect(208,28,36,72,'#8e969c')
-  const colors=['#a7afb3','#a9b1b6','#a6aeb2','#a8aeb4']
+  const colors=['#627c90','#667e93','#60798e','#617b90']
   let s=34982
   for(let x=0;x<60;x++)for(let z=0;z<120;z++){
     s=(s*16807)%2147483647
     rect(190.3+.6*x,-7.7+.6*z,.625,.625,colors[s%4])
   }
   const aisles=[198,208,218]
-  for(const x of aisles){
-    const lane=x===198?'#1e6179':x===208?'#267569':'#865827'
+  for(const [i,x] of aisles.entries()){
+    const lane=rackLights[i]
     for(const side of [-1,1]){
       const edge=x+side*2.25
       for(const [z,len] of [[5,8],[24,16],[48.5,21]]){
@@ -267,7 +268,7 @@ export function raisedFloor(){
     }
     for(let z=-4.8;z<64;z+=4.8){
       const light=c.createRadialGradient(x,z,0,x,z,4.3)
-      light.addColorStop(0,'#edfbff7a')
+      light.addColorStop(0,'#edfbff57')
       light.addColorStop(1,'#d4e8ff00')
       rect(x,z,8.6,8.6,light)
     }
@@ -283,7 +284,7 @@ export function raisedFloor(){
     c.rotate(Math.atan2(-dx,dz))
     const distance=Math.hypot(dx,dz)
     for(let j=1.7;j<distance-.8;j+=3.8){
-      c.fillStyle='#246278ce'
+      c.fillStyle='#e0faffdf'
       for(const off of [0,.34]){
         c.beginPath()
         c.moveTo(-.39,j+off)
@@ -305,6 +306,19 @@ export function raisedFloor(){
       rect(x,z,w+blur*2,d+blur*2,'rgba(4,14,29,'+.122/Math.sqrt(i)+')')
     }
     rect(x,z,w+.086,d+.086,'#0e1d2e60')
+    if(box.label==='rackRow'){
+      // Bake the coloured falloff of each under-rack light into the same
+      // atlas as the cabinet shadows. Keep openings between banks unlit.
+      for(const sign of [-1,1]){
+        const edge=x+sign*w/2
+        const spill=c.createLinearGradient(edge,0,edge+sign*.96,0)
+        const hue=rackLights[x<203?0:x<213?1:2]
+        spill.addColorStop(0,hue+'ce')
+        spill.addColorStop(.18,hue+'69')
+        spill.addColorStop(1,hue+'00')
+        rect(edge+sign*.48,z,.96,d-.12,spill)
+      }
+    }
   }
   const material=new MeshLambertMaterial({map:image(c)})
   material.customProgramCacheKey=()=> 'raised-floor'

@@ -1,4 +1,5 @@
 import { COFFEE_SPEED } from './shift'
+import { PERFECT_NEAR, PERFECT_FAR, VAULT_RANGE, RUSH_SPEED } from './rush'
 import { Vector3 } from 'three'
 import type { Action, Box, Controller, Input, MotionFrame, MoveEvent, Point } from './types'
 import { clamp, HEIGHT, LOW_HEIGHT, makeWorld, RADIUS, span, STEP, surface, touches } from './controllerWorld.ts'
@@ -16,6 +17,8 @@ const SLOPE_RISE = .05 // greatest uphill displacement within a single substep
 const WALL_OFFSET = .57
 const DUCK_TIME = .08
 const TIMING = { slide: .76, roll: .56, stumble: .36, recover: 1.18, wallrun: .9 }
+const ROLL_TIME = {forward: .61, dive: .76}
+const ROLL_EXIT = .85
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 function smooth(t: number) {
   t = clamp(t, 0, 1)
@@ -63,21 +66,39 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
   }
   let move: Move | undefined
   let jumpBuffer = 0, slideBuffer = 0, coyote = 0, airborne = 0, landing = 0
+  let rollBuffer = 0, rollCooldown = 0
   let hitCooldown = 0, stepDistance = 0, stairOffset = 0
   let slideHeld = false, wallSpent = false, shortJump = false
+  let armed: Solid | undefined, perfect = false
   const speed = () => Math.hypot(v.x, v.z)
   const low = () => move?.kind === 'slide' || move?.kind === 'roll'
   const clearToStand = () => !world.blocked(p.x, p.y + LOW_HEIGHT, p.z, HEIGHT - LOW_HEIGHT)
 
+  // A tap on the slide-jump prompt can arrive just before the leading edge
+  // of the bench. Stay tucked until the far edge clears the runner's head.
+  function lowBeamAhead() {
+    const pace = speed()
+    if (pace < .1) return false
+    const fx = v.x / pace, fz = v.z / pace
+    for (const b of world.near(p.x + fx, p.z + fz)) {
+      if (b.kind !== 'low' || b.bottom >= p.y + HEIGHT || b.top <= p.y + LOW_HEIGHT) continue
+      const hit = span(b, p.x, p.z, fx, fz)
+      if (hit && hit.enter <= 1.8) return true
+    }
+    return false
+  }
+
   function setMove(next?: Move) {
     move = next
+    armed = frame.vaultDistance = undefined
+    frame.rollStyle = undefined
     frame.handTarget = undefined
     frame.handSide = undefined
     frame.wallNormal = undefined
     if (next) {
       frame.action = next.kind
       frame.progress = 0
-      jumpBuffer = slideBuffer = coyote = stepDistance = landing = 0
+      rollBuffer = jumpBuffer = slideBuffer = coyote = stepDistance = landing = 0
     }
   }
 
@@ -102,6 +123,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       setMove({ kind: 'slide', duration: TIMING.slide, elapsed: TIMING.slide })
     }
     jumpBuffer = slideBuffer = airborne = landing = coyote = 0
+    rollBuffer = rollCooldown = 0
     hitCooldown = stepDistance = stairOffset = 0
     slideHeld = wallSpent = shortJump = false
   }
@@ -109,6 +131,32 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
   function timed(kind: Timed['kind'], strength: number) {
     setMove({ kind, duration: TIMING[kind], elapsed: 0 })
     emit({ type: kind, strength })
+  }
+
+  function startRoll(input: Input) {
+    const pace = speed(), intent = Math.hypot(input.x, input.z)
+    // Commit along the incoming velocity. From a standstill use the stick
+    // direction, or the avatar's facing if the player just taps Roll.
+    const fx = pace > 1 ? v.x / pace : intent > .1 ? input.x / intent : Math.sin(frame.yaw)
+    const fz = pace > 1 ? v.z / pace : intent > .1 ? input.z / intent : Math.cos(frame.yaw)
+    if (world.blocked(p.x + .48 * fx, p.y + STEP, p.z + .48 * fz, LOW_HEIGHT - STEP)) return false
+    let dive = input.sprint && pace >= 4.2
+    // A dive stays extended until hand contact. Fold immediately instead
+    // if a low desk or divider would obstruct that part of the move.
+    for (let d = .25; dive && d < pace * .34 + .75; d += .25) {
+      if (world.blocked(p.x + d * fx, p.y + STEP, p.z + d * fz, HEIGHT - STEP)) dive = false
+    }
+    const style = dive ? 'dive' : 'forward'
+    const duration = ROLL_TIME[style]
+    // A push from rest covers about 1.4 m, just under walking the same
+    // interval. Neither repeated rolls nor rolling while hurt grants speed.
+    const launch = clamp(pace, 3.68 * (1 - (input.penalty ?? 0)), RUN * RUSH_SPEED)
+    v.set(fx * launch, 0, fz * launch)
+    setMove({kind:'roll', duration, elapsed:0})
+    frame.rollStyle = style
+    rollCooldown = duration + .25
+    emit({type:'roll', rollStyle:style, strength:Math.min(1, launch / RUN)})
+    return true
   }
 
   // External impulses (N·s) also drive the root; the hit bone's angular
@@ -132,7 +180,33 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     frame.yaw += clamp(turn * ease(19, dt), -11 * dt, 11 * dt)
   }
 
-  function startTraversal(fx: number, fz: number, sprint: boolean, grip: boolean) {
+  // Pick one surface for a fresh press. A held key may still grab a ledge,
+  // but cannot pay for another vault on the far side of this desk.
+  function approach(input:Input) {
+    frame.vaultDistance=undefined
+    const length=Math.hypot(input.x,input.z)
+    const exitingRoll=move?.kind==='roll'&&frame.progress>=.65&&clearToStand()
+    if(!input.sprint||length<.1||!frame.grounded||(move&&!exitingRoll))return
+    const fx=input.x/length,fz=input.z/length
+    if(v.x*fx+v.z*fz<=3.25)return
+    let nearest=VAULT_RANGE, candidate:Solid|undefined
+    for(const b of world.near(p.x+fx*1.8,p.z+fz*1.8)){
+      const rise=b.top-p.y
+      if(rise<.3||b.bottom>=p.y+HEIGHT||b.ramp)continue
+      const hit=span(b,p.x,p.z,fx,fz)
+      if(!hit||hit.enter>nearest)continue
+      nearest=hit.enter
+      candidate=nearest>.46&&rise<=1.17&&hit.exit-nearest<=2.05&&
+        (b.kind==='desk'||b.kind==='obstacle'||b.kind==='rail')?b:undefined
+    }
+    // Don't advertise a vault if the runner reaches its lip before the
+    // roll's foot plant. The timing grade still belongs to the actual tap.
+    if(exitingRoll&&nearest<=.46+speed()*(move!.duration*ROLL_EXIT-move!.elapsed))return
+    if(candidate)frame.vaultDistance=nearest
+    return candidate
+  }
+
+  function startTraversal(fx: number, fz: number, sprint: boolean, grip: boolean, manual:boolean) {
     let support: Solid | undefined
     let near = frame.grounded ? 1.24 : GRIP_DISTANCE, far = 0
     for (const b of world.near(p.x, p.z)) {
@@ -153,8 +227,9 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     if (!support) return false
     const depth = far - near
     const fast = sprint && v.x * fx + v.z * fz > 3.25
-    const climb = grip && support.canStand && near <= (jumpBuffer > 0 ? .76 : GRIP_DISTANCE) && depth >= .39
-    const vault = !climb && fast && near > .46 && depth <= 2.05 && support.top - p.y <= 1.17
+    const pressed=manual&&armed===support
+    const climb = !pressed && grip && support.canStand && near <= (jumpBuffer > 0 ? .76 : GRIP_DISTANCE) && depth >= .39
+    const vault = (!manual||pressed) && !climb && fast && near > .46 && depth <= 2.05 && support.top - p.y <= 1.17
       && (support.kind === 'desk' || support.kind === 'rail' || support.kind === 'obstacle')
     if (!vault && !climb) return false
 
@@ -173,7 +248,8 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       kind: vault ? 'vault' : 'climb', start: p.clone(), dx, dz, endY,
       top: support.top + (vault ? .03 : 0),
       up: Math.max(.08, (near - .08) / dist), down: (far + .12) / dist,
-      duration: vault ? clamp(dist / clamp(speed(), 5.65, RUN), .42, .76) : .64,
+      duration: vault ? pressed&&perfect ? clamp(dist / (clamp(speed(),5.65,RUN*RUSH_SPEED)*1.22), .34, .62)
+        : clamp(dist / clamp(speed(), 5.65, manual?RUN*RUSH_SPEED:RUN), .42, .76) : .64,
       elapsed: 0,
     }
     // Never tunnel through a monitor, adjoining desk, divider, ceiling, etc.
@@ -198,7 +274,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     )
     frame.handSide = left ? 'left' : 'right'
     frame.grounded = false
-    emit({ type: arc.kind, point: frame.handTarget.clone(), strength: Math.min(1, speed() / RUN) })
+    emit({ type: arc.kind, perfect:pressed&&perfect, point: frame.handTarget.clone(), strength: Math.min(1, speed() / RUN) })
     return true
   }
 
@@ -287,7 +363,9 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       // A committed slide can be steered gently. If the ceiling is still
       // low when it finishes, allow crawling out instead of popping upright.
       const trapped = move!.elapsed >= move!.duration
-      const pace = Math.max(0, speed() - (move?.kind === 'roll' ? 7.1 : 4.5) * dt)
+      const drag = frame.rollStyle === 'dive' ? 1.9 : frame.rollStyle === 'forward' ? 4.65 * (1 - (input.penalty ?? 0))
+        : move?.kind === 'roll' ? 7.1 : 4.5
+      const pace = Math.max(0, speed() - drag * dt)
       const steer = active ? ease(trapped ? 10 : 1.8, dt) : 0
       const scale = pace / Math.max(.01, speed()) * (1 - steer)
       v.x = v.x * scale + input.x * (trapped ? WALK : pace) * steer
@@ -296,10 +374,11 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       return
     }
 
-    const max = (input.sprint ? RUN : WALK) * (input.boost ? COFFEE_SPEED : 1) * (1-(input.penalty??0))
+    const multiplier = input.rush && input.sprint ? RUSH_SPEED : input.boost ? COFFEE_SPEED : 1
+    const max = (input.sprint ? RUN : WALK) * multiplier * (1-(input.penalty??0))
     const dx = input.x * max - v.x, dz = input.z * max - v.z
     // Keep the turning radius consistent at the faster pace.
-    const cap = (grounded ? (active ? 22 : 26) : active ? 8.8 : 1.65) * (input.boost ? COFFEE_SPEED**2 : 1)
+    const cap = (grounded ? (active ? 22 : 26) : active ? 8.8 : 1.65) * multiplier**2
     const k = Math.min(1, cap * dt / Math.max(.001, Math.hypot(dx, dz)))
     v.x += dx * k
     v.z += dz * k
@@ -408,7 +487,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       landing = .15
       const strength = Math.min(1, drop / 10)
       emit({ type: 'land', strength })
-      if (!move && input.slide && drop > 5.15 && speed() > 1.3) {
+      if (!move && (input.slide || rollBuffer > 0) && drop > 5.15 && speed() > 1.3) {
         const k = clamp(speed(), 4.2, RUN) / speed()
         v.x *= k
         v.z *= k
@@ -423,8 +502,10 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
   }
 
   function integrate(input: Input, dt: number) {
-    const ducking = move?.kind === 'slide' && move.elapsed < DUCK_TIME
-    const height = ducking ? HEIGHT - (HEIGHT - LOW_HEIGHT) * smooth(move!.elapsed / DUCK_TIME)
+    const tuck = frame.rollStyle === 'dive' ? .34 : frame.rollStyle === 'forward' ? .12
+      : move?.kind === 'slide' ? DUCK_TIME : 0
+    const ducking = move && move.elapsed < tuck
+    const height = ducking ? HEIGHT - (HEIGHT - LOW_HEIGHT) * smooth(move!.elapsed / tuck)
       : low() ? LOW_HEIGHT : HEIGHT
     const oldX = p.x, oldZ = p.z
     p.x += v.x * dt
@@ -461,6 +542,9 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
         return
       }
       frame.grounded = false
+      // Rolling off a roof is still a fall. A tap on the ledge must not
+      // immunize the runner against the landing several metres below.
+      if (frame.rollStyle && clearToStand()) setMove()
       shortJump = false
     }
     airborne += dt
@@ -497,15 +581,26 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     if (move) {
       const progress = move.elapsed / move.duration
       if (move.kind === 'slide' || move.kind === 'roll') {
-        if ((progress >= 1 || (jumpBuffer > 0 && progress > .4)) && clearToStand()) {
+        const roll = move.kind === 'roll'
+        const pushOff = roll ? progress >= ROLL_EXIT && (jumpBuffer > 0 || armed)
+          : jumpBuffer > 0 && progress > .4 && !lowBeamAhead()
+        if (roll && progress >= ROLL_EXIT && !clearToStand()) {
+          // Finish the rotation in a crawl until the runner can stand.
+          // This isn't a second stunt and does not award slide points.
+          setMove({kind:'slide', duration:TIMING.slide, elapsed:TIMING.slide})
+        } else if ((progress >= 1 || pushOff) && clearToStand()) {
           // Push off the planted foot while the slide still carries speed.
           // A low beam always wins over a buffered jump.
           spring=move.kind==='slide'&&progress<=1&&input.sprint&&jumpBuffer>0&&speed()>3.5
+          const vault = armed
           setMove()
+          armed = vault
         }
       } else if (move.kind !== 'wallrun' && progress >= 1) setMove()
     }
     if (move) return
+
+    if (frame.grounded && rollBuffer > 0 && rollCooldown <= 0 && startRoll(input)) return
 
     if (frame.grounded && (input.slide || slideBuffer > 0) && speed() < 1.75 && Math.hypot(input.x, input.z) > .5) {
       // A late slide can still get under a raised worktop from a dead stop.
@@ -529,7 +624,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       const length = Math.hypot(input.x, input.z)
       const fx = length > .1 ? input.x / length : Math.sin(frame.yaw)
       const fz = length > .1 ? input.z / length : Math.cos(frame.yaw)
-      if (startTraversal(fx, fz, frame.grounded && input.sprint && length > .1, grip)) return
+      if (startTraversal(fx, fz, frame.grounded && input.sprint && length > .1, grip, !!input.manualVault)) return
     }
     if (jumpBuffer > 0 && coyote > 0) {
       if (catchWall(input)) return
@@ -554,6 +649,8 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     chooseAction(input)
     jumpBuffer -= dt
     slideBuffer -= dt
+    rollBuffer -= dt
+    rollCooldown -= dt
     if (move) move.elapsed += dt
     if (move?.kind === 'vault' || move?.kind === 'climb') {
       traverse(move, dt)
@@ -597,8 +694,28 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     // A tap immediately after hitting the table should still climb once
     // Andrew gets his balance back. Never repeat a jump on a held key.
     const locked = move?.kind === 'stumble' ? Math.max(0, move.duration - move.elapsed) : 0
-    if (input.jump) jumpBuffer = BUFFER + locked
+    if(!input.manualVault)frame.vaultDistance=undefined
+    const surface=input.manualVault?approach(input):undefined
+    if(armed!==surface)armed=undefined
+    if(input.jump&&surface){
+      armed=surface
+      perfect=frame.vaultDistance!>=PERFECT_NEAR&&frame.vaultDistance!<=PERFECT_FAR
+      jumpBuffer=0
+    } else if (input.jump) {
+      jumpBuffer = BUFFER + locked
+      if (move?.kind === 'slide' && frame.progress > .28) {
+        jumpBuffer = Math.max(jumpBuffer, move.duration - move.elapsed + .06)
+      }
+      if (move?.kind === 'roll' && frame.progress >= .6) {
+        jumpBuffer = Math.max(jumpBuffer, move.duration * ROLL_EXIT - move.elapsed + .05)
+      }
+    }
+    if(armed)frame.vaultDistance=undefined
     if (input.slide && !slideHeld) slideBuffer = .20 + locked
+    if (input.roll && move?.kind !== 'roll') {
+      const tail = move?.kind === 'vault' || move?.kind === 'climb' ? move.duration - move.elapsed : 0
+      rollBuffer = tail < .3 ? Math.max(.22, tail + .05) : 0
+    }
     slideHeld = input.slide
     // Substeps keep travel well below a body radius even on thin dividers.
     const steps = Math.max(1, Math.ceil(delta * 120 - 1e-7))

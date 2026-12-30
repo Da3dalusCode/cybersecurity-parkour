@@ -155,7 +155,19 @@ export class Chase {
       cap=Math.max(.26,cap)
     }
     this.armLength=this.ready?Math.min(cap,MathUtils.damp(this.armLength,cap,13,dt)):cap
-    cam.position.copy(this.focus).addScaledVector(this.arm,this.armLength)
+    let length=this.armLength
+    if(length<1.8){
+      // A wall can push the camera all the way into Andrew's back. Rise
+      // just above him as the boom retracts, preserving aim and clearance.
+      const close=1-MathUtils.smoothstep(length,.6,1.8)
+      const eye=Math.min(ceiling-.3,p.y+(duck?.94:2.03))
+      const rise=(eye-this.focus.y)*close
+      if(rise>0){
+        this.focus.y+=Math.min(rise,clearance(this.focus,this.high.set(0,rise,0)))
+        length=Math.min(length,clearance(this.focus,this.high.copy(this.arm).multiplyScalar(length)))
+      }
+    }
+    cam.position.copy(this.focus).addScaledVector(this.arm,length)
     this.shake=Math.max(0,this.shake-dt*1.1)
     if(!reduced)this.focus.y+=this.shake*.16*Math.sin(this.shake*37)
     cam.lookAt(this.focus)

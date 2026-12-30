@@ -1,16 +1,17 @@
 import {events,Shift,SHIFTS} from '../app/src/game/shift'
 import {AREAS,shiftArea} from '../app/src/content/building'
+import {raceBounds} from '../app/src/game/ghostFormat'
 
 // Replay the scoring events through the same route and points logic as the
 // client. This is a casual leaderboard, not a full rigid-body replay.
-export function checkRun(id:number, proof:unknown){
+export function checkRun(id:number, proof:unknown, overtime=false){
   if(!Number.isInteger(id)||!SHIFTS[id]||!Array.isArray(proof)||proof.length>512||!proof.length)return null
-  const run=new Shift(id)
+  const run=new Shift(id,false,overtime)
   run.started=true
   const spawn=AREAS[shiftArea(id)].start
   let last=spawn, start=spawn, t=0, clock=0
   const lastMove=new Map<number,number>()
-  const bounds=[[-68,34,-23,110],[47,91,-85,42],[98,179,-92,41],[189,227,-9,135],[250,350,-7,45]][Math.max(0,id-3)]
+  const bounds=raceBounds(id)
   if(!bounds)return null
   for(const row of proof){
     if(!Array.isArray(row)||row.length!==5||!row.every(Number.isFinite)||run.outcome)return null

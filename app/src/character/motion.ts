@@ -128,7 +128,9 @@ export function createMotion(root: Group, bones: Bones) {
       if (next === 'gait') {
         if (ready && clip === 'air') landingVelocity += clamp(-lastVertical * .47, .6, 6)
         for (const rig of limbs) rig.step.reset()
-        stride.phase = fromSlide ? 0 : lead > 0 ? .07 : .57
+        // A roll comes up off the left toe with the right knee already
+        // through. Finish that step before starting another heel strike.
+        stride.phase = fromSlide ? 0 : ready && clip === 'roll' ? .46 - .13 * stride.run : lead > 0 ? .07 : .57
       }
       if (next === 'wallrun') wallPhase = 0
       clip = next
@@ -432,7 +434,7 @@ export function createMotion(root: Group, bones: Bones) {
     hands = .071
   }
 
-  function roll(t: number) {
+  function landingRoll(t: number) {
     const tuck = smooth(0, .24, t) * (1 - smooth(.76, 1, t))
     const theta = tau * smooth(.026, .974, t)
     hips.position.set(.042 * tuck, .602 - (.09 + .155 * Math.cos(theta)) * tuck, -.146 * Math.sin(theta))
@@ -452,6 +454,55 @@ export function createMotion(root: Group, bones: Bones) {
       pose(leg.end, -.5)
     }
     hands = .52
+  }
+
+  function forwardRoll(t: number, dive: boolean) {
+    // Both versions spend about half a second rolling over the shoulder.
+    // The sprint adds a long reach before the hands take the runner's weight.
+    const u = dive ? (t - .235) / .765 : t
+    const push = dive ? smooth(.04, .26, t) : 0
+    const fly = push * (1 - smooth(.24, .48, t))
+    const reach = dive ? smooth(.058, .24, t) * (1 - smooth(.23, .425, t)) : 0
+    const plant = smooth(.04, .22, u) * (1 - smooth(.33, .42, u))
+    const tuck = smooth(.13, .40, u) * (1 - smooth(.69, .95, u))
+    const fold = smooth(.20, .35, u)
+    const cross = smooth(.19, .35, u) * (1 - smooth(.48, .75, u))
+    const step = smooth(.78, 1, u)
+    const pitch = .30 + tau * smooth(.02, .96, u) - .16 * step
+    const curl = .50 + .43 * tuck - .30 * step
+    const trail = push * (1 - smooth(.37, .54, t))
+    const strideOut = smooth(1.2, 5.1, speed)
+    const settle = (1 - strideOut) * smooth(.735, .965, u)
+    // Lift the chin to sight the landing, turn away from the right shoulder,
+    // and round the back before the feet travel overhead.
+    hips.position.set(-.052 * cross, .70 + .31 * push - .23 * smooth(.24, .43, t),
+      -.105 * Math.sin(pitch) - .067 * fly)
+    const launch = .30 + .86 * push + .73 * smooth(.225, .536, t)
+    pose(hips, dive ? MathUtils.lerp(launch, pitch, smooth(.45, .49, t)) : pitch,
+      -.17 * tuck, .48 * cross)
+    pose(spine, MathUtils.lerp(.54 * curl + .15, .083, fly), .095 * tuck)
+    pose(chest, MathUtils.lerp(.46 * curl + .117, .062, fly), .10 * tuck)
+    pose(neck, .57 * tuck - .31 * fly - .12 * step, .27 * cross)
+    pose(head, .41 * tuck - .26 * fly - .14 * step, .19 * cross)
+    for (const rig of limbs) {
+      const { arm, leg, sign: s } = rig
+      pose(rig.shoulder, 0, s * (.07 - .12 * tuck), s * (.055 - .08 * reach))
+      const armPitch = -.95 - 1.18 * plant + .57 * fold * (plant - tuck) + (1.05 - .55 * s) * step
+      pose(arm.upper, MathUtils.lerp(armPitch, -2.85, reach),
+        .09 * s * tuck, s * (.16 - .30 * plant - .19 * reach + .06 * tuck))
+      // Turn the forearm before extending the wrist to land palm first.
+      const bend = -.48 - 1.53 * fold * tuck - .44 * plant * fold + .29 * reach - (.47 + .21 * s) * step
+      arm.lower.rotation.set(bend, -1.42 * s * plant, 0, 'XYZ')
+      pose(arm.end, -.12 * plant, 0, s * (.06 + 1.06 * plant))
+      // Shorten the supporting leg's backswing if the roll loses momentum.
+      // At walking pace the heel lands under the hips instead of kicking back.
+      const kick = s * (.10 + .14 * trail + .31 * step) - (s > 0 ? .53 * settle : 0)
+      pose(leg.upper, MathUtils.lerp(-1.28 - .81 * tuck + .39 * step, -.06, trail) + kick,
+        .146 * s, .09 * s)
+      pose(leg.lower, MathUtils.lerp(1.74 + .66 * tuck - .41 * step, .31 + .15 * s, trail))
+      pose(leg.end, -.39 - .24 * step + (s > 0 ? .19 * settle : 0))
+    }
+    hands = .052 + .42 * tuck + .28 * step
   }
 
   function recover(frame: MotionFrame) {
@@ -510,27 +561,48 @@ export function createMotion(root: Group, bones: Bones) {
   // the back, and finally to the heels. Project the same capsules as the hit
   // solver, since a fixed-height pelvis would either float or pass through the
   // floor as the character turns over.
-  function supportRoll() {
+  function supportRoll(frame: MotionFrame) {
     root.updateWorldMatrix(true, true)
+    // A hand or shoe can reach the next tread while the centre is still
+    // easing up the last one. Never pull the body down across a drop.
+    const base = root.matrixWorld.elements[13]
+    const clearance = (p: Vector3) => {
+      const floor = frame.groundAt(p.x, p.z, base + .33)
+      return p.y - Math.max(base, floor)
+    }
     let bottom = Infinity
     for (const link of LINKS) {
       const m = bones[link.name].matrixWorld
-      const low = Math.min(point.copy(link.a).applyMatrix4(m).y, point.copy(link.b).applyMatrix4(m).y)
+      const low = Math.min(clearance(point.copy(link.a).applyMatrix4(m)), clearance(point.copy(link.b).applyMatrix4(m)))
       // The outer sweater and heel corners extend past the collision cores.
       const cloth = link.name === 'chest' || link.name === 'head' ? .024 :
-        link.name === 'spine' ? .014 : link.name === 'hips' ? .02 : 0
+        link.name === 'spine' ? .025 : link.name.endsWith('Hand') ? .008 : 0
       bottom = Math.min(bottom, low - link.radius - cloth)
-      if (link.name === 'neck') {
-        bottom = Math.min(bottom, point.set(0, .093, -.101).applyMatrix4(m).y - .044 * Math.abs(m.elements[1]))
+      // The back of the collar, shoulder seam and waistband protrude
+      // beyond the capsules, especially with the right shoulder tucked.
+      const side = Math.abs(m.elements[1])
+      if (link.name === 'chest') {
+        bottom = Math.min(bottom, clearance(point.set(0, .312, -.076).applyMatrix4(m)) - .026 * side,
+          clearance(point.set(0, .063, -.155).applyMatrix4(m)),
+          clearance(point.set(0, .137, -.129).applyMatrix4(m)) - .113 * side)
+      } else if (link.name === 'neck') {
+        bottom = Math.min(bottom, clearance(point.set(0, .093, -.101).applyMatrix4(m)) - .044 * side)
+      } else if (link.name === 'spine') {
+        bottom = Math.min(bottom, clearance(point.set(0, .032, -.161).applyMatrix4(m)) - .106 * side)
+      } else if (link.name === 'hips') {
+        bottom = Math.min(bottom, clearance(point.set(0, .119, -.144).applyMatrix4(m)) - .082 * side,
+          clearance(point.set(0, .047, -.143).applyMatrix4(m)) - .072 * side)
       } else if (link.name.endsWith('Foot')) {
-        const edge = .041 * Math.abs(m.elements[1])
-        bottom = Math.min(bottom, point.set(0, -.08, -.082).applyMatrix4(m).y - edge,
-          point.set(0, -.08, .12).applyMatrix4(m).y - edge)
+        const edge = .041 * side
+        bottom = Math.min(bottom, clearance(point.set(0, -.08, -.082).applyMatrix4(m)) - edge,
+          clearance(point.set(0, -.08, .12).applyMatrix4(m)) - edge)
       } else if (link.name.endsWith('Toe')) {
-        bottom = Math.min(bottom, point.set(0, -.035, .065).applyMatrix4(m).y - .034 * Math.abs(m.elements[1]))
+        bottom = Math.min(bottom, clearance(point.set(0, -.035, .065).applyMatrix4(m)) - .034 * side)
       }
     }
-    hips.position.y += root.matrixWorld.elements[13] - bottom
+    const flight = frame.rollStyle === 'dive' ? smooth(.06, .16, frame.progress) *
+      (1 - smooth(.38, .46, frame.progress)) : 0
+    hips.position.y -= bottom * (bottom > 0 ? 1 - flight : 1)
   }
 
   function footContacts(rig: SideRig, frame: MotionFrame, mix: number) {
@@ -692,7 +764,7 @@ export function createMotion(root: Group, bones: Bones) {
   }
 
   function finish(frame: MotionFrame, mix: number, dt: number) {
-    if (clip === 'roll') supportRoll()
+    if (clip === 'roll') supportRoll(frame)
     updateOrigins()
     inverse.copy(root.quaternion).invert()
     const blink = smooth(.075, .012, Math.abs((elapsed + 1.56) % 3.75 - 2.52))
@@ -744,7 +816,10 @@ export function createMotion(root: Group, bones: Bones) {
       case 'slide': slide(); break
       case 'vault': vault(frame); break
       case 'climb': climb(frame); break
-      case 'roll': roll(frame.progress); break
+      case 'roll':
+        if (frame.rollStyle) forwardRoll(frame.progress, frame.rollStyle === 'dive')
+        else landingRoll(frame.progress)
+        break
       case 'recover': case 'stumble': recover(frame); break
     }
     finish(frame, blend(), dt)

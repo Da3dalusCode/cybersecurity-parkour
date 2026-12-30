@@ -6,6 +6,8 @@ import {createDebug} from './character/debug'
 import {Engine} from './game/engine'
 import {bindCamera,clearInput} from './game/input'
 import {createMarkers} from './game/markers'
+import {createGhostView} from './game/ghostView'
+import {createRushView,updateVaultCue} from './game/rushView'
 import {floorAt} from './content/building'
 import {prepareFloor} from './game/prepare'
 import {createLens} from './game/lens'
@@ -17,6 +19,9 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   const game=useMemo(()=>new Engine(),[])
   const debug=useMemo(()=>createDebug(game.avatar.root,game.avatar.bones),[game])
   const props=useMemo(createMarkers,[])
+  const ghost=useMemo(()=>createGhostView(game.avatar),[game])
+  const rush=useMemo(createRushView,[])
+  const wind=useRef(0)
   const lens=useMemo(()=>createLens(gl),[gl])
   const quality=useSession(s=>s.profile.quality)
   const prepared=useMemo(()=>new Set<number>(),[gl,quality])
@@ -39,10 +44,10 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     return ()=>{
       unsubscribe();off();clearInput()
       gl.domElement.removeEventListener('webglcontextlost',lost)
-      props.dispose();debug.dispose();game.dispose();lens.dispose()
+      props.dispose();debug.dispose();ghost.dispose();rush.dispose();game.dispose();lens.dispose()
       if(import.meta.env.DEV)Object.assign(window,{__game:undefined,__session:undefined})
     }
-  },[gl,game,props,debug,lens])
+  },[gl,game,props,debug,ghost,rush,lens])
   useFrame(({scene,camera})=>{
     const floor=floorAt(game.avatar.root.position.x)
     if(!prepared.has(floor)){
@@ -50,7 +55,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
       prepared.add(floor)
       metrics.current.preparedFrame=true
     }
-    lens.draw(scene,camera as PerspectiveCamera,quality==='low'?0:1,metrics.current.scale)
+    lens.draw(scene,camera as PerspectiveCamera,quality==='low'?0:1,metrics.current.scale,wind.current,game.clock)
   },1)
   useFrame(({camera},dt)=>{
     const s=state()
@@ -63,6 +68,10 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     const cam=camera as PerspectiveCamera, replay=s.phase==='replay'
     const wasInteracting=!!game.shift.interaction
     game.render(cam,dt)
+    ghost.update(game,cam,s.profile.ghost&&s.phase==='running',s.profile.reduced)
+    updateVaultCue(game.frame.vaultDistance)
+    const amount=rush.update(game,s.phase==='running'&&!s.profile.reduced)
+    wind.current=amount?wind.current+(amount-wind.current)*(1-Math.exp(-dt*14)):0
     debug.group.visible=s.debug&&!replay
     if(debug.group.visible)debug.update(game.motion.targets)
     props.update(game,cam,s.debug,replay,s.profile.reduced)
@@ -85,6 +94,8 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
       const f=game.frame
       patch({stats:{fps:m.fps,calls:gl.info.render.calls,triangles:gl.info.render.triangles,scale:m.scale,
         action:f.action,speed:Math.hypot(f.velocity.x,f.velocity.z),elapsed:game.clock,
+        ghostTime:s.profile.ghost?game.ghost.time:undefined,
+        pickupTurn:game.pickupTurn,
         caption:game.caption,performing:game.performing,meters:Math.round(Math.hypot(f.position.x-game.goal[0],f.position.z-game.goal[2])),
         remark:replay?game.tape.current?.remark:game.reactions.remarkAt(game.clock),message:game.message, replayTime:game.tape.time,duration:game.tape.duration,room:game.room}})
     }
@@ -92,6 +103,8 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   return <>
     <BuildingScene game={game}/>
     <primitive object={game.avatar.root} dispose={null}/>
+    <primitive object={ghost.root} dispose={null}/>
+    <primitive object={rush.mesh} dispose={null}/>
     <primitive object={props.group} dispose={null}/>
     <primitive object={debug.group} dispose={null}/>
   </>

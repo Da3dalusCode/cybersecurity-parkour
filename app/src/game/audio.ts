@@ -139,6 +139,23 @@ class OfficeAudio {
       this.cue(1100,type==='slide'?650:260,type==='slide'?.55:.33,.22,.02,true)
   }
   coffee(){this.cue(310,1540,.41,.13);this.cue(480,2200,.29,.11,.1,true)}
+  perfect(){
+    this.cue(2360,560,.068,.39,0,true)
+    this.cue(970,1340,.17,.12,.025)
+  }
+  charged(){this.cue(470,1650,.22,.1);this.cue(1660,1570,.28,.09,.13)}
+  hatTrick(){
+    // Stamp the card, then ring the desk bell.
+    this.cue(180,56,.2,.34)
+    this.cue(830,350,.085,.47,0,true)
+    this.cue(1890,1880,.5,.12,.07)
+    this.cue(1904,1900,.46,.09,.073)
+  }
+  rush(){
+    this.cue(190,45,.37,.45)
+    this.cue(340,4100,.65,.53,0,true)
+    this.cue(1900,280,.52,.27,.21,true)
+  }
   tea(){
     // A small porcelain clink as the cup comes off the saucer.
     this.cue(910,300,.07,.19,0,true)

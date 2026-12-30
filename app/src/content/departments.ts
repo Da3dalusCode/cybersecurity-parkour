@@ -74,7 +74,9 @@ export const studio=department(-34,21,42.14,106,5.6,true)
   place('rostrum','floor',-28,88,6,2.5,12)
   place('rostrum','floor',-21.5,99,19,2.5,10)
   place('rostrum','floor',-32.5,99,3,2.5,6.4)
-  place('incline','ramp',-13.9,92,3.8,2.5,4,0,'-z')
+  // The high end meets the bridge at z=94. A reversed incline forces a
+  // second drop and a recovery roll straight into the first sorting case.
+  place('incline','ramp',-13.9,92,3.8,2.5,4,0,'z')
   objective('Loading bridge','Open bay four','Loading bay open','Run up the loading bridge to the shutter controls.',[-28,2.5,99],0,1.8)
   obstacle('case',-28,65)
   obstacle('under',-28,87,false,2.5)

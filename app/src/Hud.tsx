@@ -1,5 +1,7 @@
 import {useEffect, useRef, type PointerEvent} from 'react'
 import {Icon} from './Icons'
+import {TurnSign} from './TurnSign'
+import {EXTRA_SECONDS,PERFECT_NEAR,PERFECT_FAR,VAULT_RANGE} from './game/rush'
 import {levelOf,timeText,MEMOS,ASSIGNMENTS,COFFEE_SECONDS} from './game/shift'
 import {FADI_CALL,fadiLine} from './content/fadiCall'
 import {DECK_BONUS} from './content/cytekLayout'
@@ -12,7 +14,7 @@ import {lift,press,steer} from './game/input'
 function Mobile(){
   const knob=useRef<HTMLDivElement>(null)
   // Unmounting captured controls for a phone call can swallow pointer-up.
-  useEffect(()=>()=>{steer(0,0);lift('KeyC');lift('Space')},[])
+  useEffect(()=>()=>{steer(0,0);lift('KeyC');lift('KeyZ');lift('Space')},[])
   function move(e:PointerEvent<HTMLDivElement>){
     if(!e.currentTarget.hasPointerCapture(e.pointerId))return
     const r=e.currentTarget.getBoundingClientRect()
@@ -29,6 +31,8 @@ function Mobile(){
       <button aria-label="Recenter" onPointerDown={e=>{if(e.button===0)request('center')}}
         onClick={e=>{if(e.detail===0)request('center')}}><Icon name="reset"/></button>
       <button aria-label="Yell" onClick={()=>request('yell')}><Icon name="sound"/></button>
+      <button className="roll-btn" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press('KeyZ')}}
+        onLostPointerCapture={()=>lift('KeyZ')}><Icon name="roll"/>Roll</button>
       {['KeyC','Space'].map((key,i)=><button key={key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press(key)}}
         onLostPointerCapture={()=>lift(key)}><Icon name={i?'jump':'slide'}/>{i?'Jump':'Slide'}</button>)}
     </div>
@@ -80,17 +84,37 @@ function Replay(){
     </div>
   </div>
 }
+function RushMeter(){
+  const {shift:s,touch}=useSession()
+  const r=s.rush, seconds=r.remaining(s.elapsed)
+  const charge=r.charge(s.elapsed)
+  const extended=seconds>0&&s.elapsed-r.extendedAt<.85
+  const hint=seconds>0?r.styles.size>=3?'Hat trick!':r.styles.size+' / 3 styles'
+    :r.ready?'Sprint +30%':charge&&r.needsVariation?'Vary tricks':'Link 3 tricks'
+  return <button className={'rush-meter'+(seconds?' active':r.ready?' ready':'')} disabled={!r.ready}
+    aria-label="Activate Rush" onClick={e=>{e.currentTarget.blur();request('rush')}}>
+    <Icon name="rush" fill/>
+    <span><b>Rush</b><small>{hint}</small>
+      <i>{[1,2,3].map(i=><u key={i} className={i<=(seconds?r.styles.size:charge)?'lit':''}/>)}</i>
+    </span>
+    {seconds>0?<strong>{seconds.toFixed(1)}s</strong>:r.ready?<kbd>{touch?'Tap':'X'}</kbd>:null}
+    {extended&&<em key={r.styles.size}>+{EXTRA_SECONDS}s</em>}
+  </button>
+}
+
 function ShiftHUD(){
-  const {shift:r,profile,stats:h,touch,area}=useSession()
+  const {shift:r,profile,stats:h,touch,area,opponent}=useSession()
   const stamps=r.config.route.length
   const mark=r.elapsed-r.lastStamp<1
   const atStart=!r.started
+  const manual=!profile.assists&&!profile.autoVault
+  const trick=r.chain>0&&r.elapsed-r.lastTrick<1.25
   const urgent=r.robot&&r.stopped
   const prompt=touch?'Push the stick to sprint':<><kbd>Shift</kbd> + <kbd>W</kbd> Sprint</>
   const brief=r.overtime?'Overtime · Grab memos for +1s each.':r.cytek?'Take Fadi’s call at reception.':
     r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===10?'Hold '+(touch?'Slide':'C')+' on landing to roll.':area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
     r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the reception desk.':r.robot?'Check on Sam’s prototype.':
-    r.finale?'The building is shaking. Rebalance the clusters.':r.roof?'Vault the picnic tables.':'Run at a desk to vault it.'
+    r.finale?'Rebalance the clusters.':r.roof?'Vault the picnic tables.':manual?'Tap '+(touch?'Jump':'Space')+' at each desk. Aim for gold.':'Run at a desk to vault it.'
   if(r.cutaway>0)return <div className={r.cytek?'cut call':'cut'}>
     <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b>{r.cytek&&<small>President · Xceltek</small>}</div>
     <div className="caption">{r.cytek?fadiLine(FADI_CALL-r.cutaway):SAM_LINE}</div>
@@ -113,22 +137,31 @@ function ShiftHUD(){
       <div><span className={r.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.timer)}</span>
         <span><Icon name="memo"/>{r.collected.size}{r.config.pages>0?'/'+r.config.pages:''}</span></div>
       <div><small>{r.overtime?'Overtime':'Lv. '+levelOf(profile.xp)}</small><b>{r.score.toLocaleString()}</b> pts</div>
+      {!!h.ghostTime&&<div className="ghost-time"><span><Icon name="ghost"/> {opponent?<bdi>#{opponent.rank} {opponent.name}</bdi>:'My best'}</span>{timeText(h.ghostTime)}</div>}
       {r.boost>0&&<div className="boost"><span><Icon name="coffee"/> +25%</span>{r.boost.toFixed(1)}s<i style={{transform:'scaleX('+r.boost/COFFEE_SECONDS+')'}}/></div>}
       {!!profile.foot&&!r.treatment&&<div className="limp">Foot · −{speedPenalty(profile.foot)}% speed</div>}
       {!r.stopped&&<button className="perform" onClick={()=>request('perform')} aria-label="Signature yell">
         {!touch&&<kbd>V</kbd>} Signature yell
       </button>}
     </div>
-    {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down"><span>{h.meters} m</span><Icon name="pin"/></div>}
-    {r.chain>0 && <div className="chain"><strong>×{r.chain}</strong>
-      <span>Chain<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
-    {r.elapsed<r.until && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus}</b>}</div>}
+    {opponent&&<bdi id="rival-tag" hidden>#{opponent.rank} {opponent.name}</bdi>}
+    {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down"><TurnSign/><span>{h.meters} m</span><Icon name="pin"/></div>}
+    {r.chain>0 && <div className="chain"><strong key={r.moves}>×{r.chain}</strong>
+      <span>{trick?r.lastStunt:'Chain'}{trick&&<b> +{r.stuntPoints}</b>}<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
+    {r.elapsed<r.until && r.toast!==r.lastStunt && <div key={'move-'+r.toastId} className="toast">{r.toast} {r.bonus>0&&<b>+{r.bonus}</b>}</div>}
+    {!atStart&&!urgent&&<RushMeter/>}
+    {manual&&<div id="vault-cue" hidden>
+      <strong>{touch?'Tap Jump':<><kbd>Space</kbd> Vault</>}</strong>
+      <i><b style={{left:(1-PERFECT_FAR/VAULT_RANGE)*100+'%',width:(PERFECT_FAR-PERFECT_NEAR)/VAULT_RANGE*100+'%'}}/></i>
+    </div>}
     {r.robot&&r.stop===1&&r.elapsed-r.lastStamp<SAM_CALL&&profile.reduced?<div className="stamp panic">SAM &nbsp; “{SAM_LINE}”</div>:
       mark&&<div className="stamp" key={'stop-'+r.stop}><Icon name="check"/>{r.stop} done
         {r.splitDelta!==undefined&&<span>{r.splitDelta>0?'+':''}{r.splitDelta.toFixed(1)}s vs best</span>}</div>}
     {atStart ? <div className="keys">
       <span>{prompt}</span>
       <span>{brief}</span>
+      {!profile.assists&&<span className="aim">{touch?'Swipe to turn':<>{profile.mouse?'Mouse':'Drag'} to turn <kbd>G</kbd> Face goal</>}</span>}
+      {!touch&&<span className="roll-tip"><kbd>Z</kbd> Roll</span>}
       {!r.roam&&<span className="bonus"><Icon name="star"/> {ASSIGNMENTS[r.id]} · 500 pts</span>}
     </div>:h.message && <div className="coach" key={h.message}>{h.message}</div>}
   </>
@@ -204,9 +237,12 @@ export function HUD(){
   if(s.phase==='running'&&s.shift.migrating)return <Migration/>
   if(s.phase==='running'&&s.shift.finale&&s.shift.outcome&&s.shift.interaction>0&&s.shift.interaction<=3.5)return <Celebration/>
   if(s.phase==='running'&&s.shift.interaction>0)return <div className="hud"><div className="cut">
+    {s.stats.pickupTurn&&<button className="exit-turn" data-turn={s.stats.pickupTurn} onClick={()=>request('center')}>
+      <TurnSign/>{!s.touch&&<kbd>G</kbd>} Turn {s.stats.pickupTurn}
+    </button>}
     <button onClick={()=>request('skip')}>{s.touch?'Skip':'Space · Skip'}</button>
   </div></div>
-  return <div className="hud">
+  return <div className={'hud'+(s.profile.reduced?' still':'')}>
     {s.phase==='replay'?<Replay/>:<>
       {s.lab?<Lab/>:s.stats.performing?null:<ShiftHUD/>}
       {s.debug&&<Inspector/>}

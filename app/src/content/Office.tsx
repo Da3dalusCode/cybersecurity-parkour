@@ -11,6 +11,17 @@ import { FRONT_SEATS } from './frontLayout'
 import { southWing } from './wing'
 import { officeVisibility } from './visibility'
 import {createCTO} from './cto'
+import {floorAt} from './building'
+
+// One rig follows the player through the lift. Vary its colour temperature
+// without introducing extra lights, extra shadow maps or shader permutations.
+const exposures={
+  1:['#fff6f3',1.54,'#fff1e9',3.08,.961],
+  2:['#fff2dc',1.69,'#ffebd3',2.65,1.10],
+  3:['#d0e9ff',1.64,'#ffe8c4',2.93,1.01],
+  4:['#a4daff',1.40,'#d0ebff',1.92,.87],
+  5:['#d5efff',1.68,'#fff0cd',2.3,.93],
+} as const
 
 export function lighting(scene: Group) {
   const skylight = new HemisphereLight('#fff6f3','#d0bfc8',1.78)
@@ -28,15 +39,21 @@ export function lighting(scene: Group) {
   const bounce = new DirectionalLight('#e2edff',1.06)
   bounce.position.set(10,8,-10)
   scene.add(skylight,sun,sun.target,bounce)
+  let active=0
 
   // Follow Andrew in light space in whole texels. The penumbra on his
   // hand stays small, and shadows stay put on stationary equipment.
   return (player:Vector3) => {
-    // A stronger key for the office. Keep the upper floors at their own exposure.
-    const inside=player.x<42
-    skylight.intensity=inside ? 1.54 : 1.78
-    sun.intensity=inside ? 3.08 : 2.20
-    bounce.intensity=inside ? .961 : 1.06
+    const floor=floorAt(player.x)
+    if(active!==floor){
+      const [sky,fill,key,direct,indirect]=exposures[floor]
+      skylight.color.set(sky)
+      skylight.intensity=fill
+      sun.color.set(key)
+      sun.intensity=direct
+      bounce.intensity=indirect
+      active=floor
+    }
     const target=sun.target.position.copy(player)
     target.addScaledVector(right,Math.round(player.dot(right)/step)*step-player.dot(right))
     target.addScaledVector(up,Math.round(player.dot(up)/step)*step-player.dot(up))

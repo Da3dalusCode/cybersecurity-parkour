@@ -1,0 +1,95 @@
+/* Track the hand plant independently of the goal marker. */
+#vault-cue{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);width:12.4em;text-align:center;filter:drop-shadow(0 .16em .26em #07162885)}
+#vault-cue strong{display:inline-flex;align-items:center;gap:.55em;padding:.35em .84em .5em;background:var(--ink);color:#fff8e6;letter-spacing:.045em;text-transform:uppercase;font-weight:800;font-size:.91em;border-radius:.38em .38em 0 0}
+#vault-cue kbd{background:var(--paper);color:var(--ink);box-shadow:none;border:0;letter-spacing:0;text-transform:none}
+#vault-cue i,#vault-cue b{height:.62em;display:block;background:#278779}
+#vault-cue i{position:relative;border-radius:2px;outline:.22em solid var(--ink)}
+#vault-cue b{position:absolute;background:#ffcb32}
+#vault-cue i:after{content:'';position:absolute;top:-.32em;left:var(--at);transform:translateX(-50%);height:1.25em;width:.27em;border-radius:.16em;background:#fff;box-shadow:0 0 0 .12em var(--ink)}
+.hud:has(#vault-cue:not([hidden]))>.caption{bottom:17%}
+.hud .ghost-time,.hud .ghost-time .icon{color:#83f4ff}
+.chain span{width:auto;min-width:7em;font-size:.83em;padding:.42em .76em .66em;letter-spacing:.04em;white-space:nowrap}
+.chain b{color:#ffdc60}
+.chain strong{animation:pop .15s ease-out}
+.hud .rush-meter{
+  position:absolute;bottom:var(--edge);left:var(--edge);color:#fff6dc;background:#102038ee;
+  padding:.5em .95em .57em .65em;gap:.56em;box-shadow:0 3px 6px #0a102637;
+  border-radius:.24em;transform:skew(-7deg);border-left:.3em solid #6bcbb9;
+}
+.hud .rush-meter:disabled{pointer-events:none;opacity:1}
+.rush-meter .icon{width:1.85em;height:1.85em;stroke-width:1.2;fill:#fff5d2;color:#428b89}
+.rush-meter>span{display:grid;grid-template-columns:auto auto;align-items:center;text-align:left;gap:.19em .68em}
+.rush-meter b{font:400 1.25em/1.1 var(--display);letter-spacing:.025em;text-transform:uppercase}
+.rush-meter small{font-weight:700;white-space:nowrap;font-size:.82em}
+.rush-meter i{grid-column:1/3;display:flex;gap:3px}
+.rush-meter u{display:block;height:.33em;flex:1;background:#ffffff38}
+.rush-meter u.lit{background:#80ede2}
+.hud .rush-meter.ready{background:var(--gold);color:var(--ink);border-color:#fff6d8;box-shadow:0 .23em 0 #ba431c,0 .3em .72em #10152359;animation:pop .19s ease-out}
+.rush-meter.ready .icon{fill:#ff732a;color:var(--ink)}
+.rush-meter.ready u.lit{background:var(--ink)}
+.rush-meter kbd{margin-left:.25em;background:var(--ink);color:#fff9e4;font-size:1.08em;box-shadow:none;border:none}
+.hud .rush-meter.active{background:#972f14;border-color:#ffca34}
+.rush-meter.active u.lit{background:var(--gold)}
+.rush-meter strong,.rush-meter em{font:400 1.36em/1.2 var(--display);color:#ffe16f}
+.rush-meter em{position:absolute;left:100%;padding:.12em .35em;background:var(--ink)}
+.hud .coach{bottom:calc(var(--edge) + 4.85em)}
+.keys .aim{white-space:nowrap}
+.keys .aim kbd{margin-left:.32em}
+.keys .bonus .icon{flex-shrink:0}
+.hud.still *{animation:none!important}
+@media(min-width:741px) and (pointer:fine){
+  .keys{max-width:calc(100% - 23em);gap:.86em;font-size:.96em}
+  .keys .bonus{max-width:17em;border-left:1px solid #ffffff70;padding-left:1em}
+  .keys .aim{border-left:1px solid #ffffff70;padding-left:.8em}
+}
+@media(max-width:1180px){.keys .bonus{display:none}}
+@media(max-width:930px){.keys .aim{display:none}}
+@media(max-width:740px),(pointer:coarse){
+  .hud .rush-meter{left:auto;right:5vw;bottom:calc(max(4vh,env(safe-area-inset-bottom)) + clamp(99px,19vmin,153px) + 1.25em);font-size:12px;min-height:3.55em}
+  .rush-meter .icon{display:none}
+  .rush-meter em{left:auto;right:100%}
+  .rush-meter b{font-size:1.1em}
+  .rush-meter>span{gap:.28em .5em}
+  .hud .coach{bottom:auto;top:calc(var(--edge) + 7.6em)}
+  #vault-cue{width:min(31vw,11em);bottom:9%}
+  .hud:has(#vault-cue:not([hidden]))>.caption{bottom:26%}
+  .keys .aim{display:flex;white-space:normal}
+  .hud .chain{display:flex;top:calc(var(--edge) + 9.4em);font-size:.73em;gap:.35em}
+  .hud .chain span{letter-spacing:0;font-size:.92em}
+  .hud .chain strong{font-size:2.3em}
+  .hud:has(.chain) .coach{top:calc(var(--edge) + 12em);max-width:32vw}
+  .keys{top:calc(var(--edge) + 7.6em);bottom:auto;left:var(--edge);font-size:.86em;max-width:40vw;transform:none;flex-direction:column;gap:.3em;white-space:normal}
+  .keys span:first-child{border:0;padding:0}
+}
+@media(max-height:540px) and (pointer:coarse){
+  .hud .rush-meter{bottom:5vh;right:calc(5vw + max(11.2em,24vmin));font-size:11px}
+  .rush-meter small{display:none}
+  .hud .rush-meter>span{display:block}
+  .hud .rush-meter i{margin-top:.2em}
+  .hud #vault-cue{bottom:18%;width:18vw}
+  .hud:has(#vault-cue:not([hidden]))>.caption{bottom:5%}
+  .hud .chain{top:calc(var(--edge) + 7.7em)}
+  .hud:has(.chain) .coach{top:calc(var(--edge) + 9.3em);max-width:24vw}
+  .remark{max-width:25vw}
+}
+@media(max-width:374px){
+  .hud #vault-cue{bottom:20%;width:32vw}
+  .hud:has(#vault-cue:not([hidden]))>.caption{bottom:30%}
+  .hud .note{max-width:43vw}
+}
+/* Leave the sightline from the runner to the next marker open on phones. */
+@media(max-width:740px) and (orientation:portrait){
+  .hud{--above-stick:calc(max(4vh,env(safe-area-inset-bottom)) + clamp(99px,19vmin,153px) + 15px)}
+  .hud #vault-cue{bottom:calc(max(4vh,env(safe-area-inset-bottom)) + 14px);left:calc(50% - 10px);width:min(30vw,11em)}
+  .hud .coach,.hud:has(.chain) .coach{
+    top:auto;bottom:var(--above-stick);left:5vw;max-width:min(43vw,90vw - 166px);
+    padding:.56em .72em;line-height:1.23
+  }
+  .rush-meter em{right:0;bottom:100%}
+  .hud:has(.coach)>.caption{bottom:calc(var(--above-stick) + 80px)}
+}
+@media(max-width:374px) and (orientation:portrait){
+  .hud #vault-cue{bottom:calc(var(--above-stick) + 76px);left:50%;width:42vw}
+  .hud:has(#vault-cue:not([hidden]))>.caption{bottom:calc(var(--above-stick) + 118px)}
+  .rush-meter small{font-size:.76em}
+}

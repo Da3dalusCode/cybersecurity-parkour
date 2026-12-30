@@ -1,4 +1,5 @@
 import {SetBuilder} from './geometry'
+import {vaultMat} from './furniture'
 import {sequence,tau,type RoofPaint} from './roofFinishes'
 import type {Box, Point} from '../game/types'
 
@@ -205,6 +206,7 @@ export function garden(m:SetBuilder,b:Box,paint:RoofPaint){
     case 'railBench':tabletop(m,w,h,d);break
     case 'picnic':
       tabletop(m,w,h,d)
+      vaultMat(m.at(0,h,0),d)
       papers(m.at(1.093,h,.09,.186))
       mug(m.at(1.21,h,-.212),spruce)
       mug(m.at(-1.078,h,.09),cream)

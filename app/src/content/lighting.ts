@@ -158,16 +158,16 @@ vec3 upperLighting(vec3 p,vec3 n) {
   float height = p.y + wall*.44;
   float bay = abs(fract((position.y+wall*.336)/2.4)-.5);
   float pane = smoothstep(.66,1.02,height)*(1.-smoothstep(4.39,6.04,height))*smoothstep(.009,.136,bay);
-  vec3 day = dx * (vec3(.268,.393,.553)*(.53+facing)+vec3(.794,.673,.497)*pane*(.14+.766*facing));
+  vec3 day = dx * (vec3(.19,.38,.55)*(.53+facing)+vec3(1.69,1.19,.72)*pane*(.14+.766*facing));
   vec2 grid=fract(position/vec2(6.5,4.14)+.5)-.5;
   float panel=max(0.,1.-3.46*dot(grid,grid));
-  vec3 warm=vec3(.37,.325,.26)*panel*panel;
+  vec3 warm=vec3(.62,.54,.39)*panel*panel;
   vec2 suite = abs(p.xz-vec2(69.,9.15));
   vec2 shade = suite-vec2(5.*step(2.5,suite.x),2.15);
   float falloff = 1./(1.+.27*dot(shade,shade));
   warm += vec3(.937,.64,.41)*falloff*(1.-smoothstep(3.05,4.94,p.y));
   float y = p.y - 1.28*step(78.,p.x)*step(19.31,p.z);
-  vec3 fill=mix(vec3(.648,.701,.796),vec3(.91,.927,.952),smoothstep(.01,1.45,y));
+  vec3 fill=mix(vec3(.37,.475,.61),vec3(.82,.87,.952),smoothstep(.01,1.45,y));
   fill*=1.-.31*smoothstep(4.99,6.25,p.y);
   return day+warm+fill;
 }
@@ -175,13 +175,11 @@ vec3 upperLighting(vec3 p,vec3 n) {
 
 const bounce = executive+`
 uniform highp sampler3D roomDensity;
-vec3 interiorLighting(vec3 p, vec3 n) {
-  if (p.x>42.) return upperLighting(p,n);
-  if (p.x < -9.2 || p.x > 21.2) return vec3(1.12, 1.17, 1.24);
+vec3 officeLighting(vec3 p, vec3 n) {
   vec3 extent = vec3(32., 6., 56.);
   vec3 uv = (p + vec3(10., 1./3., 14.)) / extent;
-  vec4 contact = texture(roomDensity, uv + n * .258 / extent);
-  vec4 ambient = texture(roomDensity, uv + n * .75 / extent);
+  vec4 contact = textureLod(roomDensity, uv + n * .258 / extent, 0.);
+  vec4 ambient = textureLod(roomDensity, uv + n * .75 / extent, 0.);
   // Light bouncing from the floor softens deep recesses on vertical faces.
   float density = contact.r*1.54 + ambient.g*1.49;
   float ao = min(.69, density/(1.+density*(1.-abs(n.y))));
@@ -194,16 +192,16 @@ vec3 interiorLighting(vec3 p, vec3 n) {
   float day = 1.-smoothstep(1.5,14.5,dx);
   vec3 incidence = vec3(.922*(1.-2.*west),.22,.318);
   float facing = max(0.,dot(n,incidence));
-  vec3 sky = vec3(.429,.557,.682) * day * (.44+1.413*facing) * (.525+.801*ambient.a);
+  vec3 sky = vec3(.27,.51,.77) * day * (.44+1.413*facing) * (.525+.801*ambient.a);
   float pane = mix(2.65,3.,south);
   float lintel = mix(3.58,4.93,south);
   float windowHeight = p.y + dx*.24;
   float windowSlot = abs(fract((p.z+mix(13.7,-18.,south)+dx*.345)/pane+.5)-.5);
-  float opening = smoothstep(.0,.093,windowSlot) * contact.b;
+  float opening = smoothstep(.045,.108,windowSlot) * contact.b;
   float slat = smoothstep(.11,.43,abs(fract(windowHeight/.076)-.5));
   slat = mix(slat,.5,smoothstep(4.,11.,dx));
   float blind = mix(1.,.19+.28*slat,smoothstep(lintel-1.45,lintel-.62,windowHeight)*(1.-west*south));
-  vec3 sunlight = vec3(1.,.826,.599)*opening*blind*(1.-smoothstep(7.2,14.4,dx))*(.72+2.16*west)*min(.42,facing);
+  vec3 sunlight = vec3(1.,.75,.43)*opening*blind*(1.-smoothstep(7.2,14.4,dx))*(1.47+4.61*west)*min(.42,facing);
 
   // A broad pool under each troffer and an amber wash in the print alcove.
   vec2 grid = ceilingGrid(p.xz);
@@ -211,13 +209,19 @@ vec3 interiorLighting(vec3 p, vec3 n) {
   float panel = max(0.,1.-2.9*dot(tile,tile));
   float ceiling = mix(4.25,5.6,south);
   float high = smoothstep(.15,ceiling-.75,p.y);
-  vec3 warm = vec3(.451,.387,.361) * panel*panel * (.351+1.25*high);
+  vec3 warm = vec3(.62,.48,.38) * panel*panel * (.45+1.15*high);
   vec3 spot = (p-vec3(0.,1.73,-13.2))*vec3(.39,.45,.7);
   warm += vec3(1.01,.794,.594) * max(0.,1.-dot(spot,spot));
-  vec3 fill = mix(vec3(.349,.408,.451),vec3(.876,.878,.871),smoothstep(.079,1.31,p.y));
+  vec3 fill = mix(vec3(.23,.303,.418),vec3(.72,.804,.855),smoothstep(.079,1.31,p.y));
   fill *= 1.-.54*smoothstep(ceiling-1.61,ceiling,p.y);
   vec3 ground=vec3(.94,.937,.947)+(1.-abs(n.y))*vec3(.174,.158,.143);
   return ground*(fill+sky+sunlight+warm) * (1.-ao*vec3(.97,.97,.922));
+}
+vec3 interiorLighting(vec3 p, vec3 n) {
+  vec3 color=vec3(1.12, 1.17, 1.24);
+  if(p.x>42.) color=upperLighting(p,n);
+  else if(p.x>=-9.2 && p.x<=21.2) color=officeLighting(p,n);
+  return color;
 }
 `
 
@@ -326,7 +330,15 @@ export function lightExecutiveFloor(material:Material,boxes:readonly Box[]) {
     shader.fragmentShader='varying vec3 vGround; uniform sampler2D groundContact;\n'+executive+
       shader.fragmentShader.replace('#include <lights_fragment_begin>',lights).replace('#include <opaque_fragment>', `
         float ambient = texture2D(groundContact,(vGround.xz-vec2(48.,-6.))/vec2(42.,47.)).r;
-        outgoingLight *= upperLighting(vGround,vec3(0.,1.,0.))*ambient;
+        // Dye the existing weave in the gallery. The clipped corners and
+        // brass double rule frame the prototype exactly between the glass.
+        vec2 q=abs(vGround.xz-vec2(69.,4.5))-vec2(1.9,8.);
+        float rim=max(max(q.x,q.y),.707*(q.x+q.y+.54));
+        float pixel=max(.005,fwidth(rim)*.55);
+        float trim=min(abs(rim+.13)-.046,abs(rim+.29)-.021);
+        vec3 dye=mix(vec3(.126,.68,.63),vec3(1.),smoothstep(-pixel,pixel,rim));
+        dye=mix(vec3(3.28,2.14,.74),dye,smoothstep(-pixel,pixel,trim));
+        outgoingLight *= dye*upperLighting(vGround,vec3(0.,1.,0.))*ambient;
         #include <opaque_fragment>
       `)
   }

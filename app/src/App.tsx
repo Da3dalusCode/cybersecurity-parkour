@@ -1,17 +1,20 @@
 import {Component, Suspense, lazy, useEffect, useRef, type ReactNode} from 'react'
 import {Icon, type Glyph} from './Icons'
 import {HUD} from './Hud'
+import {RacePicker} from './RacePicker'
 import {Leaderboard} from './Leaderboard'
 import {ASSIGNMENTS,SHIFT_ORDER,nextShift,KNITS,CAMPAIGN,OVERTIME,outfitReady,punches} from './game/shift'
 import {bindInput} from './game/input'
 import {SHIFTS,levelOf, LEVELS, timeText, nextLevel} from './game/shift'
 import {AREAS} from './content/building'
 import {DECK_BONUS} from './content/cytekLayout'
-import {careSeconds,configure,decideCare,escapeMenu,home,patch,request,resume,start,ride,showLift,useSession} from './game/session'
+import {careSeconds,configure,decideCare,escapeMenu,home,patch,request,resume,start,ride,showLift,showRaces,useSession} from './game/session'
 import {release} from './game/mouse'
 import './App.css'
 
 const Game=lazy(()=>import('./Game'))
+const movementModes=['Manual','Auto vault','Auto turn + vault']
+const movementMode=(p:{assists:boolean;autoVault:boolean})=>p.assists?2:p.autoVault?1:0
 class RenderGuard extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
@@ -24,11 +27,13 @@ export function Circle({label,icon,click}:{label:string;icon:Glyph;click:()=>voi
 function Level(){
   const p=useSession(s=>s.profile),n=levelOf(p.xp)
   return <div className="level"><div className="stripe"><Icon name="level"/></div>
-    <div><strong>Lv. {n} &nbsp; {LEVELS[n-1]}</strong><small>{p.xp.toLocaleString()}{nextLevel(p.xp)?' / '+nextLevel(p.xp).toLocaleString():''} XP</small></div>
+    <div><strong>Lv. {n} &nbsp; {LEVELS[n-1]}</strong><small>{p.xp.toLocaleString()}{nextLevel(p.xp)?' / '+nextLevel(p.xp).toLocaleString():''} XP</small>
+      <progress value={p.xp} max={nextLevel(p.xp)||p.xp}/></div>
   </div>
 }
 function Title(){
   const s=useSession(),shift=SHIFTS[s.selected]
+  const record=s.profile.records[s.selected]
   return <div className="title-screen">
     <div className="tools">
       <Circle icon={s.profile.sound?'sound':'mute'} label={s.profile.sound?'Mute sound':'Enable sound'} click={()=>configure({sound:!s.profile.sound})}/>
@@ -40,6 +45,13 @@ function Title(){
         <svg aria-hidden="true" viewBox="0 0 360 25" preserveAspectRatio="none"><path fill="currentColor" d="M2 17Q132 0 352 3L321 6 357 9Q193 10 57 23L91 16 14 22 28 18Z"/></svg>
       </div>
       <div className="menu-gap"/>
+      <div className="shift-strip">
+        <button onClick={()=>patch({panel:'settings'})}><Icon name="gear"/>{movementModes[movementMode(s.profile)]}</button>
+        <span>{[1,2,3].map(i=><Icon key={i} name="star" fill={i<=record.stars}/>)}</span>
+        {record.time?<span>Best {timeText(record.time)}</span>:<span>Par {shift.par}s</span>}
+        <button className="race-link" onClick={()=>showRaces()}><Icon name="ghost"/>Race a ghost</button>
+        {s.profile.hatTricks.includes(s.selected)&&<span><Icon name="rush" fill/> Hat trick</span>}
+      </div>
       <div className="start-row">
         <button className="primary" onClick={()=>start()}><Icon name="play" fill/> Start shift <kbd>Enter</kbd></button>
         <button className="shift-link" onClick={()=>patch({panel:'shifts'})} aria-label="Choose shift"><span>Choose shift</span><strong>{shift.name} <Icon name="arrow"/></strong></button>
@@ -55,9 +67,11 @@ function Title(){
 }
 const instructions=[
   ['W A S D','Move','Use the arrows or WASD. Follow the yellow marker to each errand.'],
-  ['Shift','Sprint & vault','Sprint at a desk to vault. Jump as you slide out from under a bench to carry speed and score 180 extra points.'],
+  ['Shift','Sprint & vault','Sprint and tap Space as the vault bar appears. Hit gold for a faster vault. Missed it? Hold Space against the desk to climb.'],
+  ['X','Rush','Link three stunts, including something besides jumping. Press X for three seconds of faster sprinting. A stumble or reset costs your charge.'],
   ['Space','Jump & climb','Hold while moving into a ledge to mantle. Sprint and jump along a wall, then tap again to kick away.'],
-  ['C','Slide & roll','Slide under a standing desk. Hold as you land a long drop to roll.'],
+  ['Z','Forward roll','Roll from a standstill or a walk. Sprint for a longer dive roll. Tap near the end of a vault to roll on touchdown.'],
+  ['C','Slide & roll','Slide under a standing desk. Jump on the way out for 180 extra points. Hold C on a long drop to roll.'],
   ['Q E','Look around','Move the mouse or turn with Q and E. Scroll to zoom. G faces the next goal. Esc releases the mouse.'],
   ['F','Yell','Andrew shouts during stunts. F works between them, too.'],
   ['V','Signature yell','Andrew faces the camera and raises one finger for an especially enthusiastic shout.'],
@@ -65,10 +79,13 @@ const instructions=[
 function Guide() {
   const {touch,phase}=useSession()
   return <>
-    <p>Follow the yellow marker. String tricks together within 3¼ seconds to build a combo. Each memo earns 75 points. Pass close to a steaming cup on an espresso cart for 25% more speed for five seconds.</p>
+    <p>Turn where the gold arrow bends. Use the mouse or Q and E to steer. Press G to face the marker once. Settings lets you automate vaults or both vaults and turns.</p>
+    <p>Link tricks within 3¼ seconds to charge Rush. Each different trick during Rush adds 0.8 seconds. Do three different tricks in one burst and finish the shift for a <b>hat trick</b>. Try a vault, slide and slide jump.</p>
+    <p>Each memo earns 75 points. Brush past a steaming cup for five seconds of extra speed. Press Z to roll or sprint and press Z to dive.</p>
+    <p>Every finish records Andrew’s movements. Race your fastest run or pick a ghost from the overall top five. Posting a score includes that recording. Only the highest-scoring recording for each shift and mode is kept on the board.</p>
     <p>Finish any shift to post your score and unlock Overtime on that route. In Overtime, every memo buys one extra second. Collect all eight stamps for a new quarter zip.</p>
     <p>Hold Slide as you land a long drop to roll. Miss the roll and Andrew can break his foot. Get it treated now or limp on and risk surgery.</p>
-    {touch&&<p>Drag the left stick to move. Push it to the edge to sprint. Swipe the scene to turn, then tap Jump or Slide.</p>}
+    {touch&&<p>Push the stick to its edge to sprint. Swipe to turn. Tap Jump for each vault. Tap Roll at a sprint to dive and tap Rush when it turns gold.</p>}
     <div className="instructions">{instructions.map(([key,action,explain])=>
       <div key={action}><kbd>{key}</kbd><div><b>{action}</b> {explain}</div></div>)}</div>
     <p className="shortcut">R &nbsp; Reset to last stop &nbsp; · &nbsp; B &nbsp; Skeleton &nbsp; · &nbsp; M &nbsp; Sound &nbsp; · &nbsp; Esc &nbsp; Pause</p>
@@ -79,13 +96,17 @@ function Guide() {
 function Settings(){
   const {profile:p}=useSession()
   return <>
+    <b>Movement</b>
+    <div className="options movement">{movementModes.map((name,i)=><button key={name} aria-pressed={movementMode(p)===i}
+      onClick={()=>configure({autoVault:i===1,assists:i===2})}>{name}</button>)}</div>
+    <p>{['Steer and tap Jump at each desk. Hit the gold zone for a faster vault.','Steer your own route. Sprint to vault automatically.','Hold forward to follow the route. Sprint to vault automatically.'][movementMode(p)]}</p>
     <div className="settings">
-      {([['sound','Game sound','Voices, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off to drag instead.'],['assists','Auto turn','Face the next stop when running straight'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
+      {([['sound','Game sound','Voices, footsteps and impacts'],['mouse','Mouse look','Capture the mouse on desktop. Turn off to drag instead.'],['ghost','Race a ghost','Offer opponents on return visits and show your ghost. Solo runs still record.'],['reduced','Reduce motion','Steadier camera and fewer effects']] as const).map(([k,a,b])=>
         <button role="switch" aria-checked={p[k]} key={k} onClick={()=>configure({[k]:!p[k]})}><span><b>{a}</b><small>{b}</small></span><i/></button>)}
     </div>
     <div className="wardrobe"><b>Andrew’s quarter zip</b>
       <select aria-label="Quarter zip color" value={p.knit} onChange={e=>configure({knit:Number(e.target.value)})}>
-        {KNITS.map(([name],i)=><option key={name} value={i} disabled={!outfitReady(p,i)}>{name}{!outfitReady(p,i)&&(i<6?' · Level '+(i+1):i===6?' · 1 stamp':' · 8 stamps')}</option>)}
+        {KNITS.map(([name],i)=><option key={name} value={i} disabled={!outfitReady(p,i)}>{name}{!outfitReady(p,i)&&(i<6?' · Level '+(i+1):' · '+['1 stamp','8 stamps','1 hat trick','8 hat tricks'][i-6])}</option>)}
       </select>
     </div>
     <b>Graphics</b>
@@ -107,7 +128,7 @@ function Shifts() {
   const {profile:p,selected}=useSession()
   const stars=p.records.reduce((sum,r)=>sum+r.stars,0)
   return <>
-    <div className="route-stats"><span>★ {stars} / {SHIFTS.length*3}</span><span>Overtime · {punches(p)} / {SHIFTS.length}</span></div>
+    <div className="route-stats"><span>★ {stars} / {SHIFTS.length*3}</span><span>Overtime · {punches(p)} / {SHIFTS.length}</span><span><Icon name="rush"/> Hat tricks · {p.hatTricks.length} / {SHIFTS.length}</span></div>
     <div className="routes">{SHIFT_ORDER.map((i,order)=>{
       const c=SHIFTS[i],r=p.records[i]
       return <div key={i} className="route">
@@ -115,6 +136,7 @@ function Shifts() {
           <span>0{order+1}</span><div><b>{order>=CAMPAIGN.length?'Bonus · ':''}{c.name}</b>
             <small>{c.brief}</small>
             <small className="challenge">★ {ASSIGNMENTS[i]}</small>
+            {p.hatTricks.includes(i)&&<small className="hat-won"><Icon name="rush" fill/> Hat trick</small>}
             {!!r.stars&&<small className="record">{'★'.repeat(r.stars)} · {r.best.toLocaleString()} pts{!!r.time&&' · '+timeText(r.time)}</small>}
           </div><Icon name={selected===i?'check':'arrow'}/>
         </button>
@@ -123,7 +145,7 @@ function Shifts() {
         </button>}
       </div>
     })}</div>
-    <p className="shift-tip">Finish a shift to race its Overtime clock. Earn a stamp on each route.</p>
+    <p className="shift-tip">Three different tricks in one Rush earn a hat trick when you finish. The first unlocks Ultraviolet. All eight unlock Flame.</p>
   </>
 }
 function PauseMenu(){
@@ -144,29 +166,46 @@ function PauseMenu(){
   </>
 }
 function Result(){
-  const {shift:r,profile,selected,saved,stats}=useSession()
+  const {shift:r,profile,selected,saved,stats,touch,opponent}=useSession()
   const won=r.outcome==='success'
   const to=nextShift(selected)
   const next=won&&to!==undefined
+  const ghost=stats.ghostTime
+  const margin=ghost?Math.round((r.elapsed-ghost)*100):0
+  const versus=opponent?<bdi>#{opponent.rank} {opponent.name}</bdi>:'your ghost'
+  const parMiss=r.elapsed-r.config.par
+  const retry=()=>start(selected,false,false,0,r.overtime)
   return <div className="result-body"><div>
     <div className="totals">
       <span><small>Score</small><b>{r.score.toLocaleString()}</b></span><span><small>Time</small><b>{timeText(r.elapsed)}</b></span>
       <span><small>Best chain</small><b>×{r.longest}</b></span>
     </div>
     {r.deckRoll&&<div className="deck-win">✓ Library roll +{DECK_BONUS} pts</div>}
+    {won&&<div className="recap">
+      {!!ghost&&<b><Icon name="ghost"/> {margin===0?'Tied with ':margin<0?'Beat ':'Behind '}{versus}{margin!==0&&' by '+(Math.abs(margin)/100).toFixed(2)+'s'}</b>}
+      {parMiss>0&&<span>{Math.ceil(parMiss*10)/10}s over par</span>}
+      {!!r.perfectVaults&&<span>{r.perfectVaults} perfect vault{r.perfectVaults===1?'':'s'}</span>}
+      <span><Icon name="rush"/> {r.rush.best>=3?'Hat trick!':r.rush.uses?r.rush.best+' / 3 different tricks in one Rush':r.rush.ready?'Rush left unused':'Link 3 tricks to charge Rush'}</span>
+    </div>}
+    {r.slowLeg&&<div className="slow-leg">
+      <b>Biggest time loss</b> Stop {r.slowLeg.stop+1} · {r.goalAt(r.slowLeg.stop).room}
+      <strong>+{r.slowLeg.seconds.toFixed(2)}s vs best</strong>
+    </div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
     <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}{r.slideJumps>0&&<>Slide jump ×{r.slideJumps} · +{r.slideJumps*180} pts<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus {r.newBest&&' · New high score!'}<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
       {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
+      {r.firstHatTrick&&<><br/>Hat trick {profile.hatTricks.length} / {SHIFTS.length} · Includes 250 bonus XP{profile.hatTricks.length===1?' · Ultraviolet unlocked!':profile.hatTricks.length===SHIFTS.length?' · Flame unlocked!':''}</>}
       {!saved&&' · Progress only saved for this session'}</>:r.stop+' of '+r.config.route.length+' stops. '+(r.overtime?'Each memo adds one second.':'Try the desks to cut your time.')}</p>
     </div><div>
-    <button className="primary wide" data-default-action onClick={()=>next?start(to):start(selected,false,false,0,r.overtime)}>
+    <button className="primary wide" data-default-action onClick={()=>next?start(to):retry()}>
       {next?(to===1||to===2?'Bonus · ':'Next shift · ')+SHIFTS[to].name:'Try again'} <Icon name="arrow"/>
     </button>
     <div className="pause-actions">
+      <button onClick={()=>showRaces(selected,r.overtime)}><Icon name="ghost"/>Race a ghost</button>
       {won&&<button className="post-score" onClick={()=>patch({panel:'scores'})}><Icon name="star"/> Post score</button>}
       <button onClick={()=>{request('replay');patch({phase:'replay',slow:false})}} disabled={stats.duration===0}><Icon name="replay"/>Watch replay</button>
-      {next&&<button onClick={()=>start(selected,false,false,0,r.overtime)}><Icon name="reset"/>Retry</button>}
+      {next&&<button className="retry" onClick={retry}><Icon name="reset"/>Retry {!touch&&<kbd>R</kbd>}</button>}
       {won&&!r.overtime&&<button onClick={()=>start(selected,false,false,0,true)} title="Every memo adds one second"><Icon name="clock"/> Overtime · {OVERTIME[selected]}s</button>}
       {r.overtime&&<button onClick={()=>start(selected)}><Icon name="play"/>Regular shift</button>}
       <button onClick={home}><Icon name="back"/>Menu</button>
@@ -184,13 +223,13 @@ function Paper(){
     el.querySelector<HTMLButtonElement>('[data-default-action]')?.focus({preventScroll:true})
     return ()=>el.close()
   },[])
-  const title=panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
+  const title=panel==='ghosts'?'Race a ghost':panel==='scores'?'High scores':panel==='guide'?'How to play':panel==='settings'?'Settings':panel==='lift'?'Explore building':panel==='shifts'?'Choose shift':
     phase==='paused'?'On break':shift.outcome==='success'?shift.finale?'Clusters rebalanced':shift.cytek?'Report delivered':shift.robot?'Robot offline':'Shift complete':'Time’s up'
   return <dialog ref={ref} id="paper" className={panel==='shifts'||panel==='lift'?'picker':phase==='result'&&!panel?'result':''} onCancel={e=>e.preventDefault()} aria-label={title}>
     <div className="paper-top"><small>{panel?'Xceltek  /  Staff handbook':lab?'Movement lab':shift.roam?'Free roam':shift.config.name}</small>
       <Circle icon="close" label="Close" click={escapeMenu}/></div>
     <h2>{title}</h2>
-    {panel==='scores'?<Leaderboard shift={phase==='result'?shift:selected} onBack={escapeMenu}/>:panel==='guide'?<Guide/>:panel==='settings'?<Settings/>:panel==='lift'?<Lift/>:panel==='shifts'?<Shifts/>:phase==='paused'?<PauseMenu/>:<Result/>}
+    {panel==='ghosts'?<RacePicker/>:panel==='scores'?<Leaderboard shift={phase==='result'?shift:selected} onBack={escapeMenu}/>:panel==='guide'?<Guide/>:panel==='settings'?<Settings/>:panel==='lift'?<Lift/>:panel==='shifts'?<Shifts/>:phase==='paused'?<PauseMenu/>:<Result/>}
   </dialog>
 }
 export default function App(){

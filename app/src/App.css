@@ -1,4 +1,5 @@
 @import './Hud.css';
+@import './Rush.css';
 .art,.title-screen,.loading,.failure{position:absolute;inset:0}
 .art{background:#13213b url('/desk-vault.webp') 68% 50%/cover no-repeat}
 .art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#071632ed 0%,#0b1a35c4 18%,#0e1c3759 39%,transparent 63%),linear-gradient(0deg,#10193487,transparent 23%)}
@@ -13,7 +14,18 @@ h1{letter-spacing:-.018em;line-height:1.01;text-transform:uppercase;font-size:in
 h1 span,h1 em{display:block}
 h1 em{color:var(--gold);font-style:normal;font-size:1.817em;letter-spacing:-.022em}
 .wordmark svg{width:107%;height:.33em;margin:-.14em 0 0 -3%;color:#ff6936;display:block}
-.menu-gap{height:2.1em}
+.menu-gap{height:1.58em}
+.shift-strip,.shift-strip span{display:flex;align-items:center;gap:.84em}
+.shift-strip{font-size:.84em;font-weight:800;margin-bottom:1.05em;text-shadow:0 1px 4px #0c1e33}
+.shift-strip button{text-shadow:inherit}
+.shift-strip button:hover{color:var(--gold)}
+.shift-strip span{gap:.26em}
+.shift-strip span:nth-child(2){border-left:1px solid #fff6;padding-left:.84em;gap:.17em;color:var(--gold)}
+.shift-strip .icon{width:1em;height:1em}
+.level progress{appearance:none;display:block;width:100%;height:.24em;border-radius:.12em;overflow:hidden;margin-top:.36em;border:none;background:#ffffff35}
+.level progress::-webkit-progress-bar{background:transparent}
+.level progress::-webkit-progress-value{background:var(--gold)}
+.level progress::-moz-progress-bar{background:var(--gold)}
 .start-row,.sub-menu{display:flex;align-items:center}
 .primary{background:var(--gold);color:#182238;font:800 1.09em/1 Barlow,sans-serif;letter-spacing:.02em;text-transform:uppercase;box-shadow:0 .18em 0 #cd7a24,0 .42em .9em #03102645;border-radius:.38em;min-height:3em;padding:.8em 1.15em;transition:filter .15s,transform .15s}
 .primary:hover{background:#ffdc62;transform:translateY(-2px)}
@@ -59,6 +71,37 @@ dialog p{font-size:.92em;line-height:1.43;margin:.7em 0}
 .options,.pause-actions{display:flex;gap:.33em;margin:.58em 0}
 .options button,.pause-actions button{border:1px solid #15274436;border-radius:.38em;padding:.68em .4em;flex:1;font-size:.93em}
 .options button[aria-pressed=true]{color:white;background:var(--ink)}
+.movement button:last-child{flex-grow:1.5}
+.settings i{flex-shrink:0}
+.recap{display:flex;gap:.46em 1.1em;flex-wrap:wrap;font-size:.87em;color:#285965;font-weight:700;margin:.73em 0}
+.recap b{flex-basis:100%;font-weight:800}
+.route-stats{flex-wrap:wrap;row-gap:.36em}
+.shift-card small.hat-won{font-weight:800;color:#187362}
+.result .stamps{margin:.68em 0}
+.slow-leg{border-left:.2em solid #e06a2a;padding:.3em .6em;background:#ffebc9;color:#563910;font-size:.87em}
+.slow-leg b{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:.78em;margin-bottom:.13em}
+.slow-leg strong{display:inline-block;margin-left:.28em}
+.result .retry{background:#cef0ee;color:#134748;border-color:#559e96}
+.result .retry:hover{background:#9eefde}
+#paper.result .totals{color:var(--paper);background:linear-gradient(113deg,#142641 70%,#19304e);border:0;border-left:.3em solid #ffc838;border-radius:.32em;padding:.69em .95em}
+.result .totals small{color:#b6ddd8}
+.result .totals b{font-size:1.83em;line-height:1.25;margin-top:.06em}
+.result .totals span:first-child b{color:var(--gold)}
+@media(min-width:930px) and (min-height:541px){
+  #paper.result{width:min(92vw,860px);font-size:clamp(15px,1.24vw,18px)}
+  .result-body{display:grid;grid-template-columns:1.5fr 1fr;gap:1.4em}
+  .result-body .summary{margin:0}
+  .result-body .primary{margin-top:0;font-size:.92em}
+  .result-body .pause-actions button{flex-basis:100%;min-height:2.96em}
+  .result .retry{order:-1}
+}
+@media(max-width:580px){.shift-strip{flex-wrap:wrap;gap:.45em .65em}.shift-strip .race-link+span{display:none}}
+@media(max-height:770px) and (min-width:760px){
+  #paper:has(.settings){font-size:clamp(14px,2.02vh,16px);padding:1.35em 1.75em}
+  #paper .wardrobe{margin:.65em 0}
+  .settings button{min-height:3.55em}
+  .settings{margin-bottom:.5em}
+}
 .pause-actions{flex-wrap:wrap;margin-bottom:0;gap:.48em}
 .pause-actions button{flex:1 0 32%;font-size:.89em}
 .pause-actions button:hover,.shift-card:hover:not(:disabled){background:#ffecac}

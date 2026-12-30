@@ -18,7 +18,11 @@ npm run preview -- --host 127.0.0.1 --port 4177 --strictPort
 
 Open [the local build](http://127.0.0.1:4177/cybersecurity-parkour/) in a browser with WebGL 2 and hardware acceleration. For development, `npm run dev` serves the source at the path printed by Vite.
 
-Choose **Start shift** or press **Enter**. The timer starts when you move. The sticky note shows your next stop. Follow the yellow arrow into the floor ring. You can also walk right up to the marked equipment. Keep holding forward through the automatic turns, steer to take over, or turn off **Auto turn** in Settings. **Sam’s robot** jumps straight into the executive demo.
+Choose **Start shift** or press **Enter**. The clock starts when you move. Follow the sticky note and yellow marker. A bent arrow previews the next turn and counts down the distance. Turn when the arrow moves to the side. A U-turn means the route is behind you. Step into the ring or walk up to the marked equipment. During a pickup, press **G** or tap the turn arrow to leave facing the next stop.
+
+**Manual** is the default. Sprint toward the striped desks and tap **Space** once per vault. Hit the gold part of the gauge for a faster hand plant. The gold carpet bands mark this timing on the way to the printer. If you get stuck against a desk, hold **Space** to climb over it. The side aisles are open too.
+
+**Settings → Movement** also offers **Auto vault** for manual steering with automatic vaults and **Auto turn + vault** for the old assisted run. Old saves start in Manual because the previous version saved automatic turning even when you never selected it. Your progress and other settings carry over.
 
 **Explore building** has eleven starting points. Take the elevator or use **Change floor** to move between the office, executive suite, roof, server room and Cytek. The sticky note counts the lost memos across every floor. Changing floors preserves the collection. Returning to the title starts a new hunt. Try **Water break** to deliver the orange bottle for 500 points, or step straight into Andrew’s or Fadi’s office.
 
@@ -31,22 +35,36 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | Control | Action |
 | --- | --- |
 | WASD or arrows | Walk and steer |
-| Shift | Sprint. Approach a low desk with enough speed to vault automatically. |
-| Space | Jump. Hold for height and to catch a reachable ledge on the way up or down. |
+| Shift | Sprint. Tap Space on approach to vault a low desk. |
+| Space | Jump. Hold for height or to catch a reachable ledge on the way up or down. |
+| X | Spend a charged Rush for 30% more sprint speed. |
 | Space beside a wall | Sprint along the wall and jump to run along it. Tap again to kick away. |
 | Space during a slide | Jump as you leave a bench to carry your speed and earn 180 extra points. |
+| Z | Roll forward from a standstill or walk. Sprint into a dive roll on open ground. Tap Jump as you come up to jump or vault. |
 | C or Ctrl | Slide while moving. Hold on landing from a long fall to roll. |
 | Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. Turn off Mouse look to drag instead. A and D move sideways without turning the camera. |
 | E near an elevator | Choose a destination in free roam. You can also pause and select **Change floor**. |
 | G | Face the current objective |
 | F | Yell “CYBERSECURITY!” between stunts |
 | V | Signature yell. Finish the current stunt, then face the camera and raise one index finger. |
-| R | Return to the last stop and lose the combo |
+| R | Return to the last stop and lose the combo and Rush. At results, retry the shift. |
 | Esc or P | Pause |
 | M | Toggle sound |
 | B | Show the skeleton and collision inspector |
 
-On a touchscreen, drag the left stick to move and push it to the edge to sprint. Swipe the scene to aim. The right buttons handle jumping, sliding, yelling and turning toward the target.
+On a touchscreen, drag the left stick to move and push it to the edge to sprint. Swipe to turn. Tap Jump for each vault. Tap Roll at low speed for a short roll or at a sprint for a dive. Tap the gold Rush button when you want the burst. The other buttons handle sliding, yelling and facing the target.
+
+## Rush and ghost races
+
+Link three scoring tricks within 3¼ seconds of one another to charge **Rush**. At least one must be something other than a jump. Save it for a straightaway or spend it immediately. A stumble or reset loses the charge. Rush lasts three seconds and each different trick you score during it adds 0.8 seconds once. Coffee and Rush use the better speed bonus while they overlap.
+
+Try banking Rush through the first left turn. Trigger it as you approach the first cart after the build sheet. Vault the cart, slide under the standing bench and jump as you come out. Three different tricks in one burst earn a **hat trick** if you finish. The first one on each shift pays 250 XP. Earn one to unlock the Ultraviolet quarter zip and all eight for Flame.
+
+Every completed shift records Andrew’s movements, including solo runs. Your browser keeps your fastest run for each shift with separate recordings for regular play and Overtime. Choose **Race a ghost** on the title or results screen to run solo, chase **My best**, or pick someone in the overall top five. The picker opens automatically when starting from the menu with a personal ghost available. Turn off **Race a ghost** in Settings to skip this prompt and hide the ghost. Recording stays on.
+
+The cyan runner fades up close, pauses with the clock and never blocks you. The finish screen shows who won and by how much. Press **R** at results to retry with the same choice. Choosing **My best** uses your latest personal best on each retry.
+
+The results show your biggest time loss on a single leg compared with your previous fastest complete run. This comparison uses the same personal splits as the checkpoint display, including runs from either clock mode.
 
 ## Campaign
 
@@ -94,16 +112,17 @@ Vite builds a static site in `app/dist` with the base path `/cybersecurity-parko
 
 ## Online high scores
 
-Select **Post score** after a successful shift and enter your full name (up to 64 characters). A single completed shift qualifies. The overall top ten sums each player’s best posted points per shift. Equal totals favor less total time and then the earlier submission. A retry replaces the previous run if it scores higher or ties in less time.
+Select **Post score** after a successful shift and enter a display name or alias (up to 64 characters). A single completed shift qualifies. The overall top ten sums each player’s best posted points per shift. Equal totals favor less total time and then the earlier submission. A retry replaces the previous run if it scores higher or ties in less time.
 
-The published game submits the public name, random browser ID, shift and scoring events. A Cloudflare Worker checks checkpoint order and travel times and computes the score. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
+The published game submits the public name, random browser ID, shift, clock mode, scoring events and movement recording. Posting always includes the recording. Unposted runs stay on the device. A Cloudflare Worker checks checkpoint order and travel times and computes the score. These checks discourage casual score editing without simulating every frame. D1 stores a hash of the ID, name, season, shift, score, time and posting time. It also keeps the highest-scoring posted recording per player, shift and mode, breaking ties by time. Only the current overall top five have public ghosts. A player with an older score can add a ghost by posting a new finish, even if the new score is lower. The browser ID identifies the player, so posting a new name updates the same entry. Clearing browser data resets local progress and identity and leaves the public results in place. Local previews use a separate, device-only leaderboard grouped by name.
 
 The Worker is deployed separately from Pages. For local testing, install dependencies in both app and scores, then run these commands from scores.
 
 ~~~sh
 npm run check
 npx wrangler d1 execute cybersecurity-parkour-scores --local --file schema.sql
+npx wrangler d1 execute cybersecurity-parkour-scores --local --file ghosts.sql
 npm run dev -- --local --port 8792
 ~~~
 
-Run **node test-local.mjs** from a second terminal in scores. For a release, apply `scores/schema.sql` first, deploy the matching Worker from this repository, then update Pages. The migration imports previous points records once per player and shift, leaving the old table intact. Reapplying it after the switch picks up any remaining improvements from the old Worker. Keep Cloudflare credentials outside GitHub and the game bundle.
+Run **node test-local.mjs** from a second terminal in scores. On a fresh D1 database, apply `scores/schema.sql` followed by `scores/ghosts.sql`. For an existing deployment with the rankings view, apply only `scores/ghosts.sql` to add the recordings table. Deploy the matching Worker, then update Pages. Tabs running a build from before recording support need a reload and a new run to post a score. Keep Cloudflare credentials outside GitHub and the game bundle.

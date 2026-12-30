@@ -266,12 +266,12 @@ export function noticeboard(s: SetBuilder, art: Art, width: number) {
 function entry(s: SetBuilder, width: number, title: string, art: Art) {
   const copy = title==='COPY ROOM'
   const bottom = copy ? 3.34 : 3.705
-  s.block(0,(CEILING+bottom)/2,0,width,CEILING-bottom,.14,wall,'trim')
+  s.block(0,(CEILING+bottom)/2,0,width,CEILING-bottom,.14,copy?'#163948':wall,'trim')
   s.block(0,bottom,0,width,.056,.19,metal,'trim')
   for (const side of [-1,1]) {
-    const casing = copy ? '#735336' : metal
+    const casing = copy ? '#b45b33' : metal
     s.block(side*(width/2-.018),bottom/2,0,.087,bottom,.185,casing,'trim')
-    s.block(side*(width/2-.018),bottom/2,.104,.04,bottom,.022,copy ? '#9e7450' : '#797570','trim')
+    s.block(side*(width/2-.018),bottom/2,.104,.04,bottom,.022,copy ? '#ffc669' : '#797570',copy?'light':'trim')
     if (copy) {
       const door = s.at(side*1.68,0,-.792,-side*half+.054*side)
       door.bevel(0,1.65,0,1.56,3.3,.088,.008,'#b78052','oak')
@@ -281,7 +281,8 @@ function entry(s: SetBuilder, width: number, title: string, art: Art) {
       door.block(-side*.56,1.078,.153,.185,.032,.041,'#dddcd6','trim')
     }
   }
-  sign(s.at(0,(CEILING+bottom)*.5,.084),art,title,1.46)
+  if(copy)s.block(0,bottom+.028,.104,width,.051,.022,'#ffc669','light')
+  else sign(s.at(0,(CEILING+bottom)*.5,.084),art,title,1.46)
 }
 
 export function clock(m: SetBuilder) {
@@ -378,7 +379,16 @@ export function architecture(group: Group, art: Art) {
   entry(s.at(16.5,0,3,Math.PI),5.8,'CONFERENCE',art)
   entry(s.at(11,0,12.5,half),6,'FRONT OFFICE',art)
   sign(s.at(16.5,3.04,-13.48),art,'BREAK ROOM')
-  noticeboard(s.at(2.48,1.62,-13.54),art,2.26)
+  // Continue the mural around the printer. Both exits remain neutral so
+  // this landmark works in either direction on the two bonus shifts.
+  const press=s.at(0,0,-13.595)
+  press.plane(0,2.135,0,2.28,4.07,'#1d5260','trim')
+  for(const side of [-1,1]){
+    for(const [i,tint] of ['#e8583b','#ffbb57','#fff5d8','#66cabe'].entries()){
+      press.plane(side*(1.22+i*.16),2.135,.002,.16,4.07,tint,'trim')
+    }
+  }
+  noticeboard(s.at(3.24,1.62,-13.54),art,2.26)
   noticeboard(s.at(10.91,1.87,-6.11,Math.PI),art,1.95)
   for(const [x,y,z,direction] of [[12.738,1.816,-6.118,-1],[9.942,1.754,17.878,1]]) {
     const guide=s.at(x,y,z,Math.PI)
@@ -391,10 +401,12 @@ export function architecture(group: Group, art: Art) {
   frontElevator.block(0,3.301,.036,1.824,.481,.038,'#beb7ad','trim')
   frontElevator.label(0,3.301,.057,1.774,.444,art.signs.lift)
   sign(s.at(-7.09,2.17,-5.891),art,'SUPPORT')
+  s.print(-3.50,2.14,-5.913,3.5,4.08,art.map.paperPlane)
+  s.print(4.175,2.14,-5.913,4.85,4.08,art.map.press)
   clock(s.at(3.19,2.29,-5.877))
   clock(s.at(14.3,2.53,-13.48))
-  poster(s.at(-3.45,1.91,-5.9),art,0)
-  poster(s.at(4.8,1.86,-5.9),art,1)
+  poster(s.at(-3.45,1.91,-6.1,Math.PI),art,0)
+  poster(s.at(4.8,1.86,-6.1,Math.PI),art,1)
   poster(s.at(11.85,1.83,-13.49),art,2)
   poster(s.at(8.7,1.83,-6.11,Math.PI),art,3)
   landscape(s.at(15.763,2.38,17.888,Math.PI),art)

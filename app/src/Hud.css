@@ -72,6 +72,9 @@
 .touch-actions{right:5vw;display:grid;grid-template-columns:auto auto;align-items:end;gap:.4em}
 .touch-actions button{border:1px solid #fff7;width:clamp(44px,8vmin,68px);font-size:.91em;touch-action:none;gap:0}
 .touch-actions button:nth-child(n+3){width:clamp(55px,11vmin,85px);background:#ffcf35f0;color:var(--ink);padding:.5em}
+.touch-actions button.roll-btn{position:absolute;right:101%;bottom:54%;background:#91eee1;color:#10233e;width:clamp(46px,9vmin,74px);padding:.25em}
+.keys .roll-tip{white-space:nowrap}
+@media(max-width:980px){.keys .roll-tip{display:none}}
 @media(max-width:1090px){.coach{max-width:37vw}.coach~.caption{bottom:18%}}
 @media(pointer:coarse),(max-width:580px){
   .coach,.keys{top:calc(var(--edge) + 7.6em);bottom:auto;left:var(--edge);font-size:.83em;max-width:40vw;transform:none;flex-direction:column;gap:.3em;white-space:normal}

@@ -1,7 +1,7 @@
 import type { Box } from '../game/types'
 import type { SetBuilder } from './geometry'
 import type { Art } from './finishes'
-import { mug, pencils, phone, plant, stack, worktop } from './furniture'
+import { mug, pencils, phone, plant, stack, vaultMat, worktop } from './furniture'
 
 const half=Math.PI/2
 const brass='#b29565', walnut='#906244', teal='#496661', linen='#e7ddca'
@@ -38,6 +38,7 @@ export function reception(m:SetBuilder,b:Box,art:Art) {
   s.block(0,.477,d/2-.026,1.593,.486,.039,brass)
   s.label(0,.477,d/2-.004,1.542,.433,art.signs.welcome)
   const top=s.at(0,h,0)
+  vaultMat(top,d)
   plant(top.at(-1.548,0,-.151))
   phone(top.at(-1.214,0,-.16,-.304))
   pencils(top.at(-1.535,0,.101))

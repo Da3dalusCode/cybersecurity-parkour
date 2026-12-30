@@ -1,7 +1,7 @@
 import type { Box } from '../game/types'
 import type { SetBuilder } from './geometry'
 import type { Art } from './finishes'
-import { keyboard, monitor, mug, stack, worktop } from './furniture'
+import { keyboard, monitor, mug, stack, vaultMat, worktop } from './furniture'
 import { directory } from './wingShell'
 
 const half=Math.PI/2
@@ -82,6 +82,7 @@ export function seminarDesk(s:SetBuilder,b:Box,art:Art) {
   }
   const top=s.at(0,h,0)
   if(inAisle){
+    vaultMat(top,d)
     stack(top.at(-1.048,0,.077,.11),art,.046)
     notebook(top.at(1.032,0,-.171,.167),art,false)
   } else {

@@ -4,10 +4,10 @@ import type {UV} from './geometry'
 import {FRONT_BOXES} from './frontLayout'
 
 export const STUDIO_ROOMS=[
-  {z:-11.6, name:'Build room',     accent:'#eda84b', carpet:'#837973'},
-  {z:-4.5,  name:'Equipment',      accent:'#78b5d9', carpet:'#65737e'},
-  {z:2.3,   name:'Client review',  accent:'#65c69c', carpet:'#698079'},
-  {z:13.5,  name:'Auditorium',     accent:'#f37d52', carpet:'#6f6266'},
+  {z:-11.6, name:'Build room',     accent:'#eda84b', carpet:'#64544d'},
+  {z:-4.5,  name:'Equipment',      accent:'#78b5d9', carpet:'#394f66'},
+  {z:2.3,   name:'Client review',  accent:'#65c69c', carpet:'#366560'},
+  {z:13.5,  name:'Auditorium',     accent:'#f37d52', carpet:'#623849'},
 ]
 
 function canvas(w:number,h:number){
@@ -116,7 +116,7 @@ export function studioCarpet(art:Art){
     }
     for(let x=-60;x<=-13;x+=6){
       const pool=c.createRadialGradient(x,z,.3,x,z,3.35)
-      pool.addColorStop(0,'#fff4cc44')
+      pool.addColorStop(0,'#fff4cc5a')
       pool.addColorStop(1,'#ffefca00')
       c.fillStyle=pool
       c.fillRect(x-3.35,z-3.35,6.7,6.7)

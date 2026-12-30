@@ -1,0 +1,17 @@
+#pin .turn-sign,#pin[data-when] .icon,#pin .reverse,#pin[data-turn=back] .bend{display:none}
+#pin[data-when] .turn-sign,#pin[data-turn=back] .reverse{display:block}
+#pin[data-when]{transform:translate(-50%,-50%);gap:.16em}
+.turn-sign{width:4.25em;fill:var(--gold);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;filter:drop-shadow(0 .16em 0 #111a2c)}
+[data-turn=left] .turn-sign{transform:scaleX(-1)}
+.turn-sign .shine{fill:none;stroke:#fff4b5;stroke-width:3.5;stroke-linecap:round}
+.hud .cut button.exit-turn{left:var(--edge);right:auto;min-height:46px;background:var(--ink);border:2px solid var(--gold);color:var(--gold);text-transform:uppercase;font-weight:800}
+.exit-turn .turn-sign{width:2.2em}
+.exit-turn:not([data-turn=back]) .reverse,.exit-turn[data-turn=back] .bend{display:none}
+#pin[data-when] span{background:var(--ink);color:#fff9e4;font-weight:800;padding:0 .55em;letter-spacing:.03em}
+#pin[data-when=ahead] span:before{content:'IN ';color:var(--gold)}
+#pin[data-when=now] span{display:none}
+#pin[data-when=now]:after{content:attr(data-turn);color:var(--ink);background:var(--gold);font-size:.88em;font-weight:800;letter-spacing:.055em;text-transform:uppercase;padding:.14em .6em;border:2px solid var(--ink);border-radius:.32em}
+#pin[data-when=now][data-turn=back]:after{content:'Turn back'}
+#pin[data-when]:not([data-still]) .turn-sign{animation:turn-in .16s ease-out}
+@keyframes turn-in{from{scale:.78}to{scale:1}}
+@media(max-height:490px),(max-width:580px){#pin .turn-sign{width:3.5em}}

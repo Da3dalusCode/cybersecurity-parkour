@@ -114,9 +114,11 @@ function frontWall(s:SetBuilder,art:Art){
 
 function studioBackdrops(s:SetBuilder,art:Art){
   const north=s.at(-37,0,-13.67)
-  north.block(0,2.125,0,56,4.25,.14,'#d7cbbc','trim')
+  north.block(0,2.125,0,56,4.25,.14,'#29505a','trim')
   north.block(0,.063,.078,56,.126,.044,'#5b5144','trim')
-  north.block(0,3.694,.078,56,.118,.033,'#cd864d','trim')
+  for(const [i,tint] of ['#66cabe','#fff5d8','#ffbb57','#e8583b'].entries()){
+    north.plane(0,3.83-i*.178,.076,56,.178,tint,'trim')
+  }
   for(const x of [-18,-4.4,6.8,14.14]){
     const wall=north.at(x,2.064,.105)
     if(x<0)whiteboard(wall,art)
