@@ -194,12 +194,16 @@ export function furnish(room:Group,art:Art,d:Department){
     dockSigns(s,art)
   }
   const machines:Group[]=[]
-  // Each third has its own bounds. The renderer can drop the equipment
-  // behind the camera without one mesh per shelf, casing or bulb.
-  const zones=Array.from({length:3},()=>new SetBuilder())
+  // The warehouse spans multiple aisles. Separate their heavy geometry so
+  // a view down one aisle doesn't draw every rack across the entire floor.
+  // Pool labels and light strips to avoid a draw call per shelf.
+  const columns=d===studio?4:1
+  const zones=Array.from({length:3*columns},()=>d===studio?s.part({shareDetails:true}):new SetBuilder())
   for(const box of d.boxes){
     const {x,z,w,h,d:depth,label}=box,base=box.y-h*.5
-    const a=zones[Math.min(2,Math.max(0,Math.floor((z-d.z0)*3/(d.z1-d.z0))))].at(x,base,z)
+    const row=Math.min(2,Math.max(0,Math.floor((z-d.z0)*3/(d.z1-d.z0))))
+    const col=Math.min(columns-1,Math.max(0,Math.floor((x-d.x0)*columns/(d.x1-d.x0))))
+    const a=zones[row*columns+col].at(x,base,z)
     if(label?.startsWith('terminal')){
       const i=Number(label.slice(8)),task=d.tasks[i]
       const [tx,,tz]=task.point

@@ -278,7 +278,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     return true
   }
 
-  function traverse(m: Traverse, dt: number) {
+  function traverse(m: Traverse, input: Input, dt: number) {
     const t = Math.min(1, m.elapsed / m.duration)
     sampleTraversal(m, t, scratch)
     v.subVectors(scratch, p).multiplyScalar(1 / dt)
@@ -293,6 +293,17 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       airborne = 0
       landing = .12
       emit({ type: 'land', strength: m.kind === 'vault' ? .4 : .1 })
+      // A fresh tap on the downswing belongs to the next desk if it's
+      // already in range at foot plant. Before the cue it can't earn gold.
+      // With open ground ahead the same buffer still fires a normal jump.
+      if (m.kind === 'vault' && jumpBuffer > 0) {
+        armed = approach(input)
+        if (armed) {
+          perfect = false
+          jumpBuffer = 0
+          frame.vaultDistance = undefined
+        }
+      }
     }
   }
 
@@ -653,7 +664,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     rollCooldown -= dt
     if (move) move.elapsed += dt
     if (move?.kind === 'vault' || move?.kind === 'climb') {
-      traverse(move, dt)
+      traverse(move, input, dt)
     } else {
       steer(input, dt)
       integrate(input, dt)

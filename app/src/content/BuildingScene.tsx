@@ -3,7 +3,7 @@ import {useFrame} from '@react-three/fiber'
 import {Color,DirectionalLight,Fog,Group,Mesh,PerspectiveCamera,SkinnedMesh,Texture,type Material} from 'three'
 import {createRobot} from '../character/robot'
 import type {Engine} from '../game/engine'
-import {state} from '../game/session'
+import {insertScene,state} from '../game/session'
 import {createGround,lighting} from './Office'
 import {createFinishes} from './finishes'
 import {lightInterior} from './lighting'
@@ -149,6 +149,7 @@ export default function BuildingScene({game}:{game:Engine}){
   const building=useMemo(makeBuilding,[])
   useEffect(()=>()=>building.dispose(),[building])
   useFrame(({camera,scene})=>{
+    if(insertScene(state()))return
     building.tick(game,camera as PerspectiveCamera)
     scene.background=building.sky
     scene.fog=building.air

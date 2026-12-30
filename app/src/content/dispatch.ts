@@ -10,12 +10,13 @@ const straps=['#ddbf96','#cfa16e','#ae8253','#d9b682']
 function carton(m:SetBuilder,art:Art,w:number,h:number,d:number,id:number) {
   const colour=cartons[id%5], tape=straps[(id+1)%4]
   m.block(0,h*.5,0,w,h-.006,d,colour)
-  m.block(0,h-.004,0,.004,.005,d,'#715438')
-  m.block(0,h-.002,0,.069,.006,d+.004,tape)
+  // Flush tape and stickers have only one exposed face. Keep the cartons
+  // solid for silhouettes and shadows, including when seen from the bridge.
+  m.at(0,h-.001,0,0,-half).plane(0,0,0,.069,d,tape,'body')
   for(const side of [-1,1]){
     const face=m.at(0,0,side*d/2,side>0?0:Math.PI)
-    face.block(0,h*.852,.003,.07,h*.289,.006,tape)
-    face.block(0,h*.076,.003,.07,h*.146,.006,tape)
+    face.plane(0,h*.852,.0015,.07,h*.289,tape,'body')
+    face.plane(0,h*.076,.0015,.07,h*.146,tape,'body')
     const size=Math.min(h*.58,w*.336,.169)
     face.label(-w*.242,h*.545,.002,size,size,art.signs.barcode)
     if(id%3===0)face.label(w*.236,h*.516,.002,size*.877,size*.877,art.signs.up)
@@ -44,7 +45,7 @@ function crate(m:SetBuilder,art:Art,w:number,h:number,d:number,id:number) {
   m.block(0,h-.039,0,w,.078,d,'#394753')
   for(const side of [-1,1]){
     const face=m.at(0,0,side*d*.5,side>0?0:Math.PI)
-    face.block(0,h*.71,-.009,.247,.051,.016,'#222e36')
+    face.plane(0,h*.71,-.004,.247,.051,'#222e36','body')
     face.label(0,h*.333,-.009,.228,.056,art.signs.SUPPLIES)
     for(const dx of [-.39,-.337,.337,.39]){
       face.block(w*dx,h*.48,-.009,.021,h-.139,.019,'#839091')
@@ -74,8 +75,8 @@ export function freightRack(s:SetBuilder,b:Box,art:Art) {
     for(const dz of [-1,1]){
       const face=tray.at(0,0,dz*(d*.5-.097),dz<0?Math.PI:0)
       face.block(0,0,0,w-.137,.092,.083,'#bd6534')
-      face.block(0,.036,.043,w-.158,.009,.004,'#e8a260')
-      for(const x of [-.339,.199,.353])face.block(x*w,0,.044,.158,.047,.006,'#dadcd2')
+      face.plane(0,.036,.045,w-.158,.009,'#e8a260','body')
+      for(const x of [-.339,.199,.353])face.plane(x*w,0,.047,.158,.047,'#dadcd2','body')
     }
     if(j===3)break
     for(let k=0;k<8;k++){

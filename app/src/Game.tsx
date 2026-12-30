@@ -13,7 +13,7 @@ import {createRushView,updateVaultCue} from './game/rushView'
 import {floorAt} from './content/building'
 import {prepareFloor} from './game/prepare'
 import {createLens} from './game/lens'
-import {careSeconds,state,patch,useSession} from './game/session'
+import {careSeconds,insertScene,state,patch,useSession} from './game/session'
 
 function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   const gl=useThree(s=>s.gl)
@@ -57,8 +57,9 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     }
   },[gl,game,props,debug,ghost,rush,lens])
   useFrame(({scene,camera})=>{
-    const {phase,profile,shift}=state()
-    if(shift.casino&&(phase==='running'||phase==='paused')){
+    const session=state(),insert=insertScene(session)
+    const {profile,shift}=session
+    if(insert==='casino'&&shift.casino){
       const shot=casino.current??=createCasino()
       const {elapsed,spin,pocket,result}=shift.casino
       shot.camera.aspect=size.width/size.height
@@ -66,7 +67,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
       lens.draw(shot.scene,shot.camera,quality==='low'?0:1,metrics.current.scale)
       return
     }
-    if(profile.foot===2&&shift.treatment&&(phase==='running'||phase==='paused')){
+    if(insert==='surgery'){
       const shot=surgery.current??=createSurgery(game.avatar)
       shot.pose(careSeconds(profile.foot)-shift.treatment/60,size.width/size.height,profile.reduced)
       lens.draw(shot.scene,shot.camera,quality==='low'?0:1,metrics.current.scale)
@@ -91,13 +92,17 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     const cam=camera as PerspectiveCamera, replay=s.phase==='replay'
     const wasInteracting=!!game.shift.interaction
     game.render(cam,dt)
-    ghost.update(game,cam,s.profile.ghost&&s.phase==='running',s.profile.reduced)
-    updateVaultCue(game.frame.vaultDistance)
-    const amount=rush.update(game,s.phase==='running'&&!s.profile.reduced)
-    wind.current=amount?wind.current+(amount-wind.current)*(1-Math.exp(-dt*14)):0
-    debug.group.visible=s.debug&&!replay
-    if(debug.group.visible)debug.update(game.motion.targets)
-    props.update(game,cam,s.debug,replay,s.profile.reduced)
+    // The simulation and HUD clock still drive captions and the countdown.
+    // Refresh the hidden runner, guides and effects on the first frame back.
+    if(!insertScene(state())){
+      ghost.update(game,cam,s.profile.ghost&&s.phase==='running',s.profile.reduced)
+      updateVaultCue(game.frame.vaultDistance)
+      const amount=rush.update(game,s.phase==='running'&&!s.profile.reduced)
+      wind.current=amount?wind.current+(amount-wind.current)*(1-Math.exp(-dt*14)):0
+      debug.group.visible=s.debug&&!replay
+      if(debug.group.visible)debug.update(game.motion.targets)
+      props.update(game,cam,s.debug,replay,s.profile.reduced)
+    }
     const m=metrics.current
     m.hud+=dt
     if(dt>0 && dt<.5 && s.phase==='running'&&!s.frozen){

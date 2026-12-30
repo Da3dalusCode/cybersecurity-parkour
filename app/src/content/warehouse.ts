@@ -8,22 +8,22 @@ const black='#101921',safety='#ffab31',green='#67edaf',blue='#55aff0'
 export function desktop(m:SetBuilder,art:Art){
   m.block(0,.211,0,.196,.422,.394,navy)
   m.block(0,.21,.198,.188,.412,.018,black)
-  for(let i=0;i<9;i++)m.block(0,.044+i*.021,.207,.157,.009,.003,steel)
+  for(let i=0;i<9;i++)m.plane(0,.044+i*.021,.2085,.157,.009,steel,'body')
   m.block(0,.376,.207,.154,.028,.01,steel)
-  m.block(-.025,.375,.213,.081,.007,.003,black)
-  m.block(.064,.302,.21,.018,.018,.005,green,'light')
-  for(let i=0;i<3;i++)m.block(i*.034-.067,.303,.208,.022,.01,.003,blue)
+  m.plane(-.025,.375,.2145,.081,.007,black,'body')
+  m.plane(.064,.302,.2125,.018,.018,green,'light')
+  for(let i=0;i<3;i++)m.plane(i*.034-.067,.303,.21,.022,.01,blue,'body')
   m.label(0,.248,.21,.113,.028,art.signs['CLIENT PCs'])
   m.at(0,.424,0,0,-half).label(0,0,0,.105,.107,art.signs.barcode)
   const ports=m.at(0,0,-.199,Math.PI)
   ports.block(0,.207,0,.166,.388,.006,steel)
   ports.block(-.049,.242,.004,.054,.159,.006,black)
   for(let i=0;i<4;i++){
-    ports.block(-.05,.18+i*.04,.009,.029,.017,.005,i%2?blue:aluminum)
-    ports.block(.038,.19+i*.036,.006,.076,.024,.006,navy)
-    ports.block(0,.045+i*.023,.006,.138,.012,.005,navy)
+    ports.plane(-.05,.18+i*.04,.0115,.029,.017,i%2?blue:aluminum,'body')
+    ports.plane(.038,.19+i*.036,.009,.076,.024,navy,'body')
+    ports.plane(0,.045+i*.023,.0085,.138,.012,navy,'body')
   }
-  ports.block(0,.362,.006,.142,.036,.005,black)
+  ports.plane(0,.362,.0085,.142,.036,black,'body')
 }
 
 // Front-facing patch panel with two rows of RJ45 sockets.
@@ -51,7 +51,7 @@ export function networkRack(m:SetBuilder,art:Art){
       const row=front.at(0,.448+j*.172,.015)
       row.block(0,0,0,.637,.161,.261,black)
       row.block(-.099,0,.133,.365,.112,.024,steel)
-      for(let k=0;k<6;k++)row.block(-.246+k*.059,0,.146,.027,.083,.006,navy)
+      for(let k=0;k<6;k++)row.plane(-.246+k*.059,0,.149,.027,.083,navy,'body')
       row.block(.269,0,.134,.021,.056,.011,green,'light')
     }
     for(let j=0;j<6;j++){
@@ -83,7 +83,7 @@ export function conveyor(m:SetBuilder,w:number,d:number,h:number,legs=false){
     edge.block(0,-.051,0,w,.016,.045,black)
     for(const side of [-1,1]){
       for(let j=0;j<4;j++){
-        edge.at(side*(w/2-.086-j*.112),0,.022,0,0,.47).block(0,0,0,.056,.097,.004,black)
+        edge.at(side*(w/2-.086-j*.112),0,.024,0,0,.47).plane(0,0,0,.056,.097,black,'body')
       }
       if(legs){
         const line=m.at(side*(w/2-.149),0,k*(d/2-.117))

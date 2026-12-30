@@ -33,6 +33,13 @@ export const useSession=create<Session>(()=>({
   request:null,selected:resumeAt,area:0,raceMode:false,touch:typeof matchMedia==='function' && matchMedia('(pointer:coarse)').matches
 }))
 export const state=useSession.getState
+// These two sequences replace the entire 3D view. Regular doctor visits
+// and in-office interactions still use the floor and its animated props.
+export function insertScene({phase,shift,profile}:Session){
+  if(phase!=='running'&&phase!=='paused')return
+  if(shift.casino)return 'casino'
+  if(shift.treatment&&profile.foot===2)return 'surgery'
+}
 export const patch=useSession.setState
 export const request=(type:string,value?:number)=>patch({request:{type,value}})
 export const musicEnabled=(s:Session)=>s.music==='ready'||s.music==='on'||s.music==='loading'

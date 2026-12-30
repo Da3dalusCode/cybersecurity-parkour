@@ -84,6 +84,36 @@ test('sprinting without a fresh jump never starts a vault, including after a res
   }
 })
 
+test('a fresh tap before landing queues only the next reachable desk, without a timing bonus', () => {
+  function opening(tapAt: number, boxes = BOXES) {
+    const c = run(SPAWN, boxes)
+    let first = false, second = false
+    c.advance(132, () => {
+      const f = c.frame
+      let jump = false
+      if (!first && f.vaultDistance !== undefined && f.vaultDistance <= 1.82) {
+        first = jump = true
+      } else if (!second && f.action === 'vault' && f.progress >= tapAt) {
+        second = jump = true
+      }
+      return { ...north, jump, held: tapAt === Infinity && first }
+    })
+    return c
+  }
+  for (const phase of [.8, .95]) {
+    const c = opening(phase)
+    assert.deepEqual(c.events('vault').map(e => e.perfect), [true, false])
+    assert.equal(c.events('jump').length, 0)
+    assert.equal(c.events('land').length, 2)
+    assert.equal(c.events('stumble').length, 1, 'no third tap at the last desk')
+  }
+  // Too early, or simply holding the original press.
+  for (const phase of [.25, Infinity]) assert.equal(opening(phase).events('vault').length, 1)
+  const clear = opening(.8, [{ kind: 'desk', x: 0, y: .39, z: 8, w: 3, h: .78, d: .84 }])
+  assert.equal(clear.events('vault').length, 1)
+  assert.equal(clear.events('jump').length, 1)
+})
+
 test('printer run pins the palm to each desk, with a continuous root trajectory', () => {
   const c = run(SPAWN)
   let first: Vector3 | undefined, previous = c.frame.position.clone()

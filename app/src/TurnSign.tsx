@@ -5,12 +5,14 @@ import './TurnSign.css'
 export function TurnSign(){
   return <svg className="turn-sign" viewBox="0 0 84 66" aria-hidden="true">
     <g className="bend">
-      <path d="M10 58V36Q10 17 30 17H44V5L76 28 44 51V38H34Q30 38 30 42V58Z"/>
-      <path className="shine" d="M15 36Q15 22 30 22H49V15L64 26"/>
+      <path d="M7 58V38Q7 16 31 16H44V5L78 28 44 51V39H34Q29 39 29 44V58Z"/>
+      <path className="shade" d="M7 52H29V58H7ZM44 45L78 28 44 51Z"/>
+      <path className="shine" d="M11 37Q11 20 31 20H48V13L61 22"/>
     </g>
     <g className="reverse">
-      <path d="M7 57V32C7-2 64-3 64 32H77L54 61 31 32H44C44 20 27 20 27 32V57Z"/>
-      <path className="shine" d="M12 33C12 6 53 5 58 27"/>
+      <path d="M6 57V32C6-3 65-3 65 32H78L54 60 30 32H44C44 20 27 20 27 32V57Z"/>
+      <path className="shade" d="M6 51H27V57H6ZM30 32L54 53 78 32 54 60Z"/>
+      <path className="shine" d="M10 33C10 5 54 3 60 27"/>
     </g>
   </svg>
 }

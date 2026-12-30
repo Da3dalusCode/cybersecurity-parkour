@@ -1,19 +1,41 @@
 #pin .turn-sign,#pin[data-when] .icon,#pin .reverse,#pin[data-turn=back] .bend{display:none}
 #pin[data-when] .turn-sign,#pin[data-turn=back] .reverse{display:block}
-#pin[data-when]{transform:translate(-50%,-50%);gap:.16em}
-.turn-sign{width:4.25em;fill:var(--gold);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;filter:drop-shadow(0 .16em 0 #111a2c)}
+#pin[data-when]{transform:translate(-50%,-50%);gap:.12em}
+.turn-sign{width:5.25em;fill:var(--gold);stroke:var(--ink);stroke-width:9;stroke-linejoin:round;paint-order:stroke fill;filter:drop-shadow(0 .12em 0 #111a2c)}
 [data-turn=left] .turn-sign{transform:scaleX(-1)}
-.turn-sign .shine{fill:none;stroke:#fff4b5;stroke-width:3.5;stroke-linecap:round}
+.turn-sign .shade{stroke:none;fill:#f59c21}
+.turn-sign .shine{fill:none;stroke:#fff6bf;stroke-width:4;stroke-linecap:round}
 .hud .cut button.exit-turn{left:var(--edge);right:auto;min-height:46px;background:var(--ink);border:2px solid var(--gold);color:var(--gold);text-transform:uppercase;font-weight:800}
 .exit-turn .turn-sign{width:2.2em}
 .exit-turn:not([data-turn=back]) .reverse,.exit-turn[data-turn=back] .bend{display:none}
-#pin[data-when] span{background:var(--ink);color:#fff9e4;font-weight:800;padding:0 .55em;letter-spacing:.03em}
+#pin[data-when=ahead]{transform:translate(-50%,-58%)}
+#pin[data-when=ahead] .turn-sign{width:4.65em}
+#pin[data-when=ahead] span{background:var(--ink);color:var(--paper);font-size:max(13px,1em);padding:0 .48em;letter-spacing:.025em}
 #pin[data-when=ahead] span:before{content:'IN ';color:var(--gold)}
+/* A single label with a contrasting keycap. Keep the tap surface over
+   both the arrow and the control, including the space between them. */
+#pin[data-when=now]:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:0;align-items:stretch}
+#pin[data-when=now] .turn-sign{grid-area:1/1/2/3;justify-self:center}
 #pin[data-when=now] span{display:none}
-#pin[data-when=now]:after{content:attr(data-turn) ' · ' attr(data-control);color:var(--ink);background:var(--gold);font-size:.88em;font-weight:800;letter-spacing:.055em;text-transform:uppercase;white-space:nowrap;padding:.14em .6em;border:2px solid var(--ink);border-radius:.32em}
-#pin[data-when=now][data-turn=back]:after{content:'Turn back · ' attr(data-control)}
+#pin[data-when=now]:before,#pin[data-when=now]:after{grid-row:2;display:grid;place-items:center;font-size:max(13px,1em);line-height:1.32;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:.13em .42em}
+#pin[data-when=now]:before{content:attr(data-turn);color:var(--paper);background:var(--ink);border-radius:.38em 0 0 .38em;padding-left:.6em}
+#pin[data-when=now][data-turn=back]:before{content:'U-turn'}
+#pin[data-when=now]:after{content:attr(data-control);color:var(--ink);background:var(--gold);border:.17em solid var(--ink);border-radius:.34em;margin-left:-.21em}
 #pin button{display:none}
-#pin[data-when=now] button{display:block;position:absolute;inset:0;min-height:44px;background:transparent}
+#pin[data-when=now] button{display:block;position:absolute;inset:0;min-height:44px;background:transparent;z-index:1}
 #pin[data-when]:not([data-still]) .turn-sign{animation:turn-in .16s ease-out}
 @keyframes turn-in{from{scale:.78}to{scale:1}}
-@media(max-height:490px),(max-width:580px){#pin .turn-sign{width:3.5em}}
+@media(max-height:490px),(max-width:580px){
+  #pin[data-when=now] .turn-sign{width:61px}
+  #pin[data-when=ahead] .turn-sign{width:54px}
+  #pin[data-turn=back][data-when=now]{transform:translate(-50%,-58%)}
+}
+@media(max-width:420px){
+  #pin[data-turn=left][data-when=now]{margin-left:-5vw}
+  #pin[data-turn=right][data-when=now]{margin-left:5vw}
+}
+/* In short landscape views, fit the cue between the hint and joystick. */
+@media(max-height:390px) and (orientation:landscape){
+  #pin[data-turn=left][data-when=now]{margin-left:4vw;margin-top:max(0px, 197px - 52vh)}
+  #pin[data-turn=back][data-when=now] .turn-sign{width:52px}
+}
