@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
 import { blend, type Point, type Ring } from '../character/modelMesh'
-import { SamPattern, sides, standingLift, handPoint, elbowArc, creaseSteps, shoulderX } from './samMesh'
+import { SamPattern, sides, standingLift, handPoint, elbowArc, creaseSteps, shoulderX, m } from './samMesh'
 import { skin, shadow, blush } from './samFace'
 
 const seat='seat', chest='chest'
@@ -217,10 +217,15 @@ function legs(a:SamPattern) {
       [15.2,14,0,6.6,7.1],[15.2,11.2,1,7.1,7.7],[15.2,9.8,1.2,7.2,7.9],
     ]
     const shift=(y:number)=>stagger*MathUtils.clamp((96-y)/62,0,1)
+    const hip='hip'+s,knee='knee'+s,shoeBone='ankle'+s
+    // Keep the trouser crease on the cloth across both sides of the knee.
+    const seam=(j:number)=>j<4?blend(seat,hip,(101-cut[j][1])/21):
+      blend(hip,knee,(58-cut[j][1])/15)
     a.sweep(cut.map(([x,y,z])=>leg(x,y,z+shift(y))),cut.map(r=>r[3]),cut.map(r=>r[4]),
-      (i,j)=>j===7||j===11||j===13?fold:i===4?0x323c51:0x283145,seat,[1,0,0],16)
-    a.cord(cut.slice(3,13).map(([x,y,z,,d])=>leg(x,y,z+d+shift(y))),.125,0x404a5f,seat)
-    a.oval(ground(15,11,0),[4.6,7.5,4.9],0x202334,seat)
+      (i,j)=>j===7||j===11||j===13?fold:i===4?0x323c51:0x283145,(_,j)=>seam(j),[1,0,0],16)
+    a.mesh.cord(cut.slice(3,13).map(([x,y,z,,d])=>m(leg(x,y,z+d+shift(y)))),.00125,0x404a5f,
+      (_p,_theta,j)=>seam(j+3),6)
+    a.oval(ground(15,11,0),[4.6,7.5,4.9],0x202334,knee)
     a.mesh.finishType='leather'
     const shoe:Ring[]=[
       [.18,5.3,13.1,6.7],[.59,6.06,14.41,6.7],[2.19,6.09,14.54,6.7],
@@ -228,12 +233,12 @@ function legs(a:SamPattern) {
       [6.98,5.33,10.47,4.18],[9.08,5.2,7.37,1.22],[11.33,4.85,5.76,.15],
     ]
     a.loft(shoe,18,(_,j)=>j<2?0x211b1f:j===2?0x996543:j<5?0x452820:0x603b2e,
-      seat,p=>{const q=ground(15,p[1],p[2]);p[0]+=q[0];p[1]=q[1];p[2]=q[2]})
+      shoeBone,p=>{const q=ground(15,p[1],p[2]);p[0]+=q[0];p[1]=q[1];p[2]=q[2]})
     for (let i=0;i<4;i++) {
       const y=9.27-i*.61,z=5.56+1.38*i
-      a.cord([ground(12.22,y-.28,z-.47),ground(15,y+.37,z),ground(17.93,y-.28,z+.42)],.22,0x241b1b,seat)
+      a.cord([ground(12.22,y-.28,z-.47),ground(15,y+.37,z),ground(17.93,y-.28,z+.42)],.22,0x241b1b,shoeBone)
     }
     a.cord([ground(10.85,5.33,13),ground(12,6.26,13.3),ground(15,6.53,13.61),
-      ground(18,6.26,13.3),ground(19.15,5.33,13)],.12,0x87583d,seat)
+      ground(18,6.26,13.3),ground(19.15,5.33,13)],.12,0x87583d,shoeBone)
   }
 }

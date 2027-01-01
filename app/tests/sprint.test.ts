@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test,{type TestContext} from 'node:test'
-import {bindInput,clearInput,readInput} from '../src/game/input'
+import {bindInput,clearInput,lift,press,readInput} from '../src/game/input'
 import {patch,state} from '../src/game/session'
 
 function bindTestKeyboard(t:TestContext){
@@ -25,10 +25,34 @@ function bindTestKeyboard(t:TestContext){
     patch(original)
     for(const cleanup of restore)cleanup()
   })
-  return (type:'keydown'|'keyup',code:string,shiftKey=false,repeat=false)=>{
-    keyboard.dispatchEvent(Object.assign(new Event(type),{code,shiftKey,repeat}))
+  return (type:'keydown'|'keyup',code:string,shiftKey=false,repeat=false,ctrlKey=false)=>{
+    return keyboard.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{code,shiftKey,repeat,ctrlKey}))
   }
 }
+
+test('Ctrl shortcuts stay with the browser, C and the touch button still slide',t=>{
+  const key=bindTestKeyboard(t)
+  patch({phase:'running',panel:null})
+  for(const side of ['ControlLeft','ControlRight']){
+    for(const code of [side,'KeyW','KeyC','Space']){
+      assert.ok(key('keydown',code,false,false,true),code+' should keep its browser default')
+      const input=readInput(0)
+      assert.equal(input.slide,false)
+      assert.equal(input.z,0)
+      assert.equal(input.jump,false)
+      if(code!==side)key('keyup',code,false,false,true)
+    }
+    key('keyup',side)
+  }
+  key('keydown','KeyC')
+  assert.ok(readInput(0).slide)
+  key('keyup','KeyC')
+  assert.equal(readInput(0).slide,false)
+  press('KeyC')
+  assert.ok(readInput(0).slide)
+  lift('KeyC')
+  assert.equal(readInput(0).slide,false)
+})
 
 // A held modifier doesn't send another keydown after the game clears input.
 test('Shift held across an input reset still sprints on the next movement key',t=>{

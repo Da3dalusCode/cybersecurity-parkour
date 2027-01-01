@@ -148,6 +148,12 @@ export function createMarkers(){
         delete el.dataset.turn
         delete el.dataset.when
       }
+      // Keep the distance badge off the robot during the introduction.
+      if(shift.robot&&game.robot.mode==='idle'&&!off){
+        local.set(game.robot.x,game.robot.y+1.5,game.robot.z).project(camera)
+        const gap=MathUtils.clamp(.29/camera.aspect,.165,.39)
+        if(Math.abs(local.z)<1&&Math.abs(local.x-x)<gap&&Math.abs(x)<.45)x+=gap
+      }
       // The robot's head and a distant objective often line up exactly.
       // Set the distance badge beside it, leaving actual turn signs alone.
       if(shift.robot&&!off&&!cue&&game.robot.mode==='runaway'){

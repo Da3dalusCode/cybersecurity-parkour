@@ -3,9 +3,8 @@ import {SetBuilder,type UV} from './geometry'
 import type {Art} from './finishes'
 import type {Shift} from '../game/shift'
 import type {Box} from '../game/types'
-import {studio,plant,lab,type Department} from './departments'
+import {studio,plant,type Department} from './departments'
 import {freightRack} from './dispatch'
-import {keyboard,monitor} from './furniture'
 import {conveyor,dockSigns,networkRack,shipment} from './warehouse'
 import {stockRoom} from './stockRoom'
 
@@ -22,7 +21,7 @@ function printShop(zone:Department,accent:string){
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   const material=new MeshBasicMaterial({map})
-  const company=zone===plant?'FACILITIES':zone===lab?'XCELTEK   /   ROBOTICS':'XCELTEK   /   WAREHOUSE'
+  const company=zone===plant?'FACILITIES':'XCELTEK   /   WAREHOUSE'
   const cards:UV[]=[]
   for(const [i,task] of zone.tasks.entries()){
     const x=i%2*512,y=Math.floor(i/2)*256
@@ -103,30 +102,10 @@ function blower(s:SetBuilder,rotors:SetBuilder){
     s.block(1.04*side,3.28,0,.28,.18,7.12,side===1?'#b55038':'#3082a6')
   }
 }
-function arm(s:SetBuilder,scale:number){
-  s.contact(0,0,0,scale*5,4.6)
-  s.can(0,.18,0,scale*1.16,.32,steel,1,12)
-  s.can(0,.59,0,scale*.96,.51,'#dca133',.68,12)
-  const orange='#ec922e'
-  for(const side of [-1,1]){
-    s.rod([0,.75,side*.23],[-.7*scale,2.44,side*.23],.324,orange)
-    s.rod([-.7*scale,2.44,side*.23],[.85*scale,2.88,side*.23],.282,orange)
-  }
-  for(const [x,y] of [[0,.87],[-.7,2.44],[.85,2.88]]){
-    const joint=s.at(x*scale,y,0,0,half)
-    joint.can(0,0,0,.305,.823,steel,1,12)
-    joint.can(0,0,0,.203,.843,silver,1,12)
-  }
-  s.rod([.85*scale,2.88,0],[1.434*scale,2.08,0],.227,orange)
-  s.block(1.434*scale,2.02,0,.21,.316,.424,steel)
-  for(const dz of [-.17,.17])s.block(1.434*scale,1.75,dz,.143,.273,.066,ink)
-  s.wire([[0,1,.4],[-.8*scale,2.9,.44],[.93*scale,3.33,.41],[1.43*scale,2.13,.15]],.045,ink)
-}
-
 function services(b:SetBuilder,d:Department,accent:string){
   const {x0,x1,z0,z1,height:h}=d
   const w=x1-x0,depth=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2
-  const floor=d===lab?'#afbbc0':d===plant?'#7b909f':'#91989a'
+  const floor=d===plant?'#7b909f':'#91989a'
   b.block(cx,-.101,cz,w,.2,depth,floor,'trim')
   b.block(cx,h+.05,cz,w,.1,depth,d===plant?'#334353':'#71757a','trim')
   for(let x=x0+.09;x<x1;x+=3){
@@ -145,7 +124,7 @@ function services(b:SetBuilder,d:Department,accent:string){
       strip.block(0,-.059,i-depth*.5,.52,.03,3.39,d===studio?'#ffe7c6':'#dfedff','light')
     }
   }
-  const lanes=d===studio?[-28,-15,-1.5,12.65]:d===lab?[54,69,84]:[198,218]
+  const lanes=d===studio?[-28,-15,-1.5,12.65]:[198,218]
   for(const x of lanes){
     for(const side of [-1,1]){
       const track=b.at(x+side*2.05,.004,cz)
@@ -165,7 +144,7 @@ function panel(b:SetBuilder,box:Box,d:Department,accent:string){
   const wall=b.at(0,0,0,side?half:0)
   const thick=Math.min(w,depth)
   const stripe=box.label==='wallLine'
-  const skin=d===lab?'#e5ded3':d===plant?'#acb7c0':'#b9c6ca'
+  const skin=d===plant?'#acb7c0':'#b9c6ca'
   wall.block(0,h*.5,0,width,h,thick,stripe?steel:skin,'trim')
   wall.block(0,.624,0,width,1.25,thick+.022,steel,'trim')
   wall.block(0,1.26,0,width,.085,thick+.03,accent,'trim')
@@ -183,7 +162,7 @@ function panel(b:SetBuilder,box:Box,d:Department,accent:string){
 }
 
 export function furnish(room:Group,art:Art,d:Department){
-  const accent=d===plant?'#6bdbd0':d===lab?'#ff9756':yellow
+  const accent=d===plant?'#6bdbd0':yellow
   const {cards,material,mark}=printShop(d,accent)
   const print={...art.materials,signage:material}
   const s=new SetBuilder(),labels=new SetBuilder()
@@ -194,7 +173,6 @@ export function furnish(room:Group,art:Art,d:Department){
   if(d===studio){
     dockSigns(s,art)
   }
-  const machines:Group[]=[]
   // The warehouse spans multiple aisles. Separate their heavy geometry so
   // a view down one aisle doesn't draw every rack across the entire floor.
   // Pool labels and light strips to avoid a draw call per shelf.
@@ -211,7 +189,7 @@ export function furnish(room:Group,art:Art,d:Department){
       const yaw=Math.atan2(tx-x,tz-z)
       station(labels.at(x,base,z,yaw),cards[i],accent)
       const prev=d.tasks[i-1]?.point
-      const approach=prev?Math.atan2(prev[0]-tx,prev[2]-tz):d===lab?0:pi
+      const approach=prev?Math.atan2(prev[0]-tx,prev[2]-tz):pi
       const level=d.height-.98
       // Keep the workstations above the controls, clear of the camera on
       // elevated walkways and on the turn back through the doors.
@@ -227,7 +205,7 @@ export function furnish(room:Group,art:Art,d:Department){
         panel(a,box,d,accent);break
       case 'rostrum':case 'tread':
         a.block(0,(h-.06)/2,0,w,h-.06,depth,steel,'trim')
-        a.block(0,h-.05,0,w+.008,.1,depth+.006,'#818989','trim')
+        a.block(0,h-.05,0,w+.008,.1,depth,'#818989','trim')
         if(label==='rostrum'){
           const lines=Math.ceil(w/2)
           for(let i=1;i<lines;i++)a.block(w*(i/lines-.5),h+.002,0,.014,.002,depth,steel,'trim')
@@ -270,7 +248,7 @@ export function furnish(room:Group,art:Art,d:Department){
           }
           break
         }
-        const top=d===lab?'#547681':'#485a67'
+        const top='#485a67'
         if(d===plant&&label==='case'){
           // The service aisle uses wheeled, rack-mounted backup batteries.
           panel.contact(0,0,0,3.22,1.24)
@@ -326,35 +304,13 @@ export function furnish(room:Group,art:Art,d:Department){
       case 'stock':freightRack(a,box,art);break
       case 'switchRack':networkRack(a,art);break
       case 'blower':blower(a,rotors.at(x,base,z));break
-      case 'robotArm':{
-        const cell=new SetBuilder()
-        arm(cell,w>3?1:.68)
-        const machine=cell.finish('Assembly arm',art.materials)
-        machine.position.set(x,base,z)
-        machines.push(machine);room.add(machine)
-        break
-      }
-      case 'workcell':{
-        a.contact(0,0,0,w+.48,depth+.42)
-        a.block(0,.435,0,w,.87,depth,steel)
-        a.block(0,.891,0,w+.02,.062,depth+.03,'#b7bdc4')
-        a.block(0,1.454,0,.09,1.06,depth,'#667987')
-        for(const side of [-1,1])for(const off of [-1.6,1.6]){
-          const bench=a.at(.33*side,.93,off,side*half)
-          monitor(bench,art,side>0?1:2)
-          keyboard(bench.at(0,0,.272),art)
-          bench.block(0,1,0,2.66,.069,.42,steel)
-          bench.block(0,.961,0,2.4,.015,.26,light,'light')
-        }
-        break
-      }
     }
   }
-  const name=d===studio?'Warehouse':d===lab?'Prototype lab':'Plant'
+  const name=d===studio?'Warehouse':'Plant'
   room.add(s.finish(name+' envelope',art.materials),labels.finish(name+' controls',print))
   zones.forEach((b,i)=>room.add(b.finish(name+' bay '+i,art.materials)))
   const fans=d===plant?turbines(room,rotors,art):undefined
-  const first=d===studio?80:d===lab?90:100
+  const first=d===studio?80:100
   let raised=0,angle=0
   room.userData.department=(run:Shift,id:number,time:number,dt:number,reduced:boolean,elapsed=run.elapsed)=>{
     stock?.(run,time,reduced,elapsed)
@@ -373,9 +329,6 @@ export function furnish(room:Group,art:Art,d:Department){
     if(fans){
       if(!reduced)angle=(angle+dt*(count>=2?3.6:.61))%(2*pi)
       fans.rotation=reduced?0:angle
-    }
-    for(const [i,machine] of machines.entries()){
-      machine.rotation.y=reduced||count>=4?0:Math.sin(time*1.7+i*2.2)*.69
     }
   }
 }

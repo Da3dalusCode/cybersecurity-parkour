@@ -4,6 +4,7 @@ import {createMotion} from '../character/motion'
 import {applyGesture} from '../character/gesture'
 import {createImpacts} from '../character/impacts'
 import {SPAWN,VAULTS,WING_TASKS,TASKS} from '../content/layout'
+import {SAM_AT_DESK,SAM_START,WEST} from '../content/executiveLayout'
 import {arrived,touchesRing} from './arrival'
 import {FADI_CALL} from '../content/fadiCall'
 import {DECK_BONUS,BOARDROOM,HIGH_ROUTE,onTable} from '../content/cytekLayout'
@@ -37,7 +38,7 @@ export class Engine {
   readonly motion=createMotion(this.avatar.root,this.avatar.bones)
   private rendered=new RenderPose(this.avatar,this.motion.cup)
   readonly impacts=createImpacts(this.avatar.root,this.avatar.bones,BOXES)
-  readonly controller=createController([...BOXES,...doors.closed],event=>this.handle(event),()=>this.robot)
+  readonly controller=createController(this.obstacles('closed'),event=>this.handle(event),()=>this.robot)
   readonly frame=this.controller.frame
   readonly reactions=new Reactions()
   readonly chase=new Chase()
@@ -60,6 +61,7 @@ export class Engine {
   private footZoom=0
   get performing(){return this.clock-this.poseStart<2.22}
   private readonly pursuit=new RobotChase()
+  private chaseFov=52
   robot=this.pursuit.reset(10)
   private accumulated=0
   private interpolate=false
@@ -84,9 +86,10 @@ export class Engine {
   // A restart replaces run data without rebuilding the office, rig, shadow maps
   // and GPU programs, so replay -> next shift has the same cost as a reset.
   restart(){
-    this.setDoors('closed')
-    this.reactions.reset(true)
+    const changedMode=this.shift.roam!==state().shift.roam
     this.shift=state().shift
+    this.setDoors('closed',changedMode)
+    this.reactions.reset(true)
     if(this.area===6)this.shift.water=0
     this.lab=state().lab
     this.ghost=new GhostRun(this.shift,this.lab,raceTrack())
@@ -118,9 +121,14 @@ export class Engine {
     return !this.lab&&!this.performing&&!this.shift.treatment&&!this.shift.hurt&&
       !this.shift.rackOpen&&!this.shift.interaction&&!this.shift.casino&&this.shift.canVisit&&atRack(this.frame.position)
   }
-  private setDoors(next:DoorState){
-    if(this.chase.doors===next)return
-    this.controller.setObstacles([...BOXES,...doors[next]])
+  private obstacles(next:DoorState){
+    const boxes=[...BOXES,...doors[next]]
+    if(state().shift.roam)boxes.push(SAM_AT_DESK)
+    return boxes
+  }
+  private setDoors(next:DoorState,changedMode=false){
+    if(this.chase.doors===next&&!changedMode)return
+    this.controller.setObstacles(this.obstacles(next))
     this.chase.doors=next
   }
   private updateDoors(){
@@ -208,7 +216,7 @@ export class Engine {
   get caption(){return !this.shift.cutaway&&this.clock-this.shoutAt<this.voiceLength}
   get canShutDown(){
     const s=this.shift
-    return s.taskIndex===14&&!s.stopped&&this.pursuit.atRelay&&arrived(s.goal,this.frame.position)
+    return s.taskIndex===14&&!s.stopped&&this.pursuit.atFinish&&arrived(s.goal,this.frame.position)
   }
   get message(){
     if(this.lab)return this.trial?TRIALS[this.trial-1].name:'Free movement'
@@ -231,6 +239,14 @@ export class Engine {
     const jump=touch?'Jump':'Space',slide=touch?'Slide':'C'
     const sliding=this.frame.action==='slide'
     const stalled=Math.hypot(this.frame.velocity.x,this.frame.velocity.z)<1.6 && this.frame.grounded && this.shift.started
+    if(this.shift.robot){
+      if(index===14&&this.shift.stopped)return 'Robot stopped.'
+      if(this.canShutDown)return touch?'Tap Yell to shut it down!':'Press F to yell CYBERSECURITY!'
+      if(sliding)return ''
+      if(index===12&&this.frame.grounded&&this.frame.position.y>.68&&x>WEST+62&&x<WEST+66)
+        return slide+' now to slide across the boardroom table!'
+      return traversalCue(this.frame,this.goal,jump,slide)||this.shift.goal.hint
+    }
     if(index>=30){
       const cue=traversalCue(this.frame,this.goal,jump,slide)
       if(cue||sliding)return cue
@@ -280,16 +296,6 @@ export class Engine {
       if(index===6&&z>28.05&&z<31.5)return slide+' now to slide under the roller bench!'
       if(index===8&&z<32.86&&z>29.6)return slide+' now to slide under the sorting bench!'
       if(stalled)return 'Tap '+jump+' and move forward to climb.'
-      return this.shift.goal.hint
-    }
-    if(this.shift.robot){
-      if(sliding)return ''
-      if(index===12&&z>=25.9)return 'The relay is at the end of the deck.'
-      if(index===13&&x<66.9)return 'Cut the last circuit by the windows.'
-      if(index===12&&z>22.39&&z<25.9)return slide+' now to slide under the bench!'
-      if(index===13&&x<70.32&&x>66.9)return 'Hold '+jump+' to jump onto the long table!'
-      if(index===14&&this.shift.stopped)return 'Shutdown confirmed. Sam wants the footage.'
-      if(this.canShutDown)return touch?'Tap Yell to shut it down!':'Press F to yell CYBERSECURITY!'
       return this.shift.goal.hint
     }
     if(this.shift.roof){
@@ -344,7 +350,7 @@ export class Engine {
     // At the rear exit the first waypoint is inside the now sealed room.
     this.corner=at===exitCheckpoint?1:0
     this.rejoin=undefined
-    const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
+    const roamAngle=this.area===11?-.34:this.area===0||this.area===10?0:this.area===2?Math.PI/2:this.area===4||this.area===9?-Math.PI/2:Math.PI
     // At a reset the previous frame may still be in front of reception.
     const target=this.leavingReception?this.shift.goal.point:this.goal
     const angle=preset?.direction ?? (this.lab?0:this.shift.roam&&!this.shift.waterRoute?roamAngle:heading({x:at[0],z:at[2]},target))
@@ -720,6 +726,7 @@ export class Engine {
     // Cut to the caller without consuming the player's time or momentum.
     if(this.shift.cutaway>0){
       const remaining=this.shift.cutaway
+      if(!this.shift.cytek&&remaining===SAM_CALL)this.chaseFov=cam.fov
       this.shift.cutaway=Math.max(0,remaining-dt)
       const high=this.shift.cytek&&request?.type==='high'
       if(high)this.shift.detour=0
@@ -735,13 +742,15 @@ export class Engine {
           cam.lookAt(267.83,1.19+.035*close,8)
           cam.fov=(38-4*close)/Math.min(1,Math.max(.62,cam.aspect))
         }else{
-          cam.position.set(67.62,1.60,36.45)
-          cam.lookAt(67.35,1.37,38.28)
-          cam.fov=39/Math.min(1,Math.max(.58,cam.aspect))
+          const [x,,z]=SAM_START
+          cam.position.set(x-.35,1.54,z+1.92)
+          cam.lookAt(x,1.425,z+.09)
+          cam.fov=34/Math.min(1,Math.max(.58,cam.aspect))
         }
         cam.updateProjectionMatrix();cam.updateMatrixWorld()
         return
       }
+      if(!this.shift.cytek)cam.fov=this.chaseFov
       if(!high&&request?.type!=='skip'&&request?.type!=='reset')
         dt=DT*Math.round(Math.max(0,dt-remaining)/DT)
     }
@@ -847,8 +856,8 @@ export class Engine {
     if(this.performing)this.front(cam,this.poseAngle)
     if(this.shift.stopped&&!profile.reduced){
       const pos=this.avatar.root.position
-      const x=(55+pos.x)/2,z=(9.8+pos.z)/2
-      const dx=pos.x-55,dz=pos.z-9.8
+      const x=(this.robot.x+pos.x)/2,z=(this.robot.z+pos.z)/2
+      const dx=pos.x-this.robot.x,dz=pos.z-this.robot.z
       const radius=Math.hypot(dx,dz)||1
       const distance=2.68+Math.max(0,radius-2)*.51
       cam.position.set(x+dz/radius*distance,1.39,z-dx/radius*distance)

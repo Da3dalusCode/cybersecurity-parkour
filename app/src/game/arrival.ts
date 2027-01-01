@@ -1,4 +1,4 @@
-import {departments,lab} from '../content/departments'
+import {departments} from '../content/departments'
 import {FRONT_BOXES,FRONT_TASKS} from '../content/frontLayout'
 import {BOXES,TASKS,WING_TASKS} from '../content/layout'
 import {ROOF_BOXES,ROOF_TASKS,TERRACE_TASKS} from '../content/roofLayout'
@@ -38,7 +38,7 @@ function attach(tasks:Task[],boxes:Box[]){
 }
 attach([...TASKS,...WING_TASKS],BOXES)
 attach(FRONT_TASKS,[...FRONT_BOXES,...BOXES])
-for(const d of departments)attach(d.tasks,d===lab?[...d.boxes,...EXEC_BOXES]:d.boxes)
+for(const d of departments)attach(d.tasks,d.boxes)
 attach(EXEC_TASKS,EXEC_BOXES)
 fixtures.set(EXEC_TASKS[0],[{x:ROBOT_HOME[0],z:ROBOT_HOME[2],w:.6,d:.6}])
 attach([...ROOF_TASKS,...TERRACE_TASKS],ROOF_BOXES)

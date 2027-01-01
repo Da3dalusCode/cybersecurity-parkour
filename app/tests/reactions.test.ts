@@ -5,6 +5,16 @@ import {reactionTrack} from '../src/content/staffReactions'
 import {CYTEK_SEATS} from '../src/content/cytekLayout'
 import {OFFICE_SEATS} from '../src/content/officeSeats'
 
+test('workers in each office on the chase react from their own department',()=>{
+  for(const [x,y,z,speaker] of [[389.2,0,43,'Support'],[414,0,5,'Accounting'],
+    [432,.78,54,'Meeting room'],[400,0,5,'HR'],[429,0,21,'Training'],[446,0,36,'Sales']] as const){
+    const r=new Reactions()
+    r.trigger('vault',{x,y,z},1)
+    assert.equal(r.remarkAt(1.2)?.speaker,speaker)
+    assert.ok(r.latest?.witnesses?.length)
+  }
+})
+
 test('the visible pair beside the first landing is startled before the runner passes them',()=>{
   const r=new Reactions(),p={x:0,y:0,z:9.65}
   r.trigger('vault',p,1,{x:0,y:0,z:-6.8})

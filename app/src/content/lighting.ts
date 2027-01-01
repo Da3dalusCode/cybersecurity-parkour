@@ -98,12 +98,12 @@ vec2 ceilingGrid(vec2 xz) {
 }
 float panelReflection(vec3 p, vec3 r, float roughness) {
   if (p.x>42.) {
-    if(p.x>100.) return 0.;
-    float distance = (6.02-p.y)/max(.01,r.y);
-    vec2 hit = p.xz+r.xz*distance-vec2(69.,17.5);
-    vec2 tile = abs(fract(hit/vec2(6.5,4.14)+.5)-.5);
+    if(p.x<369.8) return 0.;
+    float distance = (4.70-p.y)/max(.01,r.y);
+    vec2 hit = p.xz+r.xz*distance-vec2(373.,2.);
+    vec2 tile = abs(fract(hit/vec2(6.,4.)+.5)-.5);
     float bulb = 1.-smoothstep(-roughness,roughness,max(tile.x-.16,tile.y-.114));
-    float room = step(abs(hit.x),21.)*step(abs(hit.y),23.5);
+    float room = step(abs(hit.x-38.),41.)*step(abs(hit.y-33.),35.);
     return bulb*room*smoothstep(.06,.21,r.y)*(1.-smoothstep(11.,24.,distance));
   }
   float height = mix(4.25,5.6,step(18.,p.z));
@@ -141,35 +141,36 @@ const glass = `
   reflection += vec3(.082,.14,.15)*fresnel;
   outgoingLight = mix(reflection,vec3(1.,.975,.96),max(etch,panel));
   float pane = .158+.27*fresnel+.04*fade;
-  if(vSetPosition.x>42. && vSetPosition.x<100.) pane *= .55;
+  if(vSetPosition.x>369.8) pane *= .55;
   diffuseColor.a = min(.87,pane+.545*panel+.12*etch+.08*sky);
 `
 
 // The executive floor has its own lighting plan. Light from the east and
-// west galleries falls across the carpet, and pendants warm the oak alcove.
+// west windows falls across the carpet, and pendants warm the oak alcove.
 const executive = `
 vec3 upperLighting(vec3 p,vec3 n) {
-  if(p.x<47.8 || p.x>90.2) return vec3(1.);
-  vec2 position = p.xz-vec2(69.,17.5);
-  float wall = 21.-abs(position.x);
-  float dx = 1.-smoothstep(.5,14.,wall);
-  float side = sign(position.x);
-  float facing = max(0.,dot(n,vec3(.872*side,.38,.29)));
-  float height = p.y + wall*.44;
-  float bay = abs(fract((position.y+wall*.336)/2.4)-.5);
-  float pane = smoothstep(.66,1.02,height)*(1.-smoothstep(4.39,6.04,height))*smoothstep(.009,.136,bay);
-  vec3 day = dx * (vec3(.19,.38,.55)*(.53+facing)+vec3(1.69,1.19,.72)*pane*(.14+.766*facing));
-  vec2 grid=fract(position/vec2(6.5,4.14)+.5)-.5;
-  float panel=max(0.,1.-3.46*dot(grid,grid));
-  vec3 warm=vec3(.62,.54,.39)*panel*panel;
-  vec2 suite = abs(p.xz-vec2(69.,9.15));
-  vec2 shade = suite-vec2(5.*step(2.5,suite.x),2.15);
-  float falloff = 1./(1.+.27*dot(shade,shade));
-  warm += vec3(.937,.64,.41)*falloff*(1.-smoothstep(3.05,4.94,p.y));
-  float y = p.y - 1.28*step(78.,p.x)*step(19.31,p.z);
-  vec3 fill=mix(vec3(.37,.475,.61),vec3(.82,.87,.952),smoothstep(.01,1.45,y));
-  fill*=1.-.31*smoothstep(4.99,6.25,p.y);
-  return day+warm+fill;
+  if(p.x<369.8 || p.x>452.2) return vec3(1.);
+  vec2 plan=p.xz-vec2(370.,0.);
+  float south=mix(70.,61.,step(40.,plan.x));
+  vec2 edge=min(plan,vec2(82.,south)-plan);
+  float wall=min(edge.x,edge.y);
+  vec2 side=step(vec2(41.,south*.5),plan)*2.-1.;
+  float along=step(edge.y,edge.x);
+  float facing=max(0.,dot(n,normalize(vec3(side.x*(1.-along),.44,side.y*along))));
+  float height=p.y+wall*.46;
+  float bay=abs(fract((mix(plan.y,plan.x,along)+wall*.34)/2.4)-.5);
+  float pane=smoothstep(.69,.99,height)*(1.-smoothstep(3.38,4.68,height))*smoothstep(.012,.138,bay);
+  float day=1.-smoothstep(.4,13.,wall);
+  vec3 light=day*(vec3(.19,.36,.51)*(.54+facing)+vec3(1.52,1.11,.65)*pane*(.175+.79*facing));
+  vec2 grid=fract((plan-vec2(3.,2.))/vec2(6.,4.)+.5)-.5;
+  float panel=max(0.,1.-3.3*dot(grid,grid));
+  vec3 warm=vec3(.56,.47,.35)*panel*panel;
+  vec2 suite=abs(plan-vec2(6.,6.))-vec2(4.,2.);
+  vec2 lounge=abs(plan-vec2(11.,63.))-vec2(5.,2.5);
+  warm+=vec3(.89,.59,.32)/(1.+.23*min(dot(suite,suite),dot(lounge,lounge)));
+  vec3 fill=mix(vec3(.39,.49,.62),vec3(.82,.87,.95),smoothstep(.01,1.45,p.y));
+  fill*=1.-.26*smoothstep(3.8,4.85,p.y);
+  return light+warm+fill;
 }
 `
 
@@ -297,9 +298,9 @@ export function fadeShadows(material:Material) {
 }
 
 // A 12 samples/m contact map keeps distant furniture grounded, even when
-// live shadows are disabled. It costs less than 300 KB for the whole floor.
+// live shadows are disabled. It costs less than 1 MB for the whole floor.
 export function lightExecutiveFloor(material:Material,boxes:readonly Box[]) {
-  const scale=12, w=42*scale, h=47*scale
+  const scale=12, w=82*scale, h=70*scale
   const data=new Uint8Array(w*h).fill(255)
   for(const b of boxes) {
     if(b.kind==='floor'||b.ramp||b.y-b.h/2>1.38)continue
@@ -307,10 +308,10 @@ export function lightExecutiveFloor(material:Material,boxes:readonly Box[]) {
     const x0=b.x-b.w*radius, x1=b.x+b.w*radius, z0=b.z-b.d*radius, z1=b.z+b.d*radius
     const strength=b.kind==='desk' ? .36 : b.label==='partition' ? .237 : .58
     const falloff=b.kind==='desk' ? 4 : b.label==='plant' ? 32 : 11
-    const startZ=Math.max(0,Math.floor((z0+5)*scale)), endZ=Math.min(h,(z1+7)*scale)
-    const startX=Math.max(0,Math.floor((x0-49)*scale)), endX=Math.min(w,(x1-47)*scale)
+    const startZ=Math.max(0,Math.floor((z0-1)*scale)), endZ=Math.min(h,(z1+1)*scale)
+    const startX=Math.max(0,Math.floor((x0-371)*scale)), endX=Math.min(w,(x1-369)*scale)
     for(let j=startZ;j<endZ;j++)for(let i=startX;i<endX;i++) {
-      const x=48+(i+.5)/scale, z=(j+.5)/scale-6
+      const x=370+(i+.5)/scale, z=(j+.5)/scale
       const dx=Math.max(0,x0-x,x-x1), dz=Math.max(0,z0-z,z-z1)
       const ao=1.-strength*Math.exp(-falloff*(dx*dx+dz*dz))
       data[w*j+i]=Math.min(data[w*j+i],Math.round(ao*255))
@@ -329,15 +330,24 @@ export function lightExecutiveFloor(material:Material,boxes:readonly Box[]) {
     `)
     shader.fragmentShader='varying vec3 vGround; uniform sampler2D groundContact;\n'+executive+
       shader.fragmentShader.replace('#include <lights_fragment_begin>',lights).replace('#include <opaque_fragment>', `
-        float ambient = texture2D(groundContact,(vGround.xz-vec2(48.,-6.))/vec2(42.,47.)).r;
-        // Dye the existing weave in the gallery. The clipped corners and
-        // brass double rule frame the prototype exactly between the glass.
-        vec2 q=abs(vGround.xz-vec2(69.,4.5))-vec2(1.9,8.);
-        float rim=max(max(q.x,q.y),.707*(q.x+q.y+.54));
-        float pixel=max(.005,fwidth(rim)*.55);
-        float trim=min(abs(rim+.13)-.046,abs(rim+.29)-.021);
-        vec3 dye=mix(vec3(.126,.68,.63),vec3(1.),smoothstep(-pixel,pixel,rim));
-        dye=mix(vec3(3.28,2.14,.74),dye,smoothstep(-pixel,pixel,trim));
+        vec2 plan=vGround.xz-vec2(370.,0.);
+        float ambient=texture2D(groundContact,plan/vec2(82.,70.)).r;
+        vec3 dye=vec3(.84,.96,1.07);
+        if(plan.x<50. && plan.y<25.) dye=vec3(1.39,1.15,.92);
+        if(abs(plan.x-62.)<9. && plan.y>49.) dye=vec3(.61,.81,.87);
+        if(plan.x<27. && plan.y>47.) {
+          // Staggered oak boards around a woven seating area. Both use
+          // the same ground plane so a distant edge cannot flicker.
+          float row=floor(plan.y*4.);
+          float grain=fract(sin(row*8.37)*491.);
+          vec2 tile=fract(vec2(plan.x/2.6+grain,plan.y*4.));
+          vec2 edge=min(tile,1.-tile)*vec2(2.6,.25);
+          float seam=smoothstep(.0,.012,min(edge.x,edge.y));
+          dye=vec3(2.15,1.55,.95)*(.86+.27*grain)*(.86+.14*seam);
+          vec2 q=abs(plan-vec2(11.,63.))-vec2(7.7,5.6);
+          float rim=max(q.x,q.y);
+          if(rim<0.) dye=mix(vec3(.49,.91,.94),vec3(1.85,1.7,1.37),1.-smoothstep(.03,.058,abs(rim+.22)));
+        }
         outgoingLight *= dye*upperLighting(vGround,vec3(0.,1.,0.))*ambient;
         #include <opaque_fragment>
       `)

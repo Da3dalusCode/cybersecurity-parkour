@@ -135,10 +135,10 @@ function ShiftHUD(){
   const prompt=touch?'Push the stick to sprint':<><kbd>Shift</kbd> + <kbd>W</kbd> Sprint</>
   const brief=r.overtime?'Overtime · Grab memos for +1s each.':r.cytek?'Take Fadi’s call at reception.':
     r.waterRoute?'Fill the bottle at the cold tap.':r.roam?area===10?'Hold '+(touch?'Slide':'C')+' on landing to roll.':area===5?'Hold '+(touch?'Jump':'Space')+' at the AC unit to climb.':'Find memos across all floors.':r.id===1?'Slide under the standing desk.':
-    r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the dispatch counter.':r.robot?'Check on Sam’s prototype.':
+    r.id===2?'Beat the clock. Two laps.':r.wing?'Vault the dispatch counter.':r.robot?'Meet Sam in the commons.':
     r.finale?'Rebalance the clusters.':r.roof?'Vault the picnic tables.':'Tap '+(touch?'Jump':'Space')+' at each desk. Aim for gold.'
   if(r.cutaway>0)return <div className={r.cytek?'cut call':'cut'}>
-    <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b>{r.cytek&&<small>President · Xceltek</small>}</div>
+    <div className="speaker"><b>{r.cytek?'Fadi Basma':'Sam'}</b><small>{r.cytek?'President · Xceltek':'CEO'}</small></div>
     <div className="caption">{r.cytek?fadiLine(FADI_CALL-r.cutaway):SAM_LINE}</div>
     {r.cytek&&<button className="high-route" onClick={()=>request('high')}>
       {!touch&&<kbd>H</kbd>} Library route <small>Roll on landing · +{DECK_BONUS} pts</small>

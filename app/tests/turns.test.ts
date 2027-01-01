@@ -4,7 +4,7 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {heading,wrap} from '../src/game/camera'
 import {DT,Engine} from '../src/game/engine'
 import {pastCorner,rejoinPoint,turnCue} from '../src/game/guide'
-import {clearInput,press,steer} from '../src/game/input'
+import {clearInput,lift,press,steer} from '../src/game/input'
 import {home,patch,request,start,state} from '../src/game/session'
 import {readProfile,saveProfile,STOPS} from '../src/game/shift'
 import {HIGH_ROUTE} from '../src/content/cytekLayout'
@@ -65,6 +65,34 @@ test('a left sign previews the studio, holding sprint stays straight, Recenter t
     assert.equal(cue(),undefined)
     assert.equal(turnCue(g.frame,angle+Math.PI,g.goal,g.nextGoal,false)?.turn,'back')
     assert.equal(turnCue(g.frame,angle-Math.PI+.005,g.goal,g.nextGoal,true)?.turn,'back')
+  })
+})
+
+test('a late projector turn can sprint beside the AV cases all the way to the scanner',()=>{
+  manual(0,(g,tick)=>{
+    patch({profile:{...state().profile,reduced:false}})
+    press('KeyW');press('ShiftLeft')
+    let stop=0,turnAt=-1,vault=0,slide=0,climb=0
+    let bypassed=false
+    for(let i=0;i<25/DT&&g.shift.stop<5;i++){
+      if(stop!==g.shift.stop){
+        stop=g.shift.stop
+        // Press G once per stop, after 200 ms or half a second at the projector.
+        turnAt=i+(stop===4?30:12)
+      }
+      if(i===turnAt)request('center')
+      const cue=g.message
+      vault=g.frame.vaultDistance!==undefined?vault+1:0
+      slide=cue.startsWith('C now')?slide+1:0
+      climb=cue.startsWith('Hold Space')?climb+1:0
+      if(vault===13||climb>10)press('Space');else lift('Space')
+      if(slide>10)press('KeyC');else lift('KeyC')
+      tick()
+      const {x,z}=g.frame.position
+      if(stop===4&&x>-49&&x< -48&&z> -3)bypassed=true
+    }
+    assert.ok(bypassed,'take the glass-side aisle rather than climbing over the cases')
+    assert.equal(g.shift.stop,5,'reach the scanner without another turn or reset')
   })
 })
 

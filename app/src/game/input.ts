@@ -31,7 +31,7 @@ export function readInput(yaw:number):Input {
   const input={
     x:(c*x+s*y)/mag,z:(s*x-c*y)/mag, jump,roll,held:down('Space'),
     sprint:down('Shift','ShiftLeft','ShiftRight') || Math.hypot(stick.x,stick.y)>.78,
-    slide:down('KeyC','ControlLeft','ControlRight')
+    slide:down('KeyC')
   }
   jump=roll=false
   return input
@@ -62,7 +62,7 @@ export function bindInput() {
     else lift('Shift')
   }
   function keyDown(e:KeyboardEvent){
-    if(e.altKey || e.metaKey || e.ctrlKey && e.code!=='ControlLeft' && e.code!=='ControlRight' && !pressed.has('ControlLeft') && !pressed.has('ControlRight')) return
+    if(e.altKey || e.metaKey || e.ctrlKey) return
     const {phase,panel,lab,debug}=state()
     const k=e.code
     if(k==='Escape'){if(!e.repeat)escapeMenu();return}
@@ -130,7 +130,7 @@ export function bindInput() {
     }
     if(k==='Tab')return
     if(k==='Space' && e.target instanceof HTMLButtonElement) e.target.blur()
-    if(['Space','Backspace','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','ControlLeft','ControlRight'].includes(k)) e.preventDefault()
+    if(['Space','Backspace','ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(k)) e.preventDefault()
     if(e.repeat)return
     if(k==='KeyH'&&state().shift.cytek&&state().shift.cutaway>0){request('high');return}
     if(k==='Space'&&(state().shift.cutaway>0||state().shift.interaction>0)){request('skip');return}

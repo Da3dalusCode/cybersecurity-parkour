@@ -11,7 +11,7 @@ export function routeKey(id:number){
   if(!Number.isInteger(id)||!SHIFTS[id])return ''
   return SHIFTS[id].route.map(stop=>[stop,...STOPS[stop].point].join(',')).join('/')
 }
-const bounds=[[-68,34,-23,110],[47,91,-85,42],[98,179,-92,41],[189,227,-9,135],[250,350,-7,45]]
+const bounds=[[-68,34,-23,110],[369,453,-1,71],[98,179,-92,41],[189,227,-9,135],[250,350,-7,45]]
 export const raceBounds=(id:number)=>bounds[Math.max(0,id-3)]
 
 // Reject oversize and noncanonical payloads before decoding. Every pose is

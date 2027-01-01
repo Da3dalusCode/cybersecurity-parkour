@@ -4,7 +4,6 @@ import {RACK_07,BACK_DOOR} from '../game/roulette'
 // Extensions start at the open ends of three existing floors. Collision,
 // furniture and scoring all use these same dimensions, including doorways.
 export const DISPATCH_ROUTE=[4,5,6,80,81,82,83,84,85,86,87,7,8,9]
-export const PURSUIT=[10,11,90,91,92,93,94,95,96,12,13,14]
 export const RECOVERY=[20,100,101,102,103,104,21,22,23,24]
 
 function department(x0:number,x1:number,z0:number,z1:number,height:number,south:boolean){
@@ -101,40 +100,6 @@ export const studio=department(-34,21,42.14,106,5.6,true)
   obstacle('under',-15,74)
   memos.push([12.65,1.3,58],[-15,1.6,59],[-28,2.33,75],[-6.5,1.3,45.6])
 }
-export const lab=department(48,90,-83,-6.18,6.25,false)
-{
-  const {objective,place,obstacle,memos}=lab
-  objective('Fabrication','Kill the charger','Charger offline','It’s running on reserve power. Follow it into fabrication.',[84,0,-41],1.65,0)
-  obstacle('bench',84,-16)
-  obstacle('under',84,-25)
-  obstacle('case',84,-34)
-  place('partition','wall',77,-39,.15,5.1,65)
-  place('partition','wall',63,-52,.15,5.1,38)
-  place('incline','ramp',84,-56,6,2.6,14,0,'-z')
-  place('rostrum','floor',84,-66.5,6,2.6,7)
-  place('rostrum','floor',69,-76.5,42,2.6,13)
-  objective('Test track','Close the test track','Track closed','Chase it up the ramp to the observation bridge.',[84,2.6,-76],0,-1.75)
-  obstacle('case',84,-46)
-  obstacle('under',84,-67,false,2.6)
-  objective('Control room','Cut remote control','Remote disconnected','Clear the technicians’ table and reach the red switch.',[54,2.6,-76],0,-1.75)
-  obstacle('bench',72,-76,true,2.6)
-  obstacle('case',62,-76,true,2.6)
-  // Leave a clear drop in front of the runner and a ramp on the right.
-  place('incline','ramp',50,-63,3.6,2.6,14,0,'-z')
-  objective('Repair line','Stop the assembly line','Line stopped','Roll off the deck or take the side ramp.',[54,0,-22],-1.8,0)
-  for(const z of [-60,-43,-29])obstacle('case',54,z)
-  obstacle('under',54,-52)
-  place('partition','wall',62,-13,.15,5,12)
-  objective('Design office','Lock the service door','Door locked','Catch it before it gets back into the demo.',[69,0,-22],1.8,0)
-  obstacle('case',61.5,-22,true)
-  objective('Prototype gallery','Recall the robot','Signal received','Through the gallery doors. Bring the robot back to its dock.',[69,0,8],-1.76,0)
-  obstacle('under',69,-13)
-  // Reuse the existing East gallery switch after completing the bypass.
-  lab.tasks.push({room:'East gallery',title:'Isolate the battery',done:'Battery isolated',point:[84,0,8],fixtures:['fuse'],
-    camera:[87.1,3.72,4],radius:1.45,hint:'Back over the display tables to the power switch.'})
-  memos.push([84,2.7,-56],[54,1.15,-66],[54,1.36,-36],[69,1,-4])
-}
-
 export const plant=department(190,226,64.2,131,6.2,true)
 {
   const {objective,place,obstacle,memos}=plant
@@ -157,7 +122,7 @@ export const plant=department(190,226,64.2,131,6.2,true)
   obstacle('case',218,71)
   memos.push([198,1.34,46],[198,1.36,54],[198,2.54,114],[218,1.42,115],[218,1.4,55],[218,1.46,44])
 }
-export const departments=[studio,lab,plant]
+export const departments=[studio,plant]
 
 // Furnish the long sides as working rooms. Full-height equipment bounds
 // also provide a solid wall-run line alongside the carts below.
@@ -176,16 +141,6 @@ studio.place('partition','wall',10.31,71.9,5.96,4.6,.19)
 studio.place('partition','wall',7.34,65,.21,4.7,9)
 studio.place('wallLine','wall',-.49,72,.18,4.7,12)
 studio.memos.push([-1.07,2.51,73])
-for(const [x,z] of [[50.2,-17],[50.2,-38],[50.2,-52],[58.78,-29],[58.78,-48],[58.78,-63],
-  [65.19,-26],[72.72,-15],[74.25,-36],[74.25,-50],[79.74,-42],[88.6,-26],[88.6,-13]]){
-  lab.place('workcell','prop',x,z,1.68,2.02,6.25)
-}
-for(const z of [-34,-48,-62]){
-  lab.place('robotArm','prop',69,z,5,3.56,5)
-  lab.place('robotArm','prop',88.18,z,2.46,3.56,3.8)
-}
-lab.place('wallLine','wall',52.94,-42,.18,4.6,11.5)
-lab.memos.push([53.57,2.6,-43])
 for(const x of [192.5,203.65,212.35,224]){
   for(const z of [71.5,82,92.5,103,113.5]){
     if(x===224&&z>107)continue
@@ -195,12 +150,9 @@ for(const x of [192.5,203.65,212.35,224]){
 plant.place('wallLine','wall',219.02,110,.18,4.7,10)
 plant.memos.push([218.43,2.6,110])
 
-// The openings face either a ramp or an intentional drop with a roll lane.
+// Keep the intentional drops and landing lanes clear of railings.
 for(const x of [-30.97,-25.03])studio.place('handrail','rail',x,88,.09,1,12,2.5)
 studio.place('handrail','rail',-21.5,103.95,19,1,.09,2.5)
 studio.place('handrail','rail',-20.27,94.06,9.37,1,.09,2.5)
-for(const x of [81.04,86.96])lab.place('handrail','rail',x,-66.5,.09,1,7,2.6)
-lab.place('handrail','rail',68.4,-70.07,24.7,1,.09,2.6)
-lab.place('handrail','rail',69,-81,37,1,.09,2.6)
 plant.place('handrail','rail',208.33,120.06,14.35,1,.09,2.6)
 plant.place('handrail','rail',208,129.64,33.7,1,.09,2.6)

@@ -1,78 +1,104 @@
-import type {Box, Point, Task} from '../game/types'
+import type {Box,Point,Task} from '../game/types'
+import type {Seat} from './staffReactions'
 import {EXEC_LIFT} from './liftLayout'
+import {TEAM_BOXES,TEAM_SEATS} from './teamLayout'
+import {PRIVATE_BOXES,PRIVATE_SEATS,SUITE_X,SAM_OFFICE} from './privateLayout'
+export {SAM_OFFICE,SAM_POSITION,SAM_DESK,SAM_VISIT,SAM_WELCOME,SAM_AT_DESK} from './privateLayout'
 
-export const ROBOT_HOME:Point=[69,0,10.3]
-export const EXEC_SPAWN: Point=[69,0,-1.6]
-export const EXEC_TASKS: Task[]=[
-  {title:'Check the robot',room:'Prototype gallery',point:[69,0,8],radius:1.65,camera:[72.85,3.15,10.9],
-    hint:'Sam’s calling from his office. Check the robot.'},
-  {title:'Cut motor power',room:'East gallery',point:[84,0,8],radius:1.45, fixtures:['fuse'],camera:[87.1,3.72,4],
-    hint:'It’s loose! Chase it over the display tables.'},
-  {title:'Trip the relay',room:'Observation deck',point:[84,1.28,33],radius:1.45, fixtures:['fuse'],camera:[80.12,4.84,36],
-    hint:'Up the steps. Slide under the maintenance bench.'},
-  {title:'Arm the override',room:'Demo studio',point:[55,0,33],radius:1.45, fixtures:['fuse'],camera:[49.6,4.08,28],
-    hint:'Follow the robot down the ramp. Jump onto the long table.'},
-  {title:'Stop the robot',room:'West gallery',point:[55,0,9.8],radius:3.35,camera:[51,3.89,5.9],
-    hint:'Get close. Yell the voice command to shut it down.'}
+// Plan coordinates are metres from the northwest corner. The whole floor
+// has a dedicated horizontal range beyond Cytek, including for saved races.
+export const WEST=SUITE_X, HEIGHT=SAM_OFFICE.h
+export const at=(x:number,z:number,y=0):Point=>[WEST+x,y,z]
+export const EXEC_SPAWN=at(6,64),ROBOT_HOME=at(12,64),SAM_START=at(12.6,61.84)
+export const COMMONS_GUESTS:Point[]=[at(9.76,60.46),at(10.78,60.94),at(10.1,66.97),at(11.64,66.52)]
+export const FINISH=at(18,10)
+export const PURSUIT=[10,11,90,91,92,93,94,95,96,12,13,97,14]
+function stop(point:Point,room:string,title:string,hint:string,done:string,dx:number,dz:number,radius=1.16):Task{
+  return {point,room,title,hint,done,radius,camera:[point[0]+dx,3.71,point[2]+dz]}
+}
+// The opening cue is on the approach to Sam. All twelve running legs
+// have a clear turn or a destination, with no pickups required to advance.
+export const EXEC_TASKS=[
+  stop(at(10.55,64),'Commons','Meet Sam’s robot','Join the group by the windows.','It’s off!',3.6,4,1.48),
+  stop(at(34,64),'Commons','Catch up to the robot','Vault the sofa and coffee counter.','Into the print room',3.8,2.6),
+  stop(at(47,54),'Boardroom','Cross the table','Jump onto the table, then slide between the chairs.','Meeting adjourned',3.7,3.4),
+  stop(at(47,18),'Central aisle','Head for the glass lounge','Back through the crossing. This time go straight.','Take the shortcut',-2.5,-4),
+  stop(FINISH,'Executive suite','Stop the robot','Get close and yell CYBERSECURITY!','Robot stopped',1.7,1.7,3.35)
 ]
-export const EXEC_BOXES: Box[]=[]
-function place(label:string,kind:Box['kind'],x:number,z:number,w:number,h:number,d:number,base=0,ramp?:Box['ramp']){
-  EXEC_BOXES.push({label,kind,x,y:base+h/2,z,w,h,d,ramp})
+export const OFFICE_TASKS=[
+  stop(at(34,43),'Print room','Through the print room','Slide under the worktable and vault the sorting counter.','Print room clear',-3,-3.5),
+  stop(at(7,43),'Support','Cut across Support','Vault the ends of both desk banks.','Past the desks',-3,2.8),
+  stop(at(7,29),'Support','Turn at the windows','Slide under the standing desk.','Clear of the phones',-3,-3.2),
+  stop(at(59,29),'Support','Race to training','Over the desks, then jump onto the project table.','Training ahead',3,3.4),
+  stop(at(59,7),'Training','Through the classroom','Vault the first desk, slide under the next.','Past the classroom',-3,-3.5),
+  stop(at(76,7),'Training','Cut across the table','Jump onto the wide table and turn at the windows.','Window aisle',3,-3),
+  stop(at(76,54),'Sales','Down the window aisle','Chain the desks all the way to the boardroom.','Into the meeting',3.5,3),
+  stop(at(18,18),'Glass lounge','Beat it through the lounge','The robot’s going around. Vault both sofas.','By Sam’s office',-2.4,3)
+]
+export const OFFICE_MEMOS:Point[]=[
+  at(17,64,1.47),at(25,64,1.5),at(34,57,.56),at(34,49,1.46),
+  at(27,43,1.48),at(19.2,43,1.48),at(7,36,.54),at(15.9,29,1.46),at(24,29,1.46),
+  at(33,29,1.52),at(53,29,1.5),at(59,21,1.52),at(59,14,.57),at(67,7,1.53),
+  at(76,15,1.5),at(76,25,.58),at(76,36,1.5),at(76,46,1.46),at(64,54,1.54),
+  at(60,54,1.35),at(47,47,1.48),at(47,37,.55),at(36,18,1.48),at(27,18,1.48),
+  at(22,50.1,2.02),at(6,6.2,1.05)
+]
+export const EXEC_BOXES:Box[]=[...PRIVATE_BOXES,...TEAM_BOXES,...EXEC_LIFT.boxes]
+export const EXEC_SEATS:Seat[]=[...PRIVATE_SEATS,...TEAM_SEATS]
+function place(label:string,kind:Box['kind'],x:number,z:number,w:number,h:number,d:number,base=0){
+  EXEC_BOXES.push({label,kind,x:WEST+x,y:base+h/2,z,w,h,d})
 }
-place('floor','floor',69,17.5,42,.2,47,-.2)
-place('ceiling','prop',69,17.5,42,.09,47,6.25)
-for(const x of [47.91,90.09])place('city','wall',x,17.5,.18,6.25,47)
-place('wall','wall',69,41.09,42,6.25,.18)
-for(const [x,w] of [[57.5,19],[76.5,11],[88,4]])place('wall','wall',x,-6.09,w,6.25,.18)
-EXEC_BOXES.push(...EXEC_LIFT.boxes)
-for(const x of [69,84])place('threshold','floor',x,-6.09,4,.2,.18,-.2)
-for(const x of [59.52,78.48])place('partition','wall',x,21.5,.12,4.1,20)
-for(const x of [62.35,75.65])place('partition','wall',x,5,8.84,3.92,.14)
-for(const x of [64.55,73.45])place('woodWall','wall',x,13.7,6.84,4.72,.22)
-// Private office against the back wall. Keep the cross-floor chase lane clear.
-for (const x of [61.1,69.85]) place('partition','wall',x,38.32,.12,3.52,5.36)
-place('partition','wall',63.62,35.64,5.04,3.52,.12)
-place('partition','wall',69.18,35.64,1.34,3.52,.12)
-place('lintel','prop',67.325,35.64,2.37,.88,.14,2.64)
-place('boss','desk',65.4,38,3.05,.83,1.17)
-place('sam','prop',67.35,38.5,.72,1.84,.74)
-place('plant','prop',61.84,36.46,.68,1.45,.68)
-place('plant','prop',69.08,40.22,.68,1.45,.68)
-place('shelves','prop',63.72,40.7,4.3,2.48,.48)
-place('show','desk',76.18,8,1.13,.74,3.16)
-place('show','desk',80.1,8,1.18,.78,2.72)
-place('fuse','prop',86.03,8,.65,1.65,1.17)
-place('fuse','prop',84,35.15,1.17,1.65,.65,1.28)
-place('fuse','prop',53.05,33,.65,1.65,1.17)
-place('fuse','prop',55,6.25,1.17,1.65,.65)
-place('show','desk',84,13.24,3.4,.82,.94)
-for(let i=0;i<8;i++)place('step','stair',84,16.2+i*.44,12,(i+1)*.16,.44)
-place('deck','floor',84,30.15,12,1.28,21.7)
-place('bar','low',84,25.38,3.26,.12,.88,2.34)
-for(const x of [82.59,85.41])place('barLeg','prop',x,25.38,.09,1.06,.79,1.28)
-place('ramp','ramp',74,35,8,1.28,12,0,'x')
-place('long','desk',65.4,33,3.96,.77,2.12)
-for(const z of [27.4,21.5,15.6])place('show','desk',55,z,3.6,.79,.94)
-for(const x of [59.55,78.45]){
-  for(const z of [1.6,10.3,38.7])place('column','wall',x,z,.62,6.25,.62,z>36&&x>78?1.28:0)
+export const BAYS=[[41,30.5,82,61],[20,65.5,40,9]] as const
+for(const [x,z,w,d] of BAYS){
+  place('floor','floor',x,z,w,.2,d,-.2)
+  place('ceiling','prop',x,z,w,.1,d,HEIGHT)
 }
-for(const x of [51.49,55.45,81.5,87.55]){
-  place('sofa','obstacle',x,-2.64,2.81,.82,.973)
-  place('lounge','desk',x,-.35,2.12,.54,1)
+// The print room projects south of the main window wall.
+export const PERIMETER=[
+  [41,-.1,82,0],[82.1,30.5,61,-Math.PI/2],[61,61.1,42,Math.PI],
+  [40.1,65.5,9,-Math.PI/2],[20,70.1,40,Math.PI],[-.1,35,70,Math.PI/2]
+] as const
+for(const [x,z,w,yaw] of PERIMETER){
+  const turned=Math.abs(yaw)===Math.PI/2
+  place('outside','wall',x,z,turned?.2:w,HEIGHT,turned?w:.2)
 }
-for(const [x,z] of [[62,7],[76.2,12.31],[62.25,12.25],[72.77,2.1],[65.23,2.1],
-    [49.62,38.5],[72,12.55],[49.7,2.9],[88.28,2.52],[88.21,31.4],[81,38.25],[85,38.25]]){
-  place('plant','prop',x,z,.68,1.45,.68,z>19&&x>78?1.28:0)
+export const DIVIDERS:Box[]=[]
+function wall(x:number,z:number,w:number,d:number,glass=true){
+  const panel:Box={label:glass?'partition':'plaster',kind:'wall',x:WEST+x,z,w,d,y:HEIGHT/2,h:HEIGHT}
+  EXEC_BOXES.push(panel);DIVIDERS.push(panel)
 }
-// Two side galleries and the central prototypes hall allow long parkour lines
-// independent of the marked chase. A narrow elevated walk runs above the pit.
-for(const x of [62.2,75.8]){
-  for(const z of [16.55,22.84,28.2])place('exhibit','desk',x,z,3.6,.86,1.6)
+const across=(a:number,b:number,z:number,glass=true)=>wall((a+b)/2,z,b-a,.14,glass)
+const along=(x:number,a:number,b:number,glass=true)=>wall(x,(a+b)/2,.14,b-a,glass)
+across(0,10.8,47,false);across(14.8,29,47,false)
+along(27,47,60,false);along(27,67,70,false)
+across(39,43,47,false);along(43,41,47,false)
+along(40,52,61,false);across(40,44,52,false);across(50,53,52)
+along(50,0,24,false);across(50,56,24);across(62,66,24)
+along(66,12,24);across(66,73,12);across(78.5,82,12)
+along(43,32,35.5);along(51,33,41);across(51,55,41);across(59,69,41);along(69,32,41)
+across(53,71,49,false)
+// An acoustic wall separates the window seating from the last Sales desks.
+// The inlaid stripes mark the optional wall run past the final desk.
+place('wallLine','wall',77.17,45,.14,HEIGHT,10)
+place('commonsSofa','obstacle',80.86,45,.973,.82,2.81)
+place('sideTable','prop',79.32,45,.83,.53,1.68)
+for(const z of [41.85,48.15])place('plant','prop',80.68,z,.67,1.48,.67)
+for(const x of [53,71]){
+  along(x,49,51.45);along(x,56.55,61)
 }
-for(let i=0;i<7;i++){
-  const z=15.3+i*2.05
-  place('pod','obstacle',69+(i%2?.7:-.7),z,1.75,.45+.37*(3-Math.abs(3-i)),1.5)
+for(const [x,,z] of COMMONS_GUESTS)place('staff','prop',x-WEST,z,.65,1.78,.65)
+// The two sofas and end table form a seating nook by the windows.
+place('commonsSofa','obstacle',17,64,.973,.82,2.81)
+place('commonsSofa','obstacle',15.02,66.58,2.81,.82,.973)
+place('sideTable','prop',17,66.58,.96,.56,.96)
+place('island','desk',25,62.38,1.1,.937,6.24)
+place('pantry','prop',21.08,47.58,9.16,2.6,1.02)
+place('records','obstacle',22,50.1,5.16,1.41,1.46)
+for(const z of [59.96,61.43])place('stool','prop',23.98,z,.51,.73,.51)
+export const CAFE_TABLES=[1.69,9.15]
+for(const x of CAFE_TABLES){
+  place('cafeTable','desk',x,52.6,1.64,.77,1.64)
+  for(const side of [-1,1])place('cafeSeat','prop',x,52.6+side*1.24,.69,1.1,.72)
 }
-for(const x of [50.17,51.8])for(let j=0;j<6;j++)place('pod','obstacle',x,13.1+2.5*j,1.45,.45+.32*(j%4),1.55)
-for(const x of [81.2,85.75])for(const z of [22.3,29.42])place('exhibit','desk',x>84?87.4:81.2,z,2.76,.85,.92,1.28)
-for(const x of [54,59])place('sofa','obstacle',x,39.5,2.81,.82,.973)
+export const PLANTS=[[1.1,48.3],[1.25,68.6],[19.3,68.96],[26,58.79],[25.92,68.9],[49,11.4],[49.1,42.35],[65.04,23.12]]
+for(const [x,z] of PLANTS)place('plant','prop',x,z,.67,1.48,.67)

@@ -1,7 +1,7 @@
 import {FRONT_TASKS,FRONT_LAP,FRONT_MEMOS,FRONT_ROUTES} from '../content/frontLayout'
-import {studio,lab,plant,DISPATCH_ROUTE,PURSUIT,RECOVERY} from '../content/departments'
+import {studio,plant,DISPATCH_ROUTE,RECOVERY} from '../content/departments'
 import { TASKS, WING_TASKS, SPAWN, VAULTS } from '../content/layout'
-import {EXEC_TASKS} from '../content/executiveLayout'
+import {EXEC_TASKS,OFFICE_TASKS,OFFICE_MEMOS,PURSUIT} from '../content/executiveLayout'
 import {ROOF_TASKS,TERRACE_TASKS,TERRACE_MEMOS,ROOF_ROUTE} from '../content/roofLayout'
 import {DATA_TASKS} from '../content/dataLayout'
 import {COFFEE,inReach} from '../content/coffeeLayout'
@@ -20,7 +20,7 @@ export const SHIFTS = [
   { name: 'Paper chase', brief: 'Run the demo route in reverse. Bring back five lost memos.', route: FRONT_ROUTES[1], limit: 0, pages: 5, par: 68 },
   { name: 'Last pickup', brief: 'One office lap, then a longer delivery run through the studio. Beat the closing bell.', route: FRONT_ROUTES[2], limit: 100, pages: 0, par: 82 },
   { name: 'Warehouse', brief: 'Stage the client PCs, test the switches and get the order onto the truck at dock four.', route: DISPATCH_ROUTE, limit: 0, pages: 0, par: 72 },
-  { name: 'Sam’s robot', brief: 'Chase a runaway prototype through the lab and yell the shutdown command.', route: PURSUIT, limit: 0, pages: 0, par: 70 },
+  { name: 'Sam’s robot', brief: 'Sam’s showing everyone his robot in the commons. It takes off! Catch it and yell CYBERSECURITY!', route: PURSUIT, limit: 0, pages: 0, par: 70 },
   { name: 'On the roof', brief: 'Cross the plant deck, climb to the beacon and get the rooftop garden running.', route: ROOF_ROUTE, limit: 0, pages: 0, par: 68 },
   { name: 'Server room', brief: 'Bring the cooling plant back online, then rebalance the cluster.', route: RECOVERY, limit: 0, pages: 0, par: 68 },
   { name: 'Incident response', brief: 'Trace a fake invoice across Cytek. Deliver the signed incident report and Fadi’s tea.', route: CYTEK_ROUTE, limit: 0, pages: 0, par: 70 },
@@ -40,7 +40,7 @@ export const ASSIGNMENTS=[
   'Collect ten memos before clocking out',
   'Complete both laps without a stumble or reset',
   'Slide under both the roller bench and sorting bench',
-  'Arm the override in under 52 seconds',
+  'Reach the lounge in under 52 seconds',
   'Build a five-move chain on the roof',
   'Vault, slide and jump in a single run',
   'Slide across the boardroom table'
@@ -55,9 +55,16 @@ function register(first:number,tasks:typeof STOPS){
 register(40,FRONT_TASKS)
 register(60,TERRACE_TASKS)
 register(80,studio.tasks)
-register(90,lab.tasks)
+register(90,OFFICE_TASKS)
 register(100,plant.tasks)
-const lapLine={...TASKS[3],fixtures:undefined,point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
+// Earlier objectives stored their confirmations separately.
+const confirmations:Record<number,string>={
+  0:'Printed',1:'Coffee secured',2:'Meeting started',3:'Back at desk',
+  15:'Reserved',16:'Wind logged',17:'AC online',18:'Meter read',19:'Lift called',
+  20:'Host A at 98%',21:'Replicas in sync',22:'Host C online',23:'VMs migrated',24:'Cluster healthy',
+  25:'Call received',26:'Report collected',27:'Report signed',28:'Tea for Fadi',29:'Report delivered'
+}
+const lapLine={...TASKS[3],fixtures:undefined,done:'Lap one',point:SPAWN,radius:1.35,title:'Start lap two',room:'Front office'}
 export const DISPATCH_MEMOS: Point[] = [[8.2,1.64,35.5],[1.8,1.46,35.5]]
 export const MEMOS: Point[] = [
   [0,1.35,8], [0,1.35,3.3], [0,1.35,-1.4], [0,.95,-7.8],
@@ -68,8 +75,7 @@ export const MEMOS: Point[] = [
   ...DISPATCH_MEMOS,[-6.5,.48,30.1],[-6.5,1.39,26.55],
   [-2.5,1.4,23.2],[2,1.37,23.2],[-4.23,2.01,39.095],[.71,1.46,28.26],
   [-2.31,1.26,29.47],[18.82,2.7,39.54],[-8.15,1.55,29.64],
-  [76.2,1.44,8],[80.1,1.4,8],[84,1.5,13.24],[84,1.85,25.38],[65.4,1.4,33],
-  [55,1.4,27.4],[55,1.4,21.5],[55,1.4,15.6],[69.7,2.13,21.45],[50.17,2,20.6],
+  ...OFFICE_MEMOS,
   [118,1.46,2.45],[118,1.5,7.48],[118,2.45,25],[128.8,2.82,31.75],[141.4,1.93,31.75],
   [146,1.87,25.3],[146,.52,14],[146,1.55,6],[136,1.42,-4],[121,.93,-5.41],
   [198,1.55,5],[198,1.3,12],[198,1.6,19],[198,1.5,26],[204,1.56,35],[211,1.6,35],
@@ -77,7 +83,7 @@ export const MEMOS: Point[] = [
   [208,2.11,39],[208,1.56,46],[208,1.35,51],
   [259,1.5,4],[259,1.52,18],[259,1.52,24],[264,1.15,31],[272.3,1.6,31],[276.4,1.5,31],
   [281,1.15,25],[281,1.55,16.8],[274,1,8],[265.5,1.36,24.9],DECK_MEMO,[266.6,1.15,5],...CYTEK_MEMOS,...TERRACE_MEMOS,
-  ...FRONT_MEMOS,...studio.memos,...lab.memos,...plant.memos
+  ...FRONT_MEMOS,...studio.memos,...plant.memos
 ]
 export const KNITS = [['Navy',[1,1,1]],['Spruce',[.74,1.55,.57]],['Cabernet',[2.1,.61,.55]],['Smoke',[1.53,1.22,.74]],['Royal',[.72,1.43,2.35]],['Copper',[3.15,1.15,.32]],['Cytek teal',[.46,1.95,1.22]],['Champagne',[3.76,2.57,1.17]],['Ultraviolet',[2.47,.75,2.7]],['Flame',[5.6,.73,.24]]] as const
 export const LEVELS = ['Desk jockey','Aisle sprinter','Cubicle climber','Wall runner','Office legend','Chief stunt officer']
@@ -346,14 +352,14 @@ export class Shift {
       case 1:return this.collected.size>=10
       case 2:return this.stop>=this.config.route.length&&!this.resets&&!this.injuries
       case 3:return this.slides.size===2
-      case 4:return this.overrideTime<52
+      case 4:return this.loungeTime<52
       case 5:return this.longest>=5
       case 6:return ['vault','slide','jump'].every(action=>this.styles.has(action))
       case 7:return this.tableSlide
       default:return false
     }
   }
-  private overrideTime=Infinity
+  private loungeTime=Infinity
   get firstVisit(){return (this.config.route as readonly number[]).indexOf(this.taskIndexBefore())===this.stop-1}
   get stopped(){return this.stoppedAt>=0}
   get needsPapers() { return this.stop===this.config.route.length-1 && this.collected.size<this.config.pages }
@@ -475,17 +481,13 @@ export class Shift {
     if(this.stopped&&this.elapsed-this.stoppedAt<1.8)return
     if(this.collected.size===before)this.mark('checkpoint',p)
     this.spots.length=0
-    if(this.taskIndex===13)this.overrideTime=this.elapsed
+    if(this.taskIndex===13)this.loungeTime=this.elapsed
     this.lastStamp=this.elapsed
     this.splits.push(this.elapsed)
     if(this.taskIndex===1)this.boostUntil=this.elapsed+COFFEE_SECONDS
+    const message=this.goal.done??confirmations[this.taskIndex]
     this.stop++
-    this.note(STOPS[this.taskIndexBefore()].done??['Printed','Coffee secured','Meeting started',this.id===2&&this.stop===FRONT_LAP+1?'Lap one':'Back at desk',
-      'Dock pass issued','Imaging client PCs','All ports online','Scanned','Manifest in hand','Order dispatched',
-      'Robot loose!','Power cut','Relay tripped','Override armed','Robot offline',
-      'Reserved','Wind logged','AC online','Meter read','Lift called',
-      'Host A at 98%','Replicas in sync','Host C online','VMs migrated','Cluster healthy',
-      'Call received','Report collected','Report signed','Tea for Fadi','Report delivered'][this.taskIndexBefore()],this.stopped?0:250)
+    this.note(message,this.stopped?0:250)
     if (this.stop===this.config.route.length) {
       this.timeBonus=Math.max(0,Math.ceil((this.config.par*1.6-this.elapsed)*25))
       this.score+=this.timeBonus+(this.assignment?500:0)
@@ -495,7 +497,7 @@ export class Shift {
   taskIndexBefore() { return this.config.route[Math.max(0,this.stop-1)] }
   get stamps() {
     return [
-      {label:this.wing?'Order dispatched':this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
+      {label:this.robot?'Robot stopped':this.wing?'Order dispatched':this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
       {label:'Finish in '+this.config.par+'s',ok:this.outcome==='success' && this.elapsed<=this.config.par+1e-7},
       {label:ASSIGNMENTS[this.id]+' · 500 pts',ok:this.assignment}
     ]

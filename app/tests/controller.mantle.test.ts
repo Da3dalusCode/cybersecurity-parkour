@@ -73,7 +73,7 @@ test('mount real desks, counters, storage, seats, freight and mechanical equipme
   climb(BOXES, [-6.04, 0, 8.32], 0, .64)
   climb(BOXES, [4.11, 0, 25.565], 0, .83)
   climb(BOXES, [-4.23, 0, 38.09], 0, 1.154)
-  climb(EXEC_BOXES, [50.17, 0, 19.43], 0, 1.41)
+  climb(EXEC_BOXES, [392, 0, 51.25], Math.PI, 1.41)
   climb(ROOF_BOXES, [128.8, 1.44, 29.6], 0, 2.39)
   climb(ROOF_BOXES, [146, 0, 6.18], 0, .79)
   climb(ROOF_BOXES, [122.65, 1.44, 34.4], 0, 3.31)

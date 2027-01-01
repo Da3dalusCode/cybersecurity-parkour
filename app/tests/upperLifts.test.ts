@@ -48,15 +48,16 @@ test('all upper lifts can be approached on foot but cannot be called through a w
   }
 })
 
-test('the lab side of the executive lift is sealed and both chase portals have continuous floors',()=>{
+test('the office side of the executive lift is sealed and commons exits have continuous floors',()=>{
   const {shaft:{x,z,d}}=EXEC_LIFT
-  assert.ok(world.blocked(x,0,-6.49,HEIGHT))
-  assert.ok(!atLift(x,-6.49))
-  assert.ok(!world.blocked(x,0,z-d/2-.32,HEIGHT))
-  assert.ok(!atLift(x,z-d/2-.32))
-  for(const portal of [69,84]){
+  assert.ok(world.blocked(x,0,z-d/2,HEIGHT))
+  assert.ok(!atLift(x,z-d/2))
+  assert.ok(!world.blocked(x,0,z-d/2-.45,HEIGHT))
+  assert.ok(!atLift(x,z-d/2-.45))
+  for(const [cx,cz,turned] of [[404,47,false],[382.8,47,false],[397,63.5,true]] as const){
     for(const dx of [-1.5,0,1.5])for(let i=0;i<90;i++){
-      const x=portal+dx,z=-5.59-i*.05
+      const advance=(i-45)*.025
+      const x=cx+(turned?advance:dx),z=cz+(turned?dx:advance)
       assert.ok(hasFloor(x,z)&&!world.blocked(x,0,z,HEIGHT)&&!atLift(x,z),`blocked lane at ${x},${z}`)
     }
   }

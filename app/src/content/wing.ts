@@ -81,7 +81,7 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       ground(scene,art,x-w/2,z-d/2,x+w/2,z+d/2,h,h)
       // The shaft splits two level strips. Only mark actual changes in height.
       if(Math.abs(Math.abs(z-d/2-FREIGHT_SHAFT.z)-FREIGHT_SHAFT.d/2)>.001)
-        m.block(0,h-.024,-d/2,w,.048,.061,yellow,'trim')
+        m.block(0,h-.021,-d/2,w,.054,.061,yellow,'trim')
       if(h===1.28){
         // Follow the upper deck past the bench and into the green doorway.
         // The ramp to the right is a separate route back to Dispatch.
@@ -95,9 +95,9 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
       }else for(const k of [-1,1])m.block(16.5-x+k*1.457,h+.004,0,.072,.003,d,yellow,'trim')
       break
     case 'wingStep':
-      m.block(0,h/2,0,w,h,d,'#84776c','trim')
-      m.block(0,h-.017,0,w,.034,d,'#777579','trim')
-      m.block(-.17,h-.005,0,.061,.014,d,'#dbb68c','trim')
+      m.block(0,(h-.034)/2,0,w,h-.034,d,'#84776c','trim')
+      m.block(.03,h-.017,0,w-.06,.034,d,'#777579','trim')
+      m.block(-w/2+.03,h-.017,0,.06,.034,d,'#dbb68c','trim')
       break
     case 'wingRamp':
       ground(scene,art,x-w/2,z-d/2,x+w/2,z+d/2,0,h)
@@ -110,7 +110,7 @@ function props(scene: Group, s: SetBuilder, art: Art, b: Box) {
     case 'balustrade':
       m.plane(0,h/2,0,w,h,'#8b9ba4','glass')
       m.block(0,h-.029,0,w,.058,.087,yellow,'trim')
-      for(const dx of [-1,0,1]) m.block(dx*(w/2-.03),h/2,0,.045,h,.061,metal)
+      for(const dx of [-1,0,1]) m.block(dx*(w/2-.03),(h-.058)/2,0,.045,h-.058,.061,metal)
       break
     case 'returnBin': {
       const bx=8.5+z-30.12

@@ -102,7 +102,7 @@ export function pencils(s: SetBuilder) {
 // A suspended modesty panel with an open leg well, a drawer pedestal and a
 // cable trough. The hardware is recessed so the top has a clean vault edge.
 function pedestal(s: SetBuilder, height: number, depth: number, veneer: string, edge: string) {
-  s.block(0,.043,0,.421,.086,depth-.094,'#56514f')
+  s.block(0,.031,0,.421,.062,depth-.094,'#56514f')
   s.block(0,.074,0,.475,.024,depth-.05,edge,'oak')
   s.block(0,height/2+.038,-.021,.479,height-.076,depth-.049,veneer,'oak')
   s.block(0,height/2+.037,depth/2-.031,.435,height-.08,.021,'#665446')
@@ -175,8 +175,10 @@ export function vaultMat(top:SetBuilder,depth:number){
   // Folded paper badge, shared by the low, clear hand plants on each shift.
   const h=Math.min(depth,.9)*.31
   face.fold([-.304,.02,.002],[.24,h,.002],[-.103,-.046,.002],'#fff2c2')
-  face.fold([-.103,-.046,.002],[.24,h,.002],[-.101,-.164,.002],'#7eb8b1')
-  face.fold([-.101,-.164,.002],[-.051,-.066,.002],[.023,-.11,.002],'#407b83')
+  // The wing and tail meet on the crease, a quarter of the way to the tip.
+  face.fold([-.103,-.046,.002],[.24,h,.002],[-.051,-.066,.002],'#7eb8b1')
+  face.fold([-.103,-.046,.002],[-.051,-.066,.002],[-.101,-.164,.002],'#7eb8b1')
+  face.fold([-.101,-.164,.002],[-.051,-.066,.002],[-.051+.207*.25,-.066-(h-.066)*.25,.002],'#407b83')
   face.fold([-.051,-.066,.002],[.24,h,.002],[.156,-h,.002],'#f5cf8a')
   for(const sign of [-1,1]){
     const edge=top.at(0,-.025,sign*(depth*.5+.005),sign<0?Math.PI:0)
@@ -333,7 +335,7 @@ function partition(m: SetBuilder, id: number, art: Art) {
   const felt = ['#458f90','#477c87','#476b79','#4f7b85','#4a7883'][id%5]
   const rail = '#314951'
   m.block(0,h/2,0,1.847,h-.043,.059,felt,'fabric')
-  m.block(0,h-.017,0,1.89,.034,.067,rail)
+  m.block(0,h-.021,0,1.89,.026,.067,rail)
   m.block(0,h-.004,.002,1.89,.008,.068,'#cfcbc3')
   m.block(0,.05,0,1.876,.10,.069,'#69635e')
   m.block(0,.091,0,1.876,.012,.071,rail)
@@ -903,7 +905,7 @@ export function furniture(art: Art) {
     fixture(area,b,art)
   }
   // Metal trim at the exposed edge of the raised floor.
-  s.block(12.3,DAIS-.059,3.02,2.59,.118,.079,iron)
+  s.block(12.3,DAIS-.053,3.02,2.59,.13,.079,iron)
   // Keep the intricate office furniture out of the draw list behind the
   // character. Desks sharing a row still share their buffers and draw calls.
   const stations = Array.from({length:3},section)

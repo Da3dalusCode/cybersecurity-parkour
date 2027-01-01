@@ -257,7 +257,7 @@ function equipment(b:SetBuilder,emissive:SetBuilder,art:Atlas,item:Box){
       cart.block(side*(len*.5-.101),h-.037,0,.028,.06,depth+.038,'#99aab0')
     }
     cart.block(0,h-.067,0,len-.076,.11,depth-.04,'#345463')
-    cart.block(0,h-.011,0,len-.138,.02,depth-.052,'#637584','trim')
+    cart.block(0,h-.011,0,len-.138,.02,depth-.097,'#637584','trim')
     cart.block(0,.217,0,len-.023,.066,depth-.05,'#425461')
     cart.block(0,.503,0,.665,.5,.609,'#323d45')
     for(const side of [-1,1]){
@@ -284,7 +284,7 @@ function equipment(b:SetBuilder,emissive:SetBuilder,art:Atlas,item:Box){
   for(let i=0;i<units;i++){
     const pos=(i+.5-units*.5)*width
     const box=cart.at(pos,.13,0)
-    box.block(0,height*.5,0,width-.025,height,depth-.05,'#343e4b')
+    box.block(0,(height-.046)*.5,0,width-.025,height-.046,depth-.05,'#343e4b')
     box.block(0,height-.024,0,width-.03,.044,depth-.036,'#6b7a84','trim')
     for(const edge of [-1,1]){
       box.block(edge*(width*.5-.071),height-.007,0,.04,.014,depth-.031,shell,'trim')

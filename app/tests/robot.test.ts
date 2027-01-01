@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { Vector3 } from 'three'
 import { createRobot, type RobotMode } from '../src/character/robot'
-import { EXEC_BOXES } from '../src/content/executiveLayout'
+import type { Box } from '../src/game/types'
+import { EXEC_BOXES, PURSUIT } from '../src/content/executiveLayout'
 import { makeWorld } from '../src/game/controllerWorld'
 import { robotAt } from '../src/game/robotRoute'
 
@@ -89,19 +90,28 @@ test('robot tucks both feet on a vault, brakes, powers down on one knee, and res
   assert.ok(pos('leftWrist').y < .94 && pos('rightWrist').y < .94)
 })
 
-test('the chase rig clears the stair treads and descending ramp with heel and toe', t => {
-  const bot = createRobot(EXEC_BOXES)
+test('the chase rig plants heel and toe across the route and on a stepped test surface in both directions', t => {
+  const steps:Box[]=Array.from({length:16},(_,i)=>{
+    const h=(i+1)*2.6/16
+    return {kind:'stair',label:'step',x:0,y:h/2,z:i*.5+.25,w:4,h,d:.5}
+  })
+  const terrain:Box[] = [...EXEC_BOXES,...steps,{kind:'floor',x:0,y:2.5,z:12,w:4,h:.2,d:8}]
+  const bot = createRobot(terrain)
   t.after(() => bot.dispose())
-  const { ground } = makeWorld(EXEC_BOXES.filter(b => b.kind === 'stair' || b.kind === 'ramp' || b.kind === 'floor'))
+  const { ground } = makeWorld(terrain.filter(b => b.kind === 'stair' || b.kind === 'ramp' || b.kind === 'floor'))
   const points = ['left', 'right'].flatMap(side => [
     { bone: bot.skeleton.getBoneByName(side + 'Foot')!, local: new Vector3(0, -.09, -.074) },
     { bone: bot.skeleton.getBoneByName(side + 'Toe')!, local: new Vector3(0, -.0214, .0881) },
   ])
   const sample = new Vector3()
   let time = 0, contacts = 0
-  for (const stage of [11, 12, 13, 14]) {
-    for (let frame = 0; frame < 206; frame++) {
-      const r = robotAt(stage, frame * dt)
+  for (const stage of [...PURSUIT.slice(1), 1, -1]) {
+    for (let frame = 0; frame < 244; frame++) {
+      const r = robotAt(Math.abs(stage), (stage < 0 ? 243 - frame : frame) * dt)
+      if (Math.abs(stage)===1) {
+        const z=(stage>0?frame:243-frame)*dt*3-2
+        Object.assign(r,{x:0,y:Math.min(2.6,Math.max(0,z*.325)),z,speed:3,yaw:stage>0?0:Math.PI,mode:'runaway'})
+      }
       bot.root.position.set(r.x, r.y, r.z)
       bot.root.rotation.y = r.yaw
       bot.update(time += dt, dt, r.speed, r.mode, r.air)
@@ -110,7 +120,7 @@ test('the chase rig clears the stair treads and descending ramp with heel and to
         sample.copy(point.local).applyMatrix4(point.bone.matrixWorld)
         const surface = ground(sample.x, sample.z, Infinity)
         assert.ok(sample.y >= surface - .003, `${point.bone.name} clips stage ${stage} at frame ${frame}`)
-        if (surface > .01 && surface < 1.27 && Math.abs(surface - sample.y) < .01) contacts++
+        if (surface > .01 && surface < 2.59 && Math.abs(surface - sample.y) < .01) contacts++
       }
     }
   }

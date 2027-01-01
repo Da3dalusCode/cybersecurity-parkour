@@ -46,6 +46,10 @@ export class SamPattern {
     bone('head','chest',[0,115,7])
     bone('jaw','head',[0,124,7])
     for (const s of sides) {
+      const stagger=s>0?4:-5
+      bone('hip'+s,'seat',[10.5*s,92-standingLift,0])
+      bone('knee'+s,'hip'+s,[13.6*s,51-standingLift,3.5+.73*stagger])
+      bone('ankle'+s,'knee'+s,[15*s,9-standingLift,stagger])
       bone('lid'+s,'head',[s*4.9,127.35,19.63])
       bone('brow'+s,'head',[s*5,130.8,19.9])
       // Standing, with elbows at ninety degrees in bind space. The cap

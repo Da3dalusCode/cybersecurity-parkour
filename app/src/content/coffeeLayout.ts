@@ -2,10 +2,10 @@ import type {Box,Point} from '../game/types'
 import {RADIUS} from '../game/controllerWorld'
 
 // In floor order. Keep the sprint line open and put the serving edge toward it.
-// The robot's lane is reserved, so its cart is just beyond the first turn.
+// The robot's lane is reserved, so its cart is beside the commons island.
 export const CARTS=[
   {x:8.23,z:24.94,yaw:Math.PI},
-  {x:82.50,z:10.85,yaw:Math.PI/2},
+  {x:390.95,z:58.3,yaw:0},
   {x:116.50,z:15.2,yaw:Math.PI/2},
   {x:196.50,z:8.6,yaw:Math.PI/2},
   {x:257.50,z:13.1,yaw:Math.PI/2},

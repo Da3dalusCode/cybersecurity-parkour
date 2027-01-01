@@ -12,10 +12,9 @@ import {createFinishes} from './finishes'
 import {lightInterior} from './lighting'
 import {createCoffee} from './coffee'
 import {CYTEK_SEATS} from './cytekLayout'
-import {seatedTeam} from './staff'
+import {commonsGuests,seatedTeam} from './staff'
 import type {createCytek} from './cytek'
-import {EXEC_BOXES} from './executiveLayout'
-import {lab} from './departments'
+import {COMMONS_GUESTS,EXEC_BOXES,EXEC_SEATS,ROBOT_HOME} from './executiveLayout'
 import {floorAt} from './building'
 import {SAM_CALL} from '../game/robotRoute'
 
@@ -29,6 +28,8 @@ function makeBuilding(){
   let papers:ReturnType<typeof createPaperPhysics>|undefined
   let errands:ReturnType<typeof createErrands>|undefined
   let executive:Group|undefined,roof:Group|undefined,hall:Group|undefined
+  let executiveTeam:ReturnType<typeof seatedTeam>|undefined
+  let guests:ReturnType<typeof commonsGuests>|undefined
   let team:ReturnType<typeof seatedTeam>|undefined
   let cytek:ReturnType<typeof createCytek>|undefined
   let hallArt:ReturnType<typeof createDataHall>|undefined
@@ -52,7 +53,9 @@ function makeBuilding(){
       if(id===2&&!executive){
         const {createExecutive,createRobot,createSam}=executiveFloor.assets
         executive=createExecutive(art)
-        bot=createRobot([...EXEC_BOXES,...lab.boxes])
+        executiveTeam=seatedTeam(executive,art,EXEC_SEATS)
+        guests=commonsGuests(executive,art,COMMONS_GUESTS,ROBOT_HOME)
+        bot=createRobot(EXEC_BOXES)
         executive.add(bot.root)
         sam=createSam(executive,art)
       }
@@ -112,13 +115,16 @@ function makeBuilding(){
     }
     if(id===3)roof?.userData.update?.(t,game,state().profile.reduced,state().phase==='replay')
     if(id===2&&bot&&sam){
+      executiveTeam?.(pos,t,dt,reaction,state().profile.reduced)
       const r=game.robot
+      guests?.(pos,r,t,state().profile.reduced)
       if(reset)for(let i=0;i<5;i++)bot.update(t,.18,0,'idle')
       bot.root.position.set(r.x,r.y,r.z)
       bot.root.rotation.y=r.yaw
       bot.update(t,dt,r.speed,r.mode,r.air)
       const beat=run.cutaway>0?SAM_CALL-run.cutaway:0
-      sam(t+beat,beat>0?Math.max(0,beat-alarmTime):dt,r.mode==='runaway',pos,run.cutaway>0?beat:undefined)
+      const age=run.roam?Infinity:(sample?.time??run.elapsed)-(run.splits[0]??Infinity)
+      sam(t+beat,beat>0?Math.max(0,beat-alarmTime):dt,age,pos,run.cutaway>0?beat:undefined)
       alarmTime=beat
     }
   }

@@ -146,7 +146,7 @@ export function windows(s: SetBuilder, width: number, art: Art, east: boolean, g
     const z=-15+Math.cos(i*8.2)*1.96
     const top=1.84 + Math.sin(17*i+(east ? .7 : 0))*1.59
     const colour = i%2===0 ? '#d7cfc5' : '#bbc8d3'
-    s.block(x,top-6,z,9.7,12,4,colour,'trim')
+    s.block(x,top-6.19,z,9.7,11.62,4,colour,'trim')
     s.block(x,top-.19,z,9.95,.38,4.24,'#ece4dc','trim')
     s.block(x,top+.2,z,3.23,.39,1.32,'#c0bcae','trim')
     s.block(x-.041,top+.024,z+1.822,9.74,.063,.255,'#aaa699','trim')
@@ -351,9 +351,10 @@ export function architecture(group: Group, art: Art) {
     if (item.kind==='wall') wallSegment(s,item,art,group)
     if (item.label==='step') {
       const top = item.y + item.h / 2
-      s.block(item.x,item.y,item.z,item.w,item.h,item.d,'#8d5741')
-      s.block(item.x,top-.025,item.z,item.w,.05,item.d+.007,'#325865')
-      s.block(item.x,top-.008,item.z-.19,item.w,.016,.046,'#e6c282')
+      s.block(item.x,item.y-.025,item.z,item.w,item.h-.05,item.d,'#8d5741')
+      // Split the tread and its brass edge at the seam, both flush at top.
+      s.block(item.x,top-.025,item.z+.0165,item.w,.05,item.d-.033,'#325865')
+      s.block(item.x,top-.025,item.z-item.d/2+.01,item.w,.05,.046,'#e6c282')
       const riser=s.at(item.x,top-.075,item.z-.204,Math.PI)
       riser.plane(0,0,0,item.w,.047,'#452e2b','trim')
       for(const side of [-1,1])riser.plane(side*2.23,0,.002,1.03,.022,'#ffde96','light')

@@ -199,7 +199,7 @@ function sleeve(f:Figure,id:number,arm:number,shoulder:Point,elbow:Point,wrist:P
   f.sweep([fore(.966,40+taper,40),fore(.985,40+taper,40)],low,10)
 }
 
-function hands(f:Figure,id:number,s:number,wrist:Point,head:Point) {
+function hands(f:Figure,id:number,s:number,wrist:Point,head:Point,standing:boolean) {
   const {skin}=team[id]
   const shadow=dye(skin,.88)
   const [x,y,z]=wrist
@@ -218,11 +218,28 @@ function hands(f:Figure,id:number,s:number,wrist:Point,head:Point) {
       [-127,h-29,d+68,9],[-127,h-22,d+61,4]],skin,7)
     return
   }
-  if(id===10){
+  if(standing&&id===9){
+    f.sweep([[x,y+16,z,28,27],[x,y-23,z,24,39],[x,y-66,z+4,18,37],
+      [x-s*7,y-102,z+3,12,30],[x-s*14,y-118,z,5,15]],skin,10)
+    f.sweep([[x,y-15,z+23,14],[x-s*9,y-39,z+45,12],[x-s*14,y-62,z+41,6]],skin,8)
+    return
+  }
+  if(standing&&id===5){
+    // One colleague holds a phone in landscape orientation.
+    if(s<0){
+      f.sweep([[-79,1040,353,34,5],[-74,1040,353,39,6],[74,1040,353,39,6],
+        [79,1040,353,34,5]],'#232832',12,[0,1,0])
+      f.oval(55,1060,360,10,10,4,'#647184')
+    }
+    f.sweep([[x,y-16,z-8,26,22],[s*97,1011,341,23,27],[s*85,1035,353,19,21],
+      [s*62,1036,365,10,18],[s*57,1036,365,3,15]],skin,10)
+    return
+  }
+  if(standing){
     const h=724,cz=265
     if(s<0){
       f.loft([[h-49,1,1,cz],[h-48,43,43,cz],[h+51,49,49,cz],
-        [h+52,44,44,cz],[h+41,43,43,cz]],'#356675',16)
+        [h+52,44,44,cz],[h+41,43,43,cz]],id===10?'#356675':'#eee3ce',16)
       f.loft([[h+42,44,44,cz],[h+43,1,1,cz]],'#442d28',14)
     }
     f.sweep([[x,y,z-13,30,25],[x-s*8,y+9,z+5,28,32],
@@ -275,9 +292,10 @@ function hands(f:Figure,id:number,s:number,wrist:Point,head:Point) {
   }
 }
 
-export function employee(id:number,art:Art){
+export function employee(id:number,art:Art,standing=id===10){
   const f=new Figure()
-  const phone=id===2,standing=id===10
+  const relaxed=standing&&id===9,filming=standing&&id===5
+  const phone=id===2
   const meeting=id>=6&&id<=9
   const width=feminine(id)?148:id===14?211:id===2||id===6?189:174
   const lean=standing?0:[4,6,9].includes(id)?-4:51
@@ -289,13 +307,13 @@ export function employee(id:number,art:Art){
     const shoulder:Point=[s*(width-2),990+(s*5),lean+14+s*4]
     const held=phone&&s<0
     const mouse=!meeting&&id%2===0&&s<0
-    const elbow:Point=held?[-293,958,159]:standing?[s*216,720,46]:
+    const elbow:Point=held?[-293,958,159]:relaxed?[s*204,728,11]:filming?[s*206,802,195]:standing?[s*216,720,46]:
       [s*(width+42),768+6*s,127+(meeting?31:0)]
-    const wrist:Point=held?[-182,1131,159]:standing?[s*93,704,224]:
+    const wrist:Point=held?[-182,1131,159]:relaxed?[s*211,494,42]:filming?[s*108,979,318]:standing?[s*93,704,224]:
       [mouse?-302:s*(id%3===0?93:119),mouse?827:811,meeting?442:389]
     elbows[s<0?0:1]=elbow
     sleeve(f,id,s<0?2:3,shoulder,elbow,wrist)
-    hands(f,id,s,wrist,head)
+    hands(f,id,s,wrist,head,standing)
     f.joint=0
   }
   f.offset.set(...head)
@@ -307,6 +325,37 @@ export function employee(id:number,art:Art){
 
 export function coworkers(scene:Group,art:Art) {
   return seatedTeam(scene,art,OFFICE_SEATS)
+}
+
+// Small groups on either side of Sam turn to follow the robot.
+export function commonsGuests(scene:Group,art:Art,locations:Point[],home:Point){
+  const people=locations.map(([x,y,z],i)=>{
+    const actor=employee([6,9,10,5][i],art,true)
+    const scale=[1.025,.987,.965,1.013][i]
+    const facing=Math.atan2(home[0]-x,home[2]-z)
+    actor.mesh.position.set(x,y+.371*scale,z)
+    actor.mesh.scale.setScalar(scale)
+    actor.mesh.rotation.y=facing
+    actor.mesh.name='Commons guest '+(i+1)
+    scene.add(actor.mesh)
+    return {...actor,facing}
+  })
+  return (player:Vector3,robot:{x:number;z:number},clock:number,reduced:boolean)=>{
+    for(const {mesh,id,look,lids,glance,spine,right,left,facing,detail} of people){
+      detail(mesh.position.distanceToSquared(player))
+      const t=reduced?0:clock+id
+      const distance=Math.hypot(robot.x-mesh.position.x,robot.z-mesh.position.z)
+      const pan=Math.atan2(robot.x-mesh.position.x,robot.z-mesh.position.z)-facing
+      const focus=Math.min(1,Math.max(0,(17-distance)/7))
+      const turn=focus*Math.max(-1,Math.min(1,Math.atan2(Math.sin(pan),Math.cos(pan))))
+      const breath=Math.sin(t*1.84)
+      spine.rotation.set(.012*breath,.22*turn,.009*Math.sin(.87*t),'YXZ')
+      look.rotation.set(.092*focus+.019*breath,.64*turn+.031*Math.sin(1.26*t),-.039*Math.cos(.78*t),'YXZ')
+      glance.set(.31*turn+.063*Math.sin(2*t),-.084*focus)
+      lids.scale.y=1-.94*Math.max(0,1-Math.abs(t%3.61-1.47)*11)
+      left.rotation.x=right.rotation.x=-.055*Math.sin(.93*t)
+    }
+  }
 }
 
 type Actor=ReturnType<typeof employee>&{

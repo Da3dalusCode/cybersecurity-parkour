@@ -201,7 +201,7 @@ function highBench(a:SetBuilder,art:Art){
   }
   archiveBox(a.at(-1.56,1.176,.076), '#e3cc9e')
   stack(a.at(-1.105,1.176,.013,.195),art,.058)
-  a.at(.86,1.176,.19,-.16,-half).print(0,.002,0,.22,.281,art.map.sheet)
+  a.at(.86,1.179,.19,-.16,-half).print(0,0,0,.22,.281,art.map.sheet)
 }
 
 function filingUnits(a:SetBuilder,l:SetBuilder,uv:Record<string,UV>,w:number,h:number,d:number){

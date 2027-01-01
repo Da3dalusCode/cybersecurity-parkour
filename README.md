@@ -22,7 +22,7 @@ Choose **Start shift** or press **Enter**. The clock starts when you move. Follo
 
 **You control every turn and vault.** Sprint toward the striped desks and tap **Space** once per vault. Hit the gold part of the gauge for a faster hand plant. The gold carpet bands mark this timing on the way to the printer. If you get stuck against a desk, hold **Space** to climb over it. The side aisles are open too.
 
-**Explore building** has eleven starting points. Take the elevator or use **Change floor** to move between the office, executive suite, roof, server room and Cytek. The sticky note counts the lost memos across every floor. Changing floors preserves the collection. Returning to the title starts a new hunt. Try **Water break** to deliver the orange bottle for 500 points, or step straight into Andrew’s or Fadi’s office.
+**Explore building** has twelve starting points. Take the elevator or use **Change floor** to move between the office, executive suite, roof, server room and Cytek. The sticky note counts the lost memos across every floor. Changing floors preserves the collection. Returning to the title starts a new hunt. Try **Water break** to deliver the orange bottle for 500 points, or step straight into Andrew’s, Sam’s or Fadi’s office.
 
 Pass within arm’s reach of any side or corner of a stocked espresso cart for 25% more speed for five seconds. Each floor has one cart, a step off the main route. The sign changes to **Empty** when the cup is gone. Resets don’t refill carts. The built-in kitchen brewer also serves a cup on an early visit and a fresh mug for each required coffee stop.
 
@@ -39,7 +39,7 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | Space beside a wall | Sprint along the wall and jump to run along it. Tap again to kick away. |
 | Space during a slide | Jump as you leave a bench to carry your speed and earn 180 extra points. |
 | R or Z | Roll forward from a standstill or walk. Sprint into a dive roll on open ground. Tap Jump as you come up to jump or vault. |
-| C or Ctrl | Slide while moving. Hold on landing from a long fall to roll. |
+| C | Slide while moving. Hold on landing from a long fall to roll. |
 | Mouse or Q and E | Turn the camera. Start and Resume capture the mouse. Scroll to zoom. Turn off Mouse look to drag instead. A and D move sideways without turning the camera. |
 | E near an elevator | Choose a destination in free roam. You can also pause and select **Change floor**. |
 | G | Face the current objective |
@@ -71,7 +71,7 @@ The results show your biggest time loss on a single leg compared with your previ
 
 1. **Morning rounds** starts on the sales floor. Take the build sheet into the demo studio, collect the kit, rehearse on stage and pick up the client’s notes. Print the handouts, get coffee and take the meeting. Jump from the top step onto the conference table. Slide under the standing desk on the way home.
 2. **Warehouse** starts at dispatch. Image the client PCs, test the network switches and pack the order. Run into the ring at Quality Control, cross the loading bridge, open bay four and send the shipment. Pick up the label and scan the order on your way back.
-3. **Sam’s robot** starts in the executive gallery. Step into the circle by the prototype. Sam calls for help from his private office at the back of the floor. The call pauses the clock and Space skips it. The prototype paces itself ahead of you until the relay. Follow it into fabrication, shut down the test track and chase it over the control deck. Double back through the design office to disable the battery and reach the relay. Get within three metres and press F or tap Yell to trigger the voice override. The game uses a button input and never requests the microphone.
+3. **Sam’s robot** starts in the commons. Join the group around Sam and the robot. His call pauses the clock and Space skips it. Chase the robot across Support, through Training and down the window aisle in Sales. Jump onto the boardroom table and slide between the people in the meeting. On the way back, cut straight through the glass lounge while the robot goes around. Catch it outside Sam’s office and press **F** or tap **Yell**. Andrew’s “CYBERSECURITY!” stops it. The game uses a button input and never requests the microphone.
 4. **Incident response** starts with a call from Fadi Basma at Cytek reception. Get the flagged invoice from Finance, recover the original, compare it with Purchasing and take the evidence to Security. Confirm containment, print the incident response report, get the client’s signature in the boardroom and collect Fadi’s tea at the kettle. Deliver both to his office. The espresso carts still give Andrew a speed boost. You can walk the whole route. For the 500-point challenge, jump onto the conference table and slide across it during the meeting.
 5. **On the roof** starts near the outdoor lunch tables. Take the steps to the weather mast, climb the exchanger, slide under the pipes, read the meter and cross the bridge. Check the water tank and antenna, switch on the beacon, roll off the deck and restore the glasshouse vents and irrigation before returning to the elevator.
 6. **Server room** takes you into a shaking data center. Check the cluster, restart the pump, switch to backup power and restore the cooling loop. Then confirm replication and return the spare host to service. At the migration console, choose three batches with **1** and **2**, undo with **Z** and confirm with **Enter**. Tap the on-screen controls on mobile. Aim for equal load, then get to the last console to verify it. **Reduce motion** disables the shaking.
@@ -87,7 +87,7 @@ The clock pauses at the table. Pick red (**1**) or black (**2**) for one spin, o
 
 </details>
 
-In the front office, Warehouse and Cytek, coworkers ahead of you turn, flinch, raise their hands and comment on stunts. Look for the yellow exclamation marks. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
+In the front office, Warehouse, executive suite, Support and Cytek, coworkers ahead of you turn, flinch, raise their hands and comment on stunts. Look for the yellow exclamation marks. They calm down after a quiet stretch. Their remarks have no effect on the clock or your score.
 
 **Next shift** or Enter continues the campaign. All eight shifts, including the bonus runs, are available from **Choose shift** immediately. The title screen selects your first unfinished shift when you return. Close-ups and the migration planner pause the timer. Press Space or tap Skip during a close-up to get moving again.
 
@@ -96,7 +96,7 @@ In the front office, Warehouse and Cytek, coworkers ahead of you turn, flinch, r
 1. **Paper chase** reverses the route and requires five yellow memos. If you reach the last leg short of five, the arrow points to a missing memo.
 2. **Last pickup** gives you 100 seconds to finish an office lap and a longer studio delivery run.
 
-In the quality control aisle, repair line and cold aisle, look for the striped wall. Jump alongside it to clear a case with a wall run instead of a vault. Use the side ramps to avoid drops, or hold Slide as you land to roll.
+In the quality control aisle, Implementation and the cold aisle, look for the striped wall. Jump alongside it to clear a desk or case with a wall run. Use the side ramps to avoid drops, or hold Slide as you land to roll.
 
 Chain moves within 3.25 seconds for a multiplier up to ×8. Vary your tricks for full credit. Each trick pays up to five times per leg, at least 2.25 metres apart. Resetting breaks the combo. Memos pay 75 points. Earn a star for finishing, one for beating par and one for a shift-specific 500-point challenge. XP unlocks six titles and quarter-zip colors in Settings. Personal records, progression and settings stay on this browser. The security camera replay covers the last 180 seconds of movement and skips close-ups.
 

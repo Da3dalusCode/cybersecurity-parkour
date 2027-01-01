@@ -126,11 +126,11 @@ function ramp(m:SetBuilder,b:Box){
 
 function steps(m:SetBuilder,b:Box){
   const {w,h,d}=b
-  m.block(0,h*.5,0,w,h,d,'#9c9f99')
-  m.block(0,h-.031,0,w,.063,d,'#cbcbbc')
-  m.block(0,h-.026,-d*.5+.026,w,.052,.07,iron)
-  m.block(0,h-.008,-d*.5+.081,w,.02,.053,'#8d887d','trim')
-  for(const s of [-1,1])m.block(s*(w*.5-.219),h-.02,-d*.5+.026,.358,.046,.076,amber,'trim')
+  m.block(0,(h-.062)*.5,0,w,h-.062,d,'#9c9f99')
+  m.block(0,h-.031,.03,w,.062,d-.06,'#cbcbbc')
+  m.block(0,h-.031,-d*.5+.025,w,.062,.07,iron)
+  m.block(0,h+.002,-d*.5+.087,w,.004,.053,'#8d887d','trim')
+  for(const s of [-1,1])m.block(s*(w*.5-.219),h-.02,-d*.5+.022,.358,.05,.076,amber,'trim')
 }
 
 export function createRoof(art:Art):Group {

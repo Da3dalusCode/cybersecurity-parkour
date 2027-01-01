@@ -20,7 +20,7 @@ const ray=new Ray(), hit=new Vector3()
 const homeZoom=2.86, homePitch=.365
 const benches=BOXES.filter(b=>b.kind==='low')
 const arch=BOXES.find(b=>b.label==='arch')!
-const covers=BOXES.filter(b=>['lintel','pergolaTop','officeTrack','glassRoof','stockHeader','stockCeiling'].includes(b.label??''))
+const covers=BOXES.filter(b=>['lintel','pergolaTop','officeTrack','officeCeiling','glassRoof','stockHeader','stockCeiling'].includes(b.label??''))
 const counters=BOXES.filter(b=>b.kind==='desk'||b.kind==='obstacle'&&!b.ramp&&b.h<=1.1
   ||b.kind==='prop'&&b.h>.5&&b.h<1.4&&b.w>.45&&b.d>.45&&b.y-b.h/2<.5)
 

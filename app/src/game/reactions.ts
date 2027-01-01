@@ -1,7 +1,8 @@
+import {EXEC_SEATS,WEST} from '../content/executiveLayout'
 import {FRONT_SEATS} from '../content/frontLayout'
 import {OFFICE_SEATS} from '../content/officeSeats'
 import {CYTEK_SEATS,onTable} from '../content/cytekLayout'
-import {WORLD} from '../content/building'
+import {floorAt,WORLD} from '../content/building'
 import type {Reaction,Seat} from '../content/staffReactions'
 import type {MoveEvent} from './types'
 
@@ -26,7 +27,8 @@ function witnesses(p:Position,radius:number,travel?:Position){
   const fx=travel?.x??0,fz=travel?.z??0
   const lead=Math.min(.54,3.8/Math.max(.01,Math.hypot(fx,fz)))
   const seen:{seat:Seat;score:number}[]=[]
-  for(const s of p.x>240?CYTEK_SEATS:staff){
+  const floor=floorAt(p.x)
+  for(const s of floor===2?EXEC_SEATS:floor===5?CYTEK_SEATS:staff){
     const dx=s.x-p.x,dz=s.z-p.z
     const here=Math.hypot(dx,dz),ahead=Math.hypot(dx-lead*fx,dz-lead*fz)
     if(Math.min(here,ahead)>=radius||Math.abs(p.y-s.y)>=2||!visible(p,s))continue
@@ -37,6 +39,14 @@ function witnesses(p:Position,radius:number,travel?:Position){
 
 function room(seat:Seat){
   if(seat.x< -9)return 'Demo studio'
+  if(floorAt(seat.x)===2){
+    const x=seat.x-WEST,z=seat.z
+    if(x<50&&z<10)return x<35?'HR':'Accounting'
+    if(x<27&&z>47)return 'Commons'
+    if(x<43)return 'Support'
+    if(z>49)return 'Meeting room'
+    return z<23&&x<67?'Training':'Sales'
+  }
   if(seat.x>289)return seat.z<6?'Records':seat.z>30?'Security':'Finance'
   if(seat.x>240){
     if(seat.z<8)return 'Reception'
@@ -49,6 +59,11 @@ function room(seat:Seat){
 }
 
 const remarks={
+  office:['Andrew, there’s an aisle.','Did he just jump over a desk?','He’s coming back!'],
+  support:['No, that’s in our office.','Let me put you on a brief hold.','The software’s working fine.'],
+  accounts:['That was my calculator.','How many chairs was that?','Andrew, I just sorted those.'],
+  hr:['I’m counting that as a near miss.','Andrew, we talked about this.','That’s two incident reports.'],
+  staging:['That one was ready to ship.','Watch the patch cables!','We just imaged those!'],
   reception:['Yes, he works here.','No, that’s our CTO.','Let me transfer you to HR.'],
   studio:['Did we get that on video?','We can cut around that.','That’s going in the demo.'],
   invoice:['That’s one way to escalate.','It was marked urgent.','Please use the ticket queue.'],
@@ -102,6 +117,8 @@ export class Reactions {
     const group=tableSlide?'slide':type==='yell'?'yell':type==='recover'||type==='stumble'?'fall':
       type==='roll'?rollStyle==='dive'?'dive':'roll':type==='wallrun'||type==='walljump'?'wall':
       type==='vault'&&speaker==='Coworker'?seat.id===2?'phone':'vault':
+      speaker==='Support'?'support':speaker==='Accounting'?'accounts':speaker==='HR'?'hr':
+      speaker==='IT staging'?'staging':speaker==='Meeting room'?'meeting':floorAt(seat.x)===2?'office':
       speaker==='Demo studio'?'studio':seat.x>289?'invoice':
       speaker==='Reception'?'reception':speaker==='Analyst'?'analyst':
       speaker==='Kitchen'||speaker==='Break room'?'break':speaker==='Coworker'?'desk':'meeting'

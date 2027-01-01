@@ -6,7 +6,7 @@ import {Leaderboard} from './Leaderboard'
 import {ASSIGNMENTS,SHIFT_ORDER,nextShift,KNITS,CAMPAIGN,OVERTIME,outfitReady,punches} from './game/shift'
 import {bindInput} from './game/input'
 import {SHIFTS,levelOf, LEVELS, timeText, nextLevel} from './game/shift'
-import {AREAS} from './content/building'
+import {AREAS,floorAt} from './content/building'
 import {loadScenery,routeScenery} from './content/scenery'
 import {DECK_BONUS} from './content/cytekLayout'
 import {careSeconds,configure,decideCare,escapeMenu,home,musicEnabled,patch,resume,start,ride,showLift,showRaces,toggleMusic,toggleMute,useSession} from './game/session'
@@ -134,8 +134,8 @@ function Settings(){
 function Lift(){
   return <>
     <p>Explore at your own pace. Use the elevators or pause to change floors.</p>
-    <div className="routes">{[0,4,1,6,2,3,5,7,8,9,10].map(i=><button className="shift-card" key={AREAS[i].name} onClick={()=>ride(i)}>
-      <span>0{[1,1,2,3,1,3,1,4,5,5,5][i]}</span><div><b>{AREAS[i].name}</b><small>{AREAS[i].note}</small></div><Icon name="arrow"/>
+    <div className="routes">{[0,4,1,6,2,11,3,5,7,8,9,10].map(i=><button className="shift-card" key={AREAS[i].name} onClick={()=>ride(i)}>
+      <span>0{floorAt(AREAS[i].start[0])}</span><div><b>{AREAS[i].name}</b><small>{AREAS[i].note}</small></div><Icon name="arrow"/>
     </button>)}</div>
   </>
 }
@@ -212,7 +212,7 @@ function Result(){
       <span><Icon name="rush"/> {r.rush.best>=3?'Hat trick!':r.rush.uses?r.rush.best+' / 3 different tricks in one Rush':r.rush.ready?'Rush left unused':'Link 3 tricks to charge Rush'}</span>
     </div>}
     <div className="stamps">{r.stamps.map(m=><div key={m.label} className={m.ok?'earned':''}><Icon name="star" fill={m.ok}/>{m.label}</div>)}</div>
-    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>Sam says the next demo will be a slideshow.<br/></>}{r.slideJumps>0&&<>Slide jump ×{r.slideJumps} · +{r.slideJumps*180} pts<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus<br/>
+    <p className="summary">{won? <>{r.finale&&<>All systems online · All three hosts at 62%<br/></>}{r.cytek&&<>Fadi says {r.tableSlide?'“Why is there a footprint on page two?”':r.deckRoll?'“Was that you coming out of the library?”':r.moves?'“I’m pretty sure I said walk.”':'“Thank you, Andrew.”'}<br/></>}{r.robot&&<>The robot stopped. Andrew’s still yelling.<br/></>}{r.slideJumps>0&&<>Slide jump ×{r.slideJumps} · +{r.slideJumps*180} pts<br/></>}<b>+{r.gained} XP</b> · {r.timeBonus.toLocaleString()} time bonus<br/>
       {levelOf(profile.xp)>r.previousLevel && (KNITS[levelOf(profile.xp)-1][0]+' quarter zip unlocked! ')}{LEVELS[levelOf(profile.xp)-1]} · Lv. {levelOf(profile.xp)}
       {r.firstPunch&&<><br/>Overtime stamp {punches(profile)} / {SHIFTS.length}{punches(profile)===1?' · Cytek teal unlocked!':punches(profile)===SHIFTS.length?' · Champagne unlocked!':''}</>}
       {r.firstHatTrick&&<><br/>Hat trick {profile.hatTricks.length} / {SHIFTS.length} · Includes 250 bonus XP{profile.hatTricks.length===1?' · Ultraviolet unlocked!':profile.hatTricks.length===SHIFTS.length?' · Flame unlocked!':''}</>}

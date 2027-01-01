@@ -5,6 +5,7 @@ import { BOXES } from '../src/content/layout'
 import { Engine, DT } from '../src/game/engine'
 import { checkRun } from '../../scores/replay'
 import { FADI_CALL } from '../src/content/fadiCall'
+import { SAM_START } from '../src/content/executiveLayout'
 import { SAM_CALL } from '../src/game/robotRoute'
 import { clearInput, press, lift, steer } from '../src/game/input'
 import { TRIALS } from '../src/game/lab'
@@ -245,7 +246,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
       }
       if(shift.cutaway>0&&shift.cutaway<SAM_CALL){
         assert.equal(shift.elapsed,shift.lastStamp)
-        foot.set(67.35,1.65,38.28).project(cam)
+        foot.set(SAM_START[0],1.65,SAM_START[2]+.09).project(cam)
         assert.ok(Math.max(Math.abs(foot.x),Math.abs(foot.y))<.75,'Sam visible while speaking')
         alarm++
         continue
@@ -286,7 +287,7 @@ test('the south wing, robot chase, Cytek, rooftop and server room are playable f
       assert.deepEqual([...modes],['idle','runaway','off'])
       assert.equal(requested,1)
       assert.ok(shift.elapsed-shift.stoppedAt>=1.8)
-      assert.ok(Math.abs(game.robot.z-9.8)<.01)
+      assert.ok(Math.abs(game.robot.z-10)<.01)
     }
     const t=game.tape.duration,score=shift.score
     const playback=new Set<string>()

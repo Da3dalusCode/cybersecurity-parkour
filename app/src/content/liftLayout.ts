@@ -19,6 +19,6 @@ function upperLift(x:number,face:number,height:number,landingZ:number) {
 }
 
 export type UpperLift=ReturnType<typeof upperLift>
-export const EXEC_LIFT=upperLift(73.3,-5.87,6.25,-4.32)
+export const EXEC_LIFT=upperLift(374.5,49.95,4.85,51.58)
 export const DATA_LIFT=upperLift(198,-7.94,6.2,-6)
 export const CYTEK_LIFT=upperLift(259,-5.86,5.8,-4.5)

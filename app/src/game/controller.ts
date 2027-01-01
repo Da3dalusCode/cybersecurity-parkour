@@ -417,7 +417,7 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
     if (magnitude > 4.2) knock(impulse)
   }
 
-  // The prototype occupies a moving cylinder. Resolve along the contact
+  // The robot occupies a moving cylinder. Resolve along the contact
   // normal and keep the tangential component for a shoulder brush.
   function meetActor(other:Actor){
     const dx=p.x-other.x,dz=p.z-other.z

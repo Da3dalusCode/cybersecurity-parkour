@@ -23,7 +23,7 @@ function fan(m:SetBuilder,r:number) {
   }
   for(let i=0;i<4;i++)m.at(0,-.003,0,i*tau/8).block(0,0,0,r*1.94,.018,.014,steel,'trim')
   for(const s of [.41,.68,.92])ring(m,r*s,0,s===.92?.014:.008,s===.92?steel:'#77878e')
-  m.can(0,-.002,0,r*.17,.041,dark,1,13)
+  m.can(0,-.0065,0,r*.17,.032,dark,1,13)
   m.can(0,.014,0,r*.116,.009,'#768283',1,13)
 }
 

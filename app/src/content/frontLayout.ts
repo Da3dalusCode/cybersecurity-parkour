@@ -88,7 +88,9 @@ box('stageDeck','floor',-37,13.5,8,.96,4.8)
 box('stageRamp','ramp',-31,13.5,4,.96,4.8,0,'-x')
 
 export const FRONT_SEATS:Seat[]=[]
-for(const [x,z,id] of [[-28.14,-8.68,13],[-45.4,-1.76,11],[-28.9,5.38,5],[-47.9,16.79,3]]){
+// Keep the projector operator by the windows so the aisle between the AV
+// cases and the glass stays open all the way to the scanner.
+for(const [x,z,id] of [[-28.14,-8.68,13],[-63.1,-3.73,11],[-28.9,5.38,5],[-47.9,16.79,3]]){
   FRONT_SEATS.push({x,y:0,z,facing:Math.PI,id})
   box('studioStaff','prop',x,z,.74,1.45,.7)
   box('studioWorktop','desk',x,z-.77,2.06,.76,.92)

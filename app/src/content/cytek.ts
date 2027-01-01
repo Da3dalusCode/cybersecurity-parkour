@@ -269,15 +269,17 @@ function mezzanine(a:SetBuilder,b:Box,art:Art){
   const {w,d,h}=b
   switch(b.label){
     case 'platform':
-      a.block(0,h/2,0,w,h,d,'#b89773','oak')
+      // Only the oak cap reaches walking height. Its west edge butts
+      // against the last stair, which is level with the landing.
+      a.block(0,(h-.206)/2,0,w,h-.206,d,'#b89773','oak')
       for(let i=-24;i<=24;i++)a.block(i*.16,1.305,-d/2,.098,2.61,.074,walnut,'oak')
-      a.block(0,h-.103,0,w+.015,.206,d+.024,ink)
-      a.block(0,h-.024,0,w+.026,.048,d+.031,'#d4b994','oak')
+      a.block(0,h-.127,0,w,.158,d+.024,ink)
+      a.block(0,h-.024,0,w,.048,d+.031,'#d4b994','oak')
       a.block(0,h-.263,-d/2-.042,w,.028,.048,'#ffdaa0','light')
       break
     case 'deckStep':
-      a.block(0,h*.5,0,w,h,d,'#9c856b','oak')
-      a.block(0,h-.035,0,w+.02,.07,d+.012,'#e4c19d','oak')
+      a.block(0,(h-.07)/2,0,w,h-.07,d,'#9c856b','oak')
+      a.block(-.005,h-.035,0,w+.01,.07,d+.012,'#e4c19d','oak')
       a.block(-.254,h-.075,0,.012,.028,d-.05,'#eed3a1','light')
       break
     case 'guard':{
