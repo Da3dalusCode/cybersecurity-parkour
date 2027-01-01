@@ -5,8 +5,8 @@ import { blend, Tailor, type Point, type Skin, TAU } from './modelMesh';
 // the centre line out to the ear. Shared vertices allow the cheek to follow the
 // hinge under the lower lip without moving the glasses, ears or upper teeth.
 const mm = (x: number, y: number, z: number): Point => [x/1000, y/1000, z/1000];
-const skin = 0xffb596;
-const hair = 0x55382b;
+const skin = 0xffb38f;
+const hair = 0x62402e;
 const black = 0x18131a;
 const head = 'head';
 
@@ -15,12 +15,12 @@ const sections: Section[] = [
   // Chin and mandibular angle
   [[0,1533,69, 5,1533,69, 10,1533,68, 17,1534,65, 24,1535,58, 32,1538,46,
     37,1542,37, 40,1545,29, 43,1548,22, 46,1551,15, 48,1554,9, 49,1558,5],1554,-26],
-  [[0,1526,99, 10,1526,99, 19,1526,97, 26,1528,93, 33,1531,85, 40,1535,74,
-    49,1539,63, 56,1542,49, 61,1545,36, 66,1550,23, 68,1557,14, 69,1562,5],1562,-38],
-  [[0,1536,114, 10,1536,114, 20,1536,113, 29,1538,108, 38,1541,98, 47,1544,87,
-    56,1547,75, 64,1550,61, 70,1554,45, 74,1559,27, 75,1565,16, 76,1571,5],1571,-52],
-  [[0,1550,118, 10,1550,118, 21,1551,116, 30,1552,111, 39,1554,104, 47,1557,96,
-    56,1559,85, 66,1564,72, 76,1566,54, 79,1571,34, 81,1576,17, 82,1580,5],1580,-62],
+  [[0,1526,99, 8,1526,99, 16,1527,97, 23,1529,93, 30,1533,85, 37,1538,74,
+    45,1541,63, 51,1544,49, 57,1548,36, 62,1553,23, 66,1559,14, 67,1562,5],1562,-38],
+  [[0,1536,114, 9,1536,114, 18,1537,112, 26,1541,106, 34,1543,97, 42,1546,87,
+    52,1550,75, 60,1553,61, 67,1557,45, 72,1562,27, 74,1566,16, 75,1571,5],1571,-52],
+  [[0,1550,118, 10,1550,117, 20,1551,115, 27,1553,110, 35,1556,104, 43,1558,96,
+    52,1562,85, 62,1568,72, 73,1569,54, 78,1572,34, 80,1576,17, 81,1580,5],1580,-62],
   // Labial fold and vermilion
   [[0,1564,116, 9,1564,116, 19,1565,115, 28,1567,111, 34,1570,108, 41,1573,103,
     51,1573,95, 65,1578,82, 75,1579,63, 81,1581,46, 84,1584,23, 85,1587,5],1586,-68],
@@ -79,24 +79,20 @@ function bindFace(row: number, col: number, x: number): Skin {
 // when the jaw lifts the cheek toward the glasses.
 function complexion(j: number, i: number) {
   if (j<2) return j===0 ? 0xad6148 : 0xec9670;
-  if (j<4 && i<=3) return 0xffbd9c;
-  if (j<5 && i>=6) return 0xe9a081;
-  if (j===4 && i<4) return 0xf3a17e;
-  if (j===5 && i<5) return 0xfe9d80;
-  if (j===6 && i<6) return 0xdc6453;
-  if (j===7 && i<6) return 0x9f4236;
-  if (j===8 && i<5) return 0xe98569;
+  if (j<4 && i<=3) return 0xffb795;
+  if (j===4 && i<4) return 0xf99e74;
+  if (j===5 && i<5) return 0xfe9876;
+  if (j===6 && i<6) return 0xe16c54;
+  if (j===7 && i<6) return 0xb85141;
+  if (j===8 && i<5) return 0xf4886b;
   if (j>=6 && j<=12 && i===5) return j<=8 ? 0xda7956 : 0xe88761;
-  if (j>=8 && j<=12 && i===6) return 0xffac86;
-  if (j>=9 && j<=12 && i===7) return 0xffba95;
-  if (j>=7 && j<=10 && i===8) return 0xf0a682;
+  if (j>=8 && j<=12 && i===6) return 0xffaa7d;
   if (j===9 && i<3) return 0xf09068;
   if (j===10 && i<=3) return i===2 ? 0xb45338 : 0xd67855;
   if (j===11 && i<=4) return i===2 ? 0xd06849 : 0xfc986f;
   if (j===12 && i<=1) return 0xffb389;
-  if (j>=14 && j<=16 && i>=3 && i<9) return j===14 ? 0xf6a887 : 0xd98468;
+  if (j>=14 && j<=16 && i>=3 && i<9) return j===14 ? 0xf59a74 : 0xdc8666;
   if (j===17 && i>1 && i<9) return 0xe89c77;
-  if (j===19 && i<8) return 0xffb38f;
   if (j>=19) return 0xe59376;
   if (i>=10) return 0xe99670;
   return skin;
@@ -113,10 +109,7 @@ function face(m: Tailor, shape: Shout) {
         const bind = bindFace(j,i/3,x);
         if(i===0 && s===1) row.push(centre[j]);
         else {
-          // A fuller cheekbone catches the light above the plane of the jaw.
-          const cheek=i===21&&j>=8&&j<=14 ? [1,2,3,3,3,2,1][j-8] : 0;
-          const fullness=i>=21 ? Math.max(0,4-Math.abs(j-6)*.65) : 0;
-          const id=m.point(mm((x+fullness)*s,y,z+cheek),complexion(j,i/3),bind);
+          const id=m.point(mm(x*s,y,z),complexion(j,i/3),bind);
           row.push(shape.face(id,s,j,i/3,x));
           if(!i) centre[j]=row[0];
         }
@@ -229,34 +222,34 @@ function eyes(m: Tailor,s: number,shape: Shout){
   const lower: Point[]=[], mid: Point[]=[], upper: Point[]=[];
   for(let i=0;i<=10;i++){
     const u=i/5-1, x=38+u*18.8;
-    const high=6.55*(1-u*u)+u*.35+.4;
-    const low=-5.1*(1-u*u)+u*.35-.4;
+    const high=6.8*(1-u*u)-u*1.1+.4;
+    const low=-4.8*(1-u*u)-u*1.1-.4;
     upper.push(lens(x,high,.3));
-    mid.push(lens(x,u*.35));
+    mid.push(lens(x,-u*1.1));
     lower.push(lens(x,low));
   }
   const eyeStart=m.count;
   const white=[lower,mid,upper].map((row,i)=>row.map((p,j)=>m.point(
-    p, (j<2 || j>8 || i===2) ? 0xc59580 : 0xfff1df, lid)));
+    p, (j<2 || j>8 || i===2) ? 0xd4a186 : 0xffe6d0, lid)));
   m.strip(white[0],white[1]);
   m.strip(white[1],white[2]);
   for (const [radius,offset,top,bottom] of [
-    [8.05,.65,0x1f2934,0x354650],[6.94,1,0x405670,0x9dc5d2],[3.9,1.45,0x100f19,0x131323],
+    [7,.65,0x131d30,0x28344b],[6.15,1,0x244775,0x8cc5eb],[3.65,1.45,0x100f19,0x131323],
   ]){
     const centre = m.point(lens(37.4,.6,offset),top,lid);
     const ring:number[]=[];
     for(let i=0;i<=24;i++){
       const a=TAU*i/24;
       const x=37.4+radius*Math.cos(a), u=(x-38)/18.8;
-      const high=6.5*(1-u*u)+u*.35+.34;
-      const low=-5.05*(1-u*u)+u*.35-.32;
+      const high=6.75*(1-u*u)-u*1.1+.34;
+      const low=-4.75*(1-u*u)-u*1.1-.32;
       const dy=Math.min(high,Math.max(low,.6+radius*Math.sin(a)));
-      const tint=radius===6.94 && i%3===1 && dy<1 ? 0x59819a : dy>0 ? top : bottom;
+      const tint=radius===6.15 && i%3===1 && dy<1 ? 0x6494ba : dy>0 ? top : bottom;
       ring.push(m.point(lens(x,dy,offset),tint,lid));
       if(i)m.triangle(centre,ring[i-1],ring[i]);
     }
   }
-  m.oval(lens(37.4-2.6*s,3,1.95),mm(1.8,1.59,.8),0xfffce9,lid,8,4);
+  m.oval(lens(37.4-2.35*s,3,1.95),mm(1.68,1.48,.8),0xfffce9,lid,8,4);
   m.oval(lens(37.4+3*s,-2,2.1),mm(.67,.52,.43),0x9ec6ed,lid,6,4);
   m.cord(upper,[.25,.6,.95,1,1.1,1.15,1.2,1.3,1.3,1.2,.45].map(k=>k*.001),0x4d2c1d,lid);
   m.cord(lower,[.3,.43,.53,.6,.74,.75,.69,.68,.66,.52,.3].map(v=>v*.001),0xab5c43,lid);
@@ -267,33 +260,36 @@ function eyes(m: Tailor,s: number,shape: Shout){
   // lids lift against the cheek pads and the eyebrows separate.
   shape.eye(eyeStart,m.count,s);
   const eyebrow: Point[] = [
-    mm(12*s,1672+s*1.4,120),mm(21*s,1675+s*1.6,119),mm(36*s,1680+s,116),
-    mm(51*s,1682+s*1.2,112),mm(62*s,1679+s,105),mm(71*s,1674,97),
+    mm(12*s,1670+s*1.4,120),mm(21*s,1673+s*1.6,119),mm(36*s,1678+s,116),
+    mm(51*s,1679+s*1.2,112),mm(62*s,1677+s,105),mm(71*s,1673,97),
   ];
-  const start=m.count;
-  m.cord(eyebrow,[.0013,.0033,.00365,.00275,.0019,.0003],0x875039,head,5);
-  for (let i=start;i<m.count;i++) {
-    const k=Math.floor((i-start)/5);
-    shape.mark(i,s,[0,.4,.8,1,1,.8][k],[3.4,4.2,4.25,3.6,2.2,1.2][k]+s*1.3,1.4);
+  // Lift the arch clear of the frames on a yell. The highlight follows
+  // the same points as the brow, including the slightly higher left side.
+  function raiseBrow(start:number) {
+    const lift=[3.5,5.3,6.4,5.4,3.2,1.8];
+    for(let i=start;i<m.count;i++){
+      const k=Math.floor((i-start)/5);
+      shape.mark(i,s,[0,.4,.8,1,1,.8][k],lift[k]+s*1.55,1.4);
+    }
   }
+  const start=m.count;
+  m.cord(eyebrow,[.0013,.00315,.00342,.00275,.0019,.0003],0x704737,head,5);
+  raiseBrow(start);
   const accent=eyebrow.slice(0,5).map(([x,y,z],i):Point=>[x+.002*s,
     y+.0014+.0006*Math.sin(i*1.4),z+.00095]);
   const hairStart=m.count;
   m.cord(accent,[.00037,.001,.0014,.0009,.00032],0x865336,head,5);
-  for(let i=hairStart;i<m.count;i++) {
-    const k=Math.floor((i-hairStart)/5);
-    shape.mark(i,s,[0,.4,.8,1,1][k],[3.4,4.2,4.25,3.6,2.2][k]+s*1.3,1.4);
-  }
+  raiseBrow(hairStart);
   const rim=[
-    mm(s*9,1652,129),mm(s*11,1669,130),mm(s*17,1674,129),
-    mm(s*39,1678,125),mm(s*66,1676,116),mm(s*79,1674,110),
-    mm(s*81,1669,109),mm(s*79,1650,109),mm(s*75,1639,110),
-    mm(s*69,1635,111),mm(s*44,1633,119),mm(s*24,1635,125),
-    mm(s*15,1640,128),mm(s*9,1652,129),
+    mm(s*9,1653,128),mm(s*11,1667,129),mm(s*17,1671,129),
+    mm(s*39,1673,125),mm(s*66,1673,116),mm(s*78,1671,110),
+    mm(s*80,1667,109),mm(s*77,1649,109),mm(s*73,1639,110),
+    mm(s*68,1636,111),mm(s*44,1634,119),mm(s*24,1635,125),
+    mm(s*15,1640,128),mm(s*9,1653,128),
   ];
   m.cord(rim.slice(0,7),[.00165,.0029,.00265,.00215,.00215,.00365,.00285],black,head,6);
   m.cord(rim.slice(6),[.0016,.0012,.001,.0011,.00108,.00135,.0013,.0016],0xc49e87,head,5);
-  m.cord([mm(s*80,1672,110),mm(s*89,1671,99),mm(s*103,1666,46),
+  m.cord([mm(s*78,1669,110),mm(s*89,1669,99),mm(s*103,1666,46),
     mm(s*106,1664,5),mm(s*104,1654,-10)],[.0038,.0038,.0032,.003,.002],black,head);
   m.cord([mm(s*93.3,1668,97),mm(s*95.5,1668,87)],.0012,0xe8d3c3,head,4);
   m.finishType='face';
@@ -304,8 +300,7 @@ export function addPortrait(m:Tailor) {
   const shape=new Shout();
   face(m,shape);
   m.finishType='frames';
-  m.cord([mm(-14,1672,129),mm(-8,1670,130),mm(0,1670,131),
-    mm(8,1670,130),mm(14,1672,129)],[.003,.00275,.0026,.00275,.003],black,head,6);
+  m.cord([mm(-12,1667,129),mm(0,1669,130),mm(12,1667,129)],.0032,black,head,6);
   m.finishType='hair';
   haircut(m);
   return shape;
@@ -315,16 +310,16 @@ function haircut(m: Tailor) {
   // The haircut follows the actual skull sections rather than an ellipsoid:
   // there must be room above the flatter temples, then a tight taper at the nape.
   const bands = [
-    [1560,68,124,-54],[1577,77,124,-65], [1598,88,130,-79], [1640,98,127,-96],
-    [1682,104,124,-106], [1716,105,122,-105], [1745,99,115,-95],
-    [1768,86,103,-77], [1787,60,76,-46], [1798,20,34,2],
+    [1560,70,124,-56],[1577,81,124,-70], [1598,90,130,-82], [1640,99,127,-99],
+    [1682,104,124,-107], [1716,105,122,-104], [1745,97,115,-94],
+    [1768,83,103,-76], [1787,56,76,-44], [1798,16,34,2],
   ];
   // The front hairline, temples and nape determine the roots of each section.
-  const edge = [1719,1727,1739,1728,1695,1646,1667,1626,1603,1589,1579,
-    1575,1571,1577,1579,1589,1601,1627,1667,1645,1685,1715,1726,1724,1719];
+  const edge = [1738,1736,1734,1716,1695,1646,1667,1624,1601,1584,1572,
+    1565,1563,1566,1572,1585,1600,1624,1667,1645,1685,1721,1740,1742,1738];
   const levels=[0,.13,.27,.42,.56,.68,.79,.89,.955,1];
-  const ridges=[0x654331,0x7b5038,0x70503f,0x845842,0x704933,0x79503a];
-  const shadows=[0x4b3226,0x472c22,0x563828,0x4b3025,0x503025];
+  const ridges=[0x653b25,0x804c30,0x7a442e,0x8e5136,0x70402a,0x8b5135];
+  const shadows=[0x573725,0x512d1e,0x653921,0x60331e,0x56311f];
   let previous:number[]=[];
   const roots:number[]=[];
   for(let j=0; j<levels.length; j++){
@@ -336,11 +331,8 @@ function haircut(m: Tailor) {
       const sector=(i%columns)/3;
       const k=Math.floor(sector);
       const t=sector-k;
-      // The cropped fringe is a continuous part of the hairline. Keep the
-      // tips short and carry the sweep across the whole forehead.
-      const fringe=Math.max(0,Math.cos(Math.min(sector,24-sector)*Math.PI/8))**2;
-      const root=edge[k]+(edge[k+1]-edge[k])*t+fringe*(2*Math.sin(sector*4.71)+1.8*Math.cos(sector*8.13));
-      const wave=Math.cos(sector*4.7+v*4);
+      const root=edge[k]+(edge[k+1]-edge[k])*t;
+      const wave=Math.cos(sector*4.7+j*1.73);
       const h=root+(1798-root)*v+v*(1-v)*20*wave;
       const b=Math.max(1,bands.findIndex(band=>band[0]>=h));
       const l=bands[b-1], r=bands[b];
@@ -349,18 +341,17 @@ function haircut(m: Tailor) {
       const crown=Math.max(0,Math.min(1,(h-1680)/119));
       // Lean the ridges into the part. The highlight and the valley share
       // edges so no skin shows through on the rotating head.
-      const turn=.72*Math.sin(sector*Math.PI/12)+.17*Math.cos(sector*Math.PI/4);
-      const arc=turn+.08*wave+.24*Math.sin(v*4.3+sector*.72);
-      const sweep=fringe*(1-Math.pow(1-v,3))*1.25;
-      const angle=(sector+sweep+v*v*(2.15-fringe)+bulge*(arc+.09*Math.sin(sector*2.88)))*TAU/(edge.length-1);
-      const height=i%3===1 ? .9+.27*wave : i%3===2 ? .36 : -.12;
-      const lift=bulge*(height*(1.8+9*crown+wave)+fringe*5);
+      const turn=.6*Math.sin(sector*Math.PI/12)+.18*Math.cos(sector*Math.PI/4);
+      const arc=turn+.062*wave+.17*Math.sin(j*1.92+sector*.72);
+      const angle=(sector+v*v*1.62+bulge*arc)*TAU/(edge.length-1);
+      const height=i%3===1 ? .84+.22*wave : i%3===2 ? .33 : -.08;
+      const lift=bulge*height*(1.8+6.8*crown+wave);
       const point=mm((radius+lift)*Math.sin(angle)-13*crown*crown,
         h+lift*crown*.68,(front+back)/2+((front-back)/2+lift)*Math.cos(angle));
-      const color=i%3===0 ? shadows[k%shadows.length] :
-        i%3===1 ? ridges[k%ridges.length] : hair;
-      const tint=h<1594 ? 0x775142 : h<1632 ? 0x614134 : color;
-      row.push(m.point(point,tint,head,sector*7.8,h*.43));
+      const strand=(i+Math.floor(v*5)+Math.round(wave*.61)+3)%3;
+      const color=strand===0 ? shadows[(k+j)%shadows.length] :
+        strand===1 ? ridges[(k+j)%ridges.length] : hair;
+      row.push(m.point(point,j===0 ? 0x45281a : color,head,sector*7.8,h*.43));
       if(j===0)roots.push(m.point([point[0]*.74,point[1]+.006,point[2]*.73],0x39241a,head));
     }
     m.strip(j===0 ? roots : previous,row,'skin');
@@ -381,8 +372,8 @@ function fringe(m: Tailor) {
       const dx=Math.sign(x)*turn*.62;
       const dz=Math.sqrt(1-dx*dx);
       const section=[
-        [-.68,-.85,0x35241e],[-.51,-.18,0x493027],[-.28,-.04,0x563728],
-        [.04,0,color],[.37,-.15,0x896048],[.52,-.46,0x664435],[-.68,-.85,0x35241e],
+        [-.68,-.85,0x352017],[-.51,-.18,0x3a2114],[-.28,-.04,0x57301f],
+        [.04,0,color],[.37,-.15,0x915534],[.52,-.46,0x673a25],[-.68,-.85,0x352017],
       ];
       const next = section.map(([v,r,tint])=>m.point(
         mm(x+dx*r*w,Math.min(1800,y+v*w),z+dz*r*w),tint,head,7*v,x));
@@ -390,7 +381,17 @@ function fringe(m: Tailor) {
       prev=next;
     }
   }
-  // Short locks at the temples frame the part.
+  lock(0x865238,[[-93,1720,44,1],[-80,1744,66,24],[-48,1768,86,30],
+    [-9,1783,94,30],[31,1779,86,23],[58,1767,70,25],[92,1730,60,.6]]);
+  lock(0x77442c,[[-99,1700,43,.7],[-81,1736,72,22],[-48,1758,97,32],
+    [-16,1767,115,36],[21,1764,115,32],[53,1748,104,24],[83,1733,78,.4]]);
+  lock(0x895134,[[-80,1722,74,.4],[-54,1748,103,23],[-27,1756,118,32],
+    [2,1756,121,31],[31,1752,115,21],[66,1736,94,.4]]);
+  lock(0x70432b,[[-64,1729,88,.5],[-22,1748,118,21],[7,1744,125,29],
+    [38,1737,119,20],[71,1734,89,.4]]);
+  lock(0x77482e,[[-46,1726,103,.7],[-11,1741,122,19],[16,1739,127,21],
+    [39,1734,119,17],[56,1723,104,.5]]);
+  lock(0x67412e,[[-34,1728,108,1],[1,1738,124,12],[19,1737,128,17],[50,1726,105,.4]]);
   lock(0x7c503a,[[21,1774,74,5],[53,1765,80,15],[82,1742,75,23],
     [96,1718,54,20],[99,1687,32,.7]]);
   lock(0x68412f,[[45,1754,83,.6],[72,1743,89,18],[90,1714,70,21],[98,1688,46,15],[96,1663,36,.4]]);
@@ -399,4 +400,7 @@ function fringe(m: Tailor) {
     [-78,1724,84,17],[-91,1694,58,.7]]);
   lock(0x72402a,[[-37,1765,84,.5],[-60,1754,92,17],[-81,1734,77,14],
     [-93,1711,65,9],[-98,1680,39,.6]]);
+  lock(0x895134,[[-48,1736,105,.5],[-22,1756,120,9],[5,1755,122,13],[43,1743,113,.5]]);
+  lock(0x60331d,[[-28,1733,115,.5],[2,1748,125,12],[33,1735,126,9],[54,1726,107,.7]]);
+  lock(0x764327,[[12,1712,113,.6],[30,1728,125,18],[47,1731,115,13],[68,1724,95,.5]]);
 }

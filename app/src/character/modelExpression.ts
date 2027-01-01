@@ -61,7 +61,7 @@ export class Shout {
     }
     if (row===17 || row===18) {
       const arch=Math.max(0,1-Math.abs(x-37)/43);
-      return this.mark(id,side,0,arch*(3.4+side),arch*.45);
+      return this.mark(id,side,0,arch*(5+side*1.25),arch*.45);
     }
     return id;
   }
@@ -75,7 +75,7 @@ export class Shout {
     for (const [first,end,side] of this.eyes) {
       for (let i=first; i<end; i++) {
         const dy=base.getY(i)*1000-1657;
-        this.mark(i,side,0,.97+.45*side-.14*dy,.4);
+        this.mark(i,side,0,1.18+.45*side-.18*dy,.4);
       }
     }
     for (const [id,[dx,dy,dz]] of this.changes) {
