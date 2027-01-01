@@ -27,12 +27,12 @@ class Atelier {
   get z(){return this.reader?7:8.8}
   constructor(public m:Tailor, public reader:boolean) {
     this.skin=reader?0xefb99b:0xe8ac87
-    this.hair=reader?0x522f29:0x41271f
-    this.sheen=reader?0x754a3d:0x633f31
+    this.hair=reader?0x602e26:0x43241e
+    this.sheen=reader?0x975038:0x7e472f
     this.base=reader?0x392329:0x302020
     this.shadow=reader?0xc47965:0xba6d4e
-    this.coat=reader?0xe8d1bc:0xe4dcd4
-    this.lining=reader?0xcead9a:0xc9bdaf
+    this.coat=reader?0x327c81:0xb2cbe3
+    this.lining=reader?0x1b4753:0x6886a9
   }
 
   face([x,y,z]:Point):Point{return [x,this.y+y,this.z+z]}
@@ -125,7 +125,7 @@ function portrait(a:Atelier) {
     if(j===6&&q<=4)return 0xef9f85
     if(j===8&&q===2)return reader?0xe7a17e:0xd59673
     if(j===10&&q<2)return reader?0xf6be9c:0xeeb08e
-    if((j===9||j===10||j===11)&&q>=6&&q<=7)return reader?0xefb299:0xe7a987
+    if((j===9||j===10||j===11)&&q>=6&&q<=7)return reader?0xef9b86:0xe79976
     if((j===13||j===14)&&q>=3&&q<=7)return reader?0xe59d82:0xde986e
     if(q>=9)return reader?0xe5987b:0xe09870
     return skin
@@ -174,7 +174,7 @@ function portrait(a:Atelier) {
     a.tube([E(1.52,15.26+f,12.29),E(2.51,15.52+f,12.25),E(4.15,15.64+f,11.95),E(6.26,15.55+f,11.11),E(8.1,14.98+f,9.61),E(8.91,14.47+f,8.49)],
       reader?[.21,.47,.48,.45,.19,.015]:[.32,.65,.71,.57,.39,.11],hair,side+'brow',7)
   }
-  const tilt=reader?.15:-.32
+  const tilt=.41
   if(reader) {
   a.tube([F([-3.7,4.6+tilt,11.49]),F([-2.5,4.59,12.15]),F([-.83,4.73,12.57]),F([0,4.61,12.6]),F([.75,4.71,12.56]),F([2.52,4.6,12.2]),F([3.71,4.45+tilt,11.49])],[.05,.19,.27,.23,.28,.19,.03],reader?0xb34e4b:0xc5745f,head)
   a.tube([F([-2.65,4.35,12.03]),F([-.89,4.07,12.58]),F([1.02,4.07,12.58]),F([2.65,4.38,12.04])],[.04,.29,.29,.04],reader?0xe36a6b:0xe79471,head)
@@ -271,7 +271,7 @@ function coiffure(a:Atelier) {
 
 function suit(a:Atelier){
   const {m,coat,lining,skin,reader,shadow}=a
-  const shirt=reader?0x705171:coat
+  const shirt=reader?0xffcc99:coat
   const pants=reader?0x393342:0x4e4240
   const tint=reader?0x58374f:lining
   m.finishType='face'
@@ -347,7 +347,7 @@ function suit(a:Atelier){
         [[5.56,104.97,9.46],[6.66,105.88,9.47],[7.31,105.79,7.2]],
         [[5.39,105.78,4.73],[6.24,105.71,3.88],[6.84,105.48,3.82]]
       ]
-      a.surface(fold.map(line=>line.map(([x,y,z])=>[sign*x,y,z])),i=>i===1?0xffe4c8:coat,chest,sign<0)
+      a.surface(fold.map(line=>line.map(([x,y,z])=>[sign*x,y,z])),i=>i===1?0x65afb0:coat,chest,sign<0)
       a.tube(fold.slice(0,8).map(line=>[sign*line[0][0],line[0][1],line[0][2]+.04]),.118,lining,chest,4)
       a.tube([[6.5*sign,104.53,9.69],[6.31*sign,101,13.12],[5.52*sign,97.2,15.91],[4.18*sign,93.49,18.47],[3.59*sign,89.25,19.75],[2.58*sign,85.05,19.67],[1.6*sign,80.1,18.18],[0,75.62,16.78]],.34,0x3d2f40,chest,5)
     }
@@ -373,7 +373,7 @@ function suit(a:Atelier){
     }
     a.sections([[71,.28,.35,15.3],[74.81,3.47,.59,15.42],[88.62,2.24,.67,17.89],
       [93.56,1.75,.57,18.31],[99.1,1.39,.71,18.87],[101.14,2.17,1.05,18.76],[102.55,2.46,1.18,18.32],[103.49,2.12,1.31,18.08],[103.71,1.96,1.39,17.93],[103.73,1.32,.05,16.83]],
-    7,(_,j)=>j===4?0x65363d:0x90464d,chest)
+    7,(i,j)=>j===4?0x722137:i===0?0xe05c41:0xb63338,chest)
   }
   const base=reader?102.8:105.15
   const back=reader?5.29:6.73
@@ -443,7 +443,7 @@ function sleeves(a:Atelier,s:number){
     return [(x+width*Math.sin(t))*s,y+depth*Math.cos(t)*Math.sin(ang)+roll*.61,z+depth*Math.cos(t)*Math.cos(ang)+roll*.33]
   }))
   a.surface(rows,(i,j)=>j===sleeve.length-1||j===sleeve.length-5||j===11||j===8&&i<=4||i>=6&&i<=10&&j<6?lining:
-      reader&&j>=15?0xffe8d7:coat,
+      reader&&j>=15?0x84b9b1:coat,
     (_,j)=>j<5?blend(chest,shoulder,j*.22):j<12?blend(shoulder,elbow,clamp((j-6)/5)):
       blend(elbow,wrist,clamp((j-13)/(reader?11:8))),s>0,true)
   if(!reader){
@@ -564,15 +564,15 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
       #include <color_fragment>
       if(vSocket.y>1.0){
         vec2 dp=vSocket-vec2(0.,8.)-eyeAim;
-        float r=length(dp);
+        float r=length(dp)*.87;
         vec3 iris=mix(vec3(.014,.009,.012),vec3(.14,.061,.036),smoothstep(.61,.78,r));
         iris=mix(iris,vec3(.017,.009,.008),smoothstep(.88,1.02,r));
-        iris+=vec3(.94,.91,.86)*(1.-smoothstep(.095,.217,length(dp-vec2(-.31,.33))));
+        iris+=vec3(.94,.91,.86)*(1.-smoothstep(.1,.26,length(dp-vec2(-.31,.33))));
         diffuseColor.rgb=mix(iris,diffuseColor.rgb,smoothstep(1.00,1.11,r));
       }`).replace('#include <opaque_fragment>',`
-        // Soft shoulder in the highlight response protects the cream shirt
-        // and skin from clipping where sun and overhead light overlap.
-        outgoingLight*=mix(.956,.86,step(.18,vEdgeTint.r)*(1.-step(.24,vEdgeTint.r)));
+        // Keep the face readable in window shade without bleaching the sunlit side.
+        float face=step(.18,vEdgeTint.r)*(1.-step(.24,vEdgeTint.r));
+        outgoingLight=mix(.956*outgoingLight,.83*outgoingLight+.17*diffuseColor.rgb,face);
         vec3 top=max(vec3(0.),outgoingLight-.65);
         outgoingLight+=top/(vec3(1.)+top*2.86)-top;
         #include <opaque_fragment>
@@ -607,7 +607,9 @@ export function deskActor(scene:Group, x:number, y:number,z:number, rest:number,
     const pose=response(turn,clock,reaction,reduced)
     mark.visible=!!pose?.mark
     if(mark.visible)mark.scale.setScalar(pose!.mark)
-    gasp.scale.y=.001+(pose?.gasp??0)
+    // Fold the teeth away in depth too, so they never glint through closed lips.
+    const opening=.001+(pose?.gasp??0),width=Math.min(1,opening*6)
+    gasp.scale.set(width,opening,width)
     const focus=pose?.focus??0,jolt=pose?.jolt??0
     const yaw=pose?.yaw??0,tilt=pose?.tilt??0,lean=pose?.lean??0
     // She glances up from the memo when he reaches the cubicle. The typist

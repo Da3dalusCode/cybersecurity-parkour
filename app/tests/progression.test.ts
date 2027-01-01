@@ -56,7 +56,7 @@ test('longer layouts restart the personal clock while points, progress and stamp
     value=JSON.stringify({records:old,xp:5100,foot:1,knit:7,mouse:false})
     const profile=readProfile()
     assert.equal(profile.knit,7)
-    assert.equal(profile.foot,1)
+    assert.equal('foot' in profile,false,'old injuries do not carry into new runs')
     assert.equal(profile.xp,5100)
     assert.equal(profile.mouse,false)
     assert.equal(punches(profile),8)
@@ -133,10 +133,10 @@ test('rolling prevents injury, the untreated foot survives reset, a second hard 
     }
     drop(true)
     assert.equal(game.frame.action,'roll')
-    assert.equal(state().profile.foot,0)
+    assert.equal(game.shift.foot,0)
     drop(false)
     assert.ok(s.hurt)
-    assert.equal(state().profile.foot,1)
+    assert.equal(game.shift.foot,1)
     const at=s.elapsed
     tick(60)
     assert.equal(s.elapsed,at)
@@ -148,15 +148,15 @@ test('rolling prevents injury, the untreated foot survives reset, a second hard 
     assert.ok(game.frame.limp!>0)
     clearInput()
     drop(false)
-    assert.equal(state().profile.foot,2)
+    assert.equal(game.shift.foot,2)
     assert.ok(s.hurt)
     decideCare(true)
     const t=s.elapsed
     tick(164);pause();tick(120);resume();tick(315)
     assert.equal(s.treatment,1)
-    assert.equal(state().profile.foot,2)
+    assert.equal(game.shift.foot,2)
     tick()
-    assert.equal(state().profile.foot,0)
+    assert.equal(game.shift.foot,0)
     assert.ok(Math.abs(s.elapsed-t-8)<1e-6)
     sprint();tick(30)
     assert.equal(Math.abs(game.frame.velocity.z),6.8)
@@ -165,15 +165,41 @@ test('rolling prevents injury, the untreated foot survives reset, a second hard 
   })
 })
 
+test('both injuries survive a checkpoint but clear on a full restart, including during surgery',()=>{
+  patch({profile:readProfile()})
+  visit(0,10,(game,tick)=>{
+    for(const [foot,treat] of [[1,false],[2,false],[2,true]] as const){
+      game.shift.foot=foot
+      request('reset');tick()
+      assert.equal(game.shift.foot,foot)
+      assert.ok(game.frame.limp)
+      pause()
+      if(treat){
+        decideCare(true);tick(60)
+        assert.equal(game.shift.treatment,420)
+        pause()
+      }
+      start(0,false,true,10)
+      game.restart();patch({phase:'running'})
+      assert.equal(game.shift.foot,0)
+      assert.equal(game.shift.treatment,0)
+      assert.equal(game.frame.limp,0)
+      sprint();tick(22)
+      assert.equal(Math.abs(game.frame.velocity.z),6.8)
+      clearInput()
+    }
+  })
+})
+
 test('the doctor takes four seconds of the actual run, including a deadline expired during care',()=>{
   const profile=readProfile()
-  profile.foot=1
   profile.records[3].stars=1
   patch({profile})
   visit(3,undefined,(game,tick)=>{
+    game.shift.foot=1
     tick();pause();decideCare(true)
     tick(239);assert.equal(game.shift.treatment,1)
-    tick();assert.equal(state().profile.foot,0)
+    tick();assert.equal(game.shift.foot,0)
     assert.ok(Math.abs(game.shift.elapsed-4)<1e-6)
     sprint()
     for(let i=0;i<4400&&!game.shift.outcome;i++){
@@ -184,12 +210,12 @@ test('the doctor takes four seconds of the actual run, including a deadline expi
     assert.equal(s.outcome,'success')
     assert.deepEqual(checkRun(3,s.proof),{score:s.score,ms:Math.round(s.elapsed*1000)})
   })
-  configure({foot:1})
   visit(3,undefined,(game,tick)=>{
+    game.shift.foot=1
     game.shift.started=true
     tick(Math.round(game.shift.limit/DT)-180);pause();decideCare(true);tick(190)
     assert.equal(game.shift.outcome,'timeout')
-    assert.equal(state().profile.foot,1)
+    assert.equal(game.shift.foot,1)
   },true)
 })
 
@@ -271,7 +297,7 @@ test('the optional high route awards a deck roll or pauses on a missed landing, 
       assert.equal(s.outcome,'success')
       assert.equal(s.deckRoll,route==='roll')
       assert.equal(injured,route==='limp')
-      assert.equal(state().profile.foot,0)
+      assert.equal(game.shift.foot,0)
       if(route==='direct'){
         directScore=s.score
         const playback=game.tape

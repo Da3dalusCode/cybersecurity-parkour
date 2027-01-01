@@ -5,7 +5,7 @@ import { sound } from './audio'
 import {capture,release} from './mouse'
 import type { Action } from './types'
 import type {Rival} from './ranked'
-import {personalGhostTime} from './ghost'
+import {personalGhostTime} from './personalGhost'
 import type {Bet} from './roulette'
 
 export type Phase = 'home'|'loading'|'running'|'paused'|'result'|'replay'|'error'
@@ -35,10 +35,10 @@ export const useSession=create<Session>(()=>({
 export const state=useSession.getState
 // These two sequences replace the entire 3D view. Regular doctor visits
 // and in-office interactions still use the floor and its animated props.
-export function insertScene({phase,shift,profile}:Session){
+export function insertScene({phase,shift}:Session){
   if(phase!=='running'&&phase!=='paused')return
   if(shift.casino)return 'casino'
-  if(shift.treatment&&profile.foot===2)return 'surgery'
+  if(shift.treatment&&shift.foot===2)return 'surgery'
 }
 export const patch=useSession.setState
 export const request=(type:string,value?:number)=>patch({request:{type,value}})
@@ -105,7 +105,7 @@ export function start(selected=state().selected,lab=false,roam=false,area=0,over
   const opponent=lab||roam||choice==='solo'?null:choice==='personal'?undefined:choice??(retry?state().opponent:undefined)
   if(choice&&choice!=='solo'&&!profile.ghost)configure({ghost:true})
   capture(profile.mouse&&!state().touch&&!lab)
-  sound.unlock(profile.sound)
+  sound.unlock(profile.sound,selected)
   patch({phase:'loading',shift:new Shift(selected,roam,overtime),selected,area,lab,debug:lab,panel:null,request:null,
     stats:blank,slow:false,frozen:false,opponent})
 }
@@ -118,11 +118,11 @@ export function pause() {
 export const careSeconds=(foot:number)=>foot===2?8:4
 export const speedPenalty=(foot:number)=>foot===2?35:foot===1?20:0
 export function decideCare(treat:boolean){
-  const {phase,shift,profile,lab}=state()
-  if(!profile.foot||lab||shift.treatment||shift.migrating||shift.casino||shift.outcome)return
+  const {phase,shift,lab}=state()
+  if(!shift.foot||lab||shift.treatment||shift.migrating||shift.casino||shift.outcome)return
   if(phase==='running'?!shift.hurt:phase!=='paused'||!treat)return
   shift.hurt=false
-  if(treat)shift.treatment=60*careSeconds(profile.foot)
+  if(treat)shift.treatment=60*careSeconds(shift.foot)
   patch({request:null})
   resume()
 }
@@ -157,7 +157,7 @@ export function casinoAction(action:Bet|'leave'){
 }
 export function resume(){
   capture(!state().shift.hurt&&!state().shift.migrating&&!state().shift.casino&&state().profile.mouse&&!state().touch&&!state().lab)
-  sound.unlock(state().profile.sound)
+  sound.unlock(state().profile.sound,state().selected)
   patch({phase:'running',panel:null})
 }
 export function showLift(){

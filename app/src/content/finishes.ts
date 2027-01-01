@@ -188,12 +188,40 @@ function southFloor(c:CanvasRenderingContext2D,random:()=>number) {
 // The gold ticks teach the timing for the opening sprint to the printer.
 // Use the controller's window measured from the near edge of each desk.
 function salesFloor(c:CanvasRenderingContext2D){
-  c.fillStyle='#657982'
+  c.fillStyle='#687981'
   c.fillRect(-5.25,-6,12.75,17.65)
+  // Woven bays under each bank of desks. The fine outer braid curves
+  // around the back of the starting mat, leaving its timing ticks intact.
+  for(const b of BOXES) if(b.label==='desk'){
+    c.beginPath()
+    c.roundRect(-4.4,b.z-1.22,8.8,3.88,.59)
+    c.fillStyle='#425f6c'
+    c.fill()
+    c.strokeStyle='#94a398'
+    c.lineWidth=.055
+    c.stroke()
+  }
+  for(const [i,color] of ['#193448','#9e6957','#d5935d','#223b50'].entries()){
+    const width=1.34-i*.076
+    c.beginPath()
+    c.roundRect(-width,-5.99,2*width,18.37+width,width-.61)
+    c.fillStyle=color
+    c.fill()
+  }
   c.beginPath()
   c.roundRect(-1.06,-5.98,2.12,19.43,.34)
   c.fillStyle='#2c5260'
   c.fill()
+  c.strokeStyle='#345f69'
+  c.lineWidth=.175
+  for(let i=0;i<46;i++){
+    const z=-5.59+i*.4
+    c.beginPath()
+    c.moveTo(-.62,z+.21)
+    c.lineTo(0,z)
+    c.lineTo(.62,z+.21)
+    c.stroke()
+  }
   for(const sign of [-1,1]){
     c.fillStyle='#66b2aa'
     c.fillRect(sign*.953-.052,-5.57,.104,18.56)
@@ -212,6 +240,58 @@ function salesFloor(c:CanvasRenderingContext2D){
   }
 }
 
+// Inlaid bands repeat the colours from the copy room print. These are
+// painted into the existing floor map so they receive the same baked shadows.
+function rugs(c:CanvasRenderingContext2D){
+  function woven(x:number,z:number,w:number,d:number,tint:string,edge:string) {
+    const bands:[number,string][]=[[0,'#243444'],[.06,edge],[.13,'#203448'],[.19,'#dfb473'],[.25,tint]]
+    for(const [inset,color] of bands) {
+      c.fillStyle=color
+      c.beginPath()
+      c.roundRect(x-w/2+inset,z-d/2+inset,w-inset*2,d-inset*2,.48-inset)
+      c.fill()
+    }
+    for(const a of [-1,1]) for(const b of [-1,1]){
+      c.save()
+      c.translate(x+a*w/2,z+b*d/2)
+      c.scale(-a,-b)
+      if(d<2)c.scale(.68,.68)
+      for(const [i,color] of ['#ddaf77',edge,'#f1d4a9'].entries()){
+        c.beginPath()
+        c.arc(.35,.35,.24+i*.123,0,Math.PI/2)
+        c.strokeStyle=color
+        c.lineWidth=.069
+        c.stroke()
+      }
+      c.restore()
+    }
+  }
+  woven(-6.52,12.72,4.32,5.81,'#295763','#7ac0ac')
+  woven(16.5,9.02,6.36,10.57,'#34596a','#5fabb1')
+  woven(17.06,-12.23,4.78,1.30,'#87493d','#db6c4e')
+
+  // The first print job goes west to the studio and the second goes east
+  // to the kitchen. Leave both continuations visible at the copier.
+  c.lineCap='butt'
+  for(const [i,width] of [2.64,2.51,2.35,2.17].entries()){
+    for(const dir of [-1,1]){
+      c.save()
+      c.scale(dir,1)
+      c.beginPath()
+      c.moveTo(0,-5.98)
+      c.lineTo(0,-9.56)
+      c.arc(1.82,-9.56,1.82,Math.PI,1.5*Math.PI)
+      c.lineTo(dir===1?6.6:9,-11.38)
+      c.strokeStyle=['#223b50','#bd7454',dir===1?'#7eb5a5':'#eda84b','#365563'][i]
+      c.lineWidth=width
+      c.stroke()
+      c.restore()
+    }
+  }
+  c.fillStyle='#365563'
+  c.fillRect(-1.79,-13.6,3.58,3.32)
+}
+
 // One UV layout for the ground, ramp and platform. Contact and bounce light
 // are painted once from the physical footprints, not recomputed each frame.
 function carpet() {
@@ -228,12 +308,27 @@ function carpet() {
   salesFloor(c)
   southFloor(c,random)
   // Vinyl in the kitchen, with fine grout and scattered flecks.
-  c.fillStyle = '#cbc1ad'
+  c.fillStyle = '#efd4ae'
   c.fillRect(6.6, -13.6, 14.4, 7.6)
+  for(let i=0;i<24;i++)for(let j=0;j<13;j++){
+    c.fillStyle=(i+j)%2 ? '#ceb295' : '#efd4ae'
+    c.fillRect(6.6+.6*i,-6-.6*(j+1),.6,.6)
+    if(i>0 && j>0) {
+      const x=6.6+.6*i,z=-6-.6*j
+      c.fillStyle='#426763'
+      c.beginPath()
+      c.moveTo(x-.092,z)
+      c.lineTo(x,z-.092)
+      c.lineTo(x+.092,z)
+      c.lineTo(x,z+.092)
+      c.fill()
+    }
+  }
   c.fillStyle = '#56504724'
   for (let i = 0; i < 24; i++) c.fillRect(6.6 + .6*i, -13.6, .015, 7.6)
   for (let i = 0; i < 13; i++) c.fillRect(6.6, -6 - .6*i, 14.4, .015)
   for (let i = 0; i < 6500; i++) c.fillRect(6.6 + random()*14.4, -13.6 + random()*7.6, .02, .018)
+  rugs(c)
   for (const x of [-9, 21]) {
     const sign = x < 0 ? 1 : -1
     const wash = c.createLinearGradient(x, 0, x + 7 * sign, 0)
@@ -297,6 +392,15 @@ function copyMural(c:CanvasRenderingContext2D,clock:boolean){
   wash.addColorStop(1,'#102639')
   c.fillStyle=wash
   c.fillRect(0,0,512,384)
+  // Tinted sunrays behind the folded plane and a few offset ink flecks.
+  if(!clock) for(let i=0;i<15;i++){
+    const a=2*Math.PI*i/15
+    face('#76bdc51d',242,117,242+490*Math.cos(a),117+490*Math.sin(a),
+      242+490*Math.cos(a+.15),117+490*Math.sin(a+.15))
+  }
+  for(const [x,y,r] of clock ? [[150,74,14],[192,103,7],[457,323,11]] : [[77,48,16],[426,94,12],[347,176,6]]) {
+    face(white,x,y-r,x+r*.23,y-r*.23,x+r,y,x+r*.23,y+r*.23,x,y+r,x-r*.23,y+r*.23,x-r,y,x-r*.23,y-r*.23)
+  }
   for(const [i,color] of bands.entries()){
     c.strokeStyle=color
     c.lineWidth=22
@@ -314,10 +418,12 @@ function copyMural(c:CanvasRenderingContext2D,clock:boolean){
     c.stroke()
   }
   if(clock){
-    c.fillStyle=white
     c.font='900 76px Arial Black, Arial'
-    c.fillText('COPY',248,123,236)
-    c.fillText('ROOM',248,189,236)
+    for(const [i,col] of [coral,white].entries()){
+      c.fillStyle=col
+      c.fillText('COPY',252-4*i,126-5*i,236)
+      c.fillText('ROOM',252-4*i,192-5*i,236)
+    }
   }else{
     face('#153341',95,123,385,48,311,214,234,173,199,188,197,140)
     face(white,95,115,388,41,197,133)
@@ -325,6 +431,55 @@ function copyMural(c:CanvasRenderingContext2D,clock:boolean){
     face('#437181',200,181,219,143,253,157)
     face(white,219,143,388,41,311,206)
     for(let i=0;i<3;i++)face(gold,47+i*31,81,58+i*31,94,68+i*31,94,57+i*31,81)
+  }
+}
+
+function coffeePrint(c:CanvasRenderingContext2D){
+  const ivory='#ffedc7',ink='#173949'
+  const circle=(x:number,y:number,r:number,col:string)=>{
+    c.beginPath()
+    c.arc(x,y,r,0,Math.PI*2)
+    c.fillStyle=col
+    c.fill()
+  }
+  const bands=['#61bfb0',ivory,'#ffbb55','#ef623e']
+  for(const [i,col] of bands.entries()){
+    c.strokeStyle=col
+    c.lineWidth=9
+    c.beginPath()
+    c.moveTo(-2,139+i*9)
+    c.lineTo(112,139+i*9)
+    c.arc(112,115,24+i*9,Math.PI*.5,0,true)
+    c.stroke()
+  }
+  c.fillStyle=ivory
+  c.font='900 32px Arial Black, Arial'
+  c.fillText('COFFEE',12,86,107)
+  c.fillText('BREAK',12,115,100)
+  circle(188,83,62,'#ef623e')
+  circle(188,83,51,'#ffbb55')
+  circle(213,91,15,ivory)
+  circle(213,91,9,'#ef763c')
+  c.fillStyle=ink
+  c.beginPath()
+  c.ellipse(184,121,47,6,0,0,2*Math.PI)
+  c.fill()
+  c.fillStyle=ivory
+  c.beginPath()
+  c.roundRect(150,76,64,43,[1,1,28,28])
+  c.fill()
+  c.beginPath()
+  c.ellipse(182,76,31,5,0,0,2*Math.PI)
+  c.fillStyle=ink
+  c.fill()
+  c.strokeStyle=ivory
+  c.lineWidth=4
+  c.lineCap='round'
+  for(const x of [170,182,194]){
+    c.beginPath()
+    c.moveTo(x,64)
+    c.bezierCurveTo(x+8,56,x-8,51,x,43)
+    c.stroke()
   }
 }
 
@@ -388,9 +543,30 @@ function artwork() {
   })
   for (let i = 0; i < 4; i++) {
     tile('screen'+i, 512, 320, i*512, 768, '#e8e9e6', () => {
-      c.fillStyle = [ink, green, '#4c6a99', '#283945'][i]
+      if(i===2 || i===3) {
+        c.fillStyle='#122939'
+        c.fillRect(0,0,512,320)
+        text(i===2?'Service desk':'Monthly report',16,34,24,'#fff3cd')
+        text('Xceltek',414,32,21,'#6ee5c1')
+        for(const [j,label] of (i===2?['Open','Pending','Resolved']:['Jun','Jul','Aug']).entries()){
+          c.fillStyle='#234254'
+          c.fillRect(15+j*165,53,152,95)
+          text(label,28+j*165,80,19,'#cdeced')
+          text((i===2?['21','13','204']:['86%','91%','98%'])[j],26+j*165,132,48,
+            ['#fa8463','#ffd079','#64e2c1'][j])
+        }
+        for(let j=0;j<30;j++){
+          const h=49+29*Math.sin(j*.73)+18*Math.cos(j*2.17)+j*1.69
+          c.fillStyle='#4fbcb0'
+          c.fillRect(18+j*16,295-h,12,h)
+          c.fillStyle='#ffd079'
+          c.fillRect(18+j*16,280-h,12,11)
+        }
+        return
+      }
+      c.fillStyle = [ink, green][i]
       c.fillRect(0, 0, 512, 40)
-      text(['Inbox','Schedule','Service tickets','Monthly report'][i], 16, 27, 21, '#ffffff')
+      text(['Inbox','Schedule'][i], 16, 27, 21, '#ffffff')
       c.fillStyle = '#c1cbd2'
       c.fillRect(0, 40, 119, 280)
       for (let j = 0; j < 11; j++) {
@@ -433,6 +609,7 @@ function artwork() {
   }
   tile('paperPlane',512,384,0,1664,ink,()=>copyMural(c,false))
   tile('press',512,384,512,1664,ink,()=>copyMural(c,true))
+  tile('coffeeMural',256,192,1792,1472,'#194758',()=>coffeePrint(c))
   tile('sheet', 256, 336, 1024, 1472, '#fffdf9', () => {
     text('MEMO', 16, 40, 24, ink)
     c.fillStyle = '#849197'

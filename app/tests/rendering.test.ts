@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group, Light, Mesh, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget} from 'three'
 import {prepareFloor} from '../src/game/prepare.ts'
 import {createLens} from '../src/game/lens.ts'
-import {lighting} from '../src/content/Office.tsx'
+import {lighting} from '../src/content/daylight'
 import {AREAS} from '../src/content/building.ts'
 
 test('changing floors in the lift restores the original lighting without adding lights',()=>{

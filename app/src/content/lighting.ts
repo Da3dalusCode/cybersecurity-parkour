@@ -201,7 +201,7 @@ vec3 officeLighting(vec3 p, vec3 n) {
   float slat = smoothstep(.11,.43,abs(fract(windowHeight/.076)-.5));
   slat = mix(slat,.5,smoothstep(4.,11.,dx));
   float blind = mix(1.,.19+.28*slat,smoothstep(lintel-1.45,lintel-.62,windowHeight)*(1.-west*south));
-  vec3 sunlight = vec3(1.,.75,.43)*opening*blind*(1.-smoothstep(7.2,14.4,dx))*(1.47+4.61*west)*min(.42,facing);
+  vec3 sunlight = vec3(1.,.714,.38)*opening*blind*(1.-smoothstep(7.2,14.4,dx))*(1.86+5.12*west)*min(.42,facing);
 
   // A broad pool under each troffer and an amber wash in the print alcove.
   vec2 grid = ceilingGrid(p.xz);
@@ -209,10 +209,10 @@ vec3 officeLighting(vec3 p, vec3 n) {
   float panel = max(0.,1.-2.9*dot(tile,tile));
   float ceiling = mix(4.25,5.6,south);
   float high = smoothstep(.15,ceiling-.75,p.y);
-  vec3 warm = vec3(.62,.48,.38) * panel*panel * (.45+1.15*high);
+  vec3 warm = vec3(.85,.61,.41) * panel*panel * (.5+1.1*high);
   vec3 spot = (p-vec3(0.,1.73,-13.2))*vec3(.39,.45,.7);
   warm += vec3(1.01,.794,.594) * max(0.,1.-dot(spot,spot));
-  vec3 fill = mix(vec3(.23,.303,.418),vec3(.72,.804,.855),smoothstep(.079,1.31,p.y));
+  vec3 fill = mix(vec3(.185,.259,.393),vec3(.645,.755,.842),smoothstep(.079,1.31,p.y));
   fill *= 1.-.54*smoothstep(ceiling-1.61,ceiling,p.y);
   vec3 ground=vec3(.94,.937,.947)+(1.-abs(n.y))*vec3(.174,.158,.143);
   return ground*(fill+sky+sunlight+warm) * (1.-ao*vec3(.97,.97,.922));

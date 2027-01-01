@@ -4,7 +4,7 @@ import type {Point} from '../game/types'
 
 // Millimetres in the standing rig. +X is Logan's left. The jacket, its
 // interfacing and the V of the waistcoat all use the same chest contour.
-const wool='#ced9e4',lapel='#dae3ed',edge='#8d9cb2',plum='#664491',trousers='#57225b'
+const wool='#d1dfeb',lapel='#edf3f8',edge='#78899f',plum='#563572',trousers='#57225b'
 const gold='#eca52c',light='#ffda76',brass='#a66323',silk='#282536',leather='#191722'
 const smooth=MathUtils.smoothstep
 const soft=(x:number)=>Math.exp(-x*x)
@@ -60,11 +60,13 @@ function jacketFront(f:Figure,s:number){
   const under=(pts:Point[])=>pts.map(([x,y])=>front(x,y,-1))
   f.strip(outside,under(outside),edge)
   f.strip(inside,under(inside),'#9299ae')
+  // Pressed edges separate the white lapel from the coat under the pink rim light.
+  f.sweep(outside.map(([x,y,z],i)=>[x,y,z,i===0||i===outside.length-1?.6:1.9]),'#97a4b5',6,[0,0,1])
   if(s<0)grid.forEach(row=>row.reverse())
   f.panel(grid,lapel,(c,j,i)=>{
     const t=s<0?1-i/12:i/12
     const fold=soft((rows[j][0]-483-(t-1)*26)/8)
-    c.multiplyScalar(.96+.14*soft((t-.26)/.28)-.27*t**8-.22*fold-.14*smooth(j,18,24))
+    c.multiplyScalar(.94+.17*soft((t-.26)/.28)-.31*t**8-.29*fold-.16*smooth(j,18,24))
   })
 
   // The shirt points fold down over the base of the collar.
@@ -132,8 +134,9 @@ function coat(f:Figure,skin:string){
     for(const y of [18,149]){
       const [x,,z]=front(78*s,y,5)
       f.oval(x,y-3,z-2,13,14,5,edge,12)
-      f.oval(x,y,z+3,11,11,6,'#d6dadf',12)
-      for(const p of [-1,1])f.oval(x+p*3,y,z+9,1.5,1.6,1,edge,6)
+      f.oval(x,y,z+3,12,12,6,'#aa7943',12)
+      f.oval(x,y+1,z+6,10,10,5,'#ffdc94',12)
+      for(const p of [-1,1])f.oval(x+p*3,y,z+11,1.5,1.6,1,brass,6)
     }
   }
 
@@ -148,6 +151,10 @@ function coat(f:Figure,skin:string){
   f.loft([[545,19,8,226],[550,26,14,225],[572,38,17,218],[586,42,17,213],
     [597,39,16,208],[605,28,11,202],[609,8,5,199]],'#403a56',28,
     (_v,c,a,j)=>c.multiplyScalar(.78+.25*Math.cos(3*a+.28*j)+.28*soft((a-.34)/.31)))
+  // A narrow gold tie bar follows the rounded blade.
+  const bar:Sweep[]=[-40,-28,0,28,39].map(x=>[x,478+x*.045,front(0,478,37)[2]-6*(x/40)**2,4.4,2.6])
+  f.sweep(bar,gold,8,[0,1,0])
+  f.sweep(bar.map(([x,y,z])=>[x,y+2,z+2,1.4]),light,6,[0,1,0])
   f.oval(...front(0,362,16),9,10,5,brass,10)
   f.oval(...front(-2,364,20),6,6,3,light,10)
   // One overlap opens at the hem. The pocket square sits behind a narrow welt.
@@ -155,7 +162,7 @@ function coat(f:Figure,skin:string){
     [...front(-33,66,2),2],[...front(-26,154,2),2],[...front(0,265,3),1]],edge,6)
   for(let i=0;i<3;i++){
     const x=204+i*22
-    f.strip([front(x,378,7),front(x+22,382,8)],[front(x+5,406+i*6,11),front(x+24,390,11)],plum)
+    f.strip([front(x,378,7),front(x+22,382,8)],[front(x+5,413+i*6,11),front(x+24,391,11)],i===1?'#965493':plum)
   }
   f.sweep([196,216,236,256,276].map(x=>[...front(x,378+(x-196)*.12,8),6,4]),dye(wool,.83),8,[0,1,0])
 }

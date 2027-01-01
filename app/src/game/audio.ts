@@ -10,7 +10,7 @@ class OfficeAudio {
   private noise?: AudioBuffer
   private bus?: GainNode
   private talk?: AudioBufferSourceNode
-  private takes?: Promise<(AudioBuffer|null)[]>
+  private takes=new Map<string,Promise<AudioBuffer|null>>()
   private track?:Promise<AudioBuffer>
   private music?:AudioBuffer
   private player?:AudioBufferSourceNode
@@ -24,7 +24,22 @@ class OfficeAudio {
   private context(){
     return this.ctx??=new AudioContext()
   }
-  unlock(enabled:boolean) {
+  private take(id:string){
+    const cached=this.takes.get(id)
+    if(cached)return cached
+    const pending=this.decode(id)
+    this.takes.set(id,pending)
+    return pending
+  }
+  private async decode(id:string){
+    try{
+      const version=id==='briefing'?'?v=4':id==='casino-win'?'?v=2':''
+      const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+version)
+      if(r.ok)return await this.context().decodeAudioData(await r.arrayBuffer())
+    }catch{ /* Captions remain visible if audio can't load. */ }
+    return null
+  }
+  unlock(enabled:boolean,shift?:number) {
     this.on=enabled
     if (!enabled) {this.stop(); return}
     try {
@@ -38,14 +53,16 @@ class OfficeAudio {
       }
       this.bus!.gain.value=.45
       void ctx.resume().catch(()=>{})
-      this.takes??=Promise.all([...shouts.map(t=>t.file),'sam','encore','clusters','briefing','casino-win'].map(async id=>{
-        try{
-          const version=id==='briefing'?'?v=4':id==='casino-win'?'?v=2':''
-          const r=await fetch(import.meta.env.BASE_URL+'audio/'+id+'.mp3'+version)
-          if(r.ok)return await ctx.decodeAudioData(await r.arrayBuffer())
-        }catch{ /* Captions remain visible if audio can't load. */ }
-        return null
-      }))
+      // Preload only the lines reachable here. A slow briefing download
+      // must never block a yell, a win or a clip from a different shift.
+      if(shift!==undefined){
+        for(const t of shouts)void this.take(t.file)
+        void this.take('encore')
+        if(shift===3)void this.take('casino-win')
+        if(shift===4)void this.take('sam')
+        if(shift===6)void this.take('clusters')
+        if(shift===7)void this.take('briefing')
+      }
     } catch { /* Captions work without a sound device. */ }
   }
   // Out of Office has 52 bars at 120 BPM. Loop inside the recorded overlap
@@ -104,17 +121,17 @@ class OfficeAudio {
     this.duckMusic()
   }
   async yell(id=++this.n) {
-    return this.speak((id-1)%shouts.length)
+    return this.speak(shouts[(id-1)%shouts.length].file,false)
   }
   alarm(){
     this.cue(95,370,.18,.09,0,true)
-    void this.speak(shouts.length,true)
+    void this.speak('sam')
   }
-  briefing(){this.consoleKey();void this.speak(shouts.length+3,true)}
+  briefing(){this.consoleKey();void this.speak('briefing')}
   // Both takes share one timeline so the horn and punch line stay in sync,
   // even if the runner leaves the table immediately after the ball drops.
-  casinoWin(){return this.speak(shouts.length+4,true)}
-  perform(){return this.speak(shouts.length+1,true)}
+  casinoWin(){return this.speak('casino-win')}
+  perform(){return this.speak('encore')}
   consoleKey(){this.cue(1250,220,.09,.33,0,true);this.cue(970,970,.14,.092,.03)}
   knock(){
     for(const delay of [0,.135]){
@@ -136,20 +153,23 @@ class OfficeAudio {
     this.cue(155,40,.82,.49)
     this.cue(800,5600,.84,.38,.04,true)
     this.cue(2000,550,.8,.35,.11,true)
-    void this.speak(shouts.length+2,true)
+    void this.speak('clusters')
   }
   shutdown(){
     this.cue(1220,85,.68,.085,.22)
     this.cue(1850,270,.66,.12,.32,true)
     this.cue(180,40,.19,.57,.85)
   }
-  private async speak(index:number,priority=false) {
+  private async speak(id:string,priority=true) {
     const ctx=this.ctx, bus=this.bus
-    if (!this.on||!ctx||!bus||!this.takes)return
+    if (!this.on||!ctx||!bus)return
     const generation=++this.generation
-    const takes=await this.takes
+    let buffer=await this.take(id)
+    if(!buffer&&!priority){
+      const alternative=shouts.find(t=>t.file!==id)
+      if(alternative)buffer=await this.take(alternative.file)
+    }
     if(!this.on||generation!==this.generation)return
-    const buffer=takes[index]??(index>=shouts.length?null:takes.slice(0,shouts.length).find(Boolean))
     if(priority&&this.talk){this.talk.stop();this.talk=undefined}
     if (!buffer||this.talk)return
     const source=this.talk=ctx.createBufferSource()

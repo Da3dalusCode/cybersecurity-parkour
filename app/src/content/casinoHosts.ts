@@ -5,7 +5,7 @@ import {casinoFace} from './casinoFaces'
 import {loganSuit,loganArms} from './loganSuit'
 import type {Point} from '../game/types'
 
-const worsted='#171e35',lapel='#34374f',silk='#fff7ed',tie='#b51e41'
+const worsted='#202d49',lapel='#364b6a',silk='#fff9eb',tie='#b91c42'
 const smooth=MathUtils.smoothstep
 
 // Shirt, satin facing and waistcoat meet at the very same vertices. Separate
@@ -53,13 +53,28 @@ function loaiVest(f:Figure,skin:string){
     const panels=(key:'facing'|'jacket')=>rows.map(row=>s>0?row[key]:row[key].map(mirror).reverse())
     f.panel(panels('facing').slice(5),lapel,(c,_,i)=>{
       const t=(s>0?i:11-i)/11
-      c.multiplyScalar(.72+.52*Math.sin(t*Math.PI))
-      if(t===0)c.set('#7e2b47')
+      c.multiplyScalar(.65+.68*Math.sin(t*Math.PI))
+      if(t===0)c.set('#682038')
     })
     f.panel(panels('jacket'),worsted,(c,j,i)=>{
       const u=s>0?i:28-i
       c.multiplyScalar(.94+.07*Math.cos(u*.6+j*.34)-.24*smooth(u,2,9))
     })
+    // A narrow gold braid follows the actual front edge of the satin.
+    const border:Sweep[]=rows.slice(6,23).map(({facing},i)=>{
+      const [x,y,z]=facing[1]
+      return [s*x,y,z+2,i===0||i===16?1:2.3]
+    })
+    f.sweep(border,'#dfab67',7,[0,0,1])
+    // A folded wing collar sits behind the bow and curves around the neck.
+    const fold:Point[]=[[s*16,587,121],[s*46,603,111],[s*72,622,72],[s*82,632,26]]
+    const wing:Point[]=[[s*34,562,135],[s*68,534,126],[s*88,558,100],[s*92,602,35]]
+    f.strip(fold,wing,'#fffaf0')
+    f.sweep(wing.map(([x,y,z],i)=>[x,y-1,z-1,i===1?2.4:1.4]),'#baa8a2',6,[0,0,1])
+    // Tailored waist pockets angle slightly upwards from the button row.
+    const pocket:Sweep[]=[62,85,112,134,149].map(x=>
+      [s*x,102+(x-62)*.21,135*Math.sqrt(1-(x/165)**2)+3,x===149||x===62?1:6,3])
+    f.sweep(pocket,lapel,8,[0,1,0])
   }
   // Nest the neck inside the shirt. Only the top follows head turns.
   f.joint=1
@@ -78,7 +93,7 @@ function loaiVest(f:Figure,skin:string){
       [s*72,565,126,1]],tie,24,[0,1,0],(v,c,a,j)=>{
       const fold=Math.cos(6*a+.26*j)*Math.sin(Math.PI*j/6)
       v.z+=fold*3+.31*(562-v.y)
-      c.multiplyScalar(.95+.36*fold+.09*Math.sin(a))
+      c.multiplyScalar(.93+.48*fold+.15*Math.sin(a)+(j===4?.45:0))
     })
     for(const y of [158,88,18]){
       f.oval(s*41,y,129,9,9,5,'#c08234',12)
@@ -89,7 +104,8 @@ function loaiVest(f:Figure,skin:string){
     [0,570,141,18,14],[0,578,139,15,12],[0,580,138,6,6]],'#cc2342',16)
   for(const j of [8,10,12,14]){
     const [y,,z]=cut[j]
-    f.oval(0,y,z+1,5,5,3,'#382637',12)
+    f.oval(0,y,z+2,7,7,2,'#dba761',12)
+    f.oval(0,y,z+4,5,5,3,'#251e32',12)
   }
   const elbows:[Point,Point]=[[-267,226,123],[254,215,61]]
   for(const s of [-1,1])loaiArm(f,skin,s,elbows[s<0?0:1])
@@ -107,20 +123,30 @@ function loaiArm(f:Figure,skin:string,s:number,elbow:Point){
     [s*152,550,-5,20,38],[s*190,535,-4,44,78],[s*207,521,-2,57,85],
     [s*215,491,4,65,89],[s*220,448,9,68,83],[s*229,381,ez*.34,60,73],
     [s*236,327,ez*.54,56,69],[s*248,291,ez*.74,56,62],
-    [ex-s*9,ey+44,ez-17,59,67],[ex-s*5,ey+20,ez-8,58,64],
-    [...elbow,61,64],[ex,ey-12,ez+24,60,61],[ex,ey-19,ez+47,57,59],
+    [ex-s*9,ey+54,ez-20,57,64],[ex-s*5,ey+23,ez-8,58,62],
+    [ex,ey+3,ez+9,59,60],[ex,ey-10,ez+29,59,59],[ex,ey-17,ez+51,57,58],
     [ex+(x-ex)*.24,ey+(y-ey)*.29,ez+81,57,58],
     [ex+(x-ex)*.46,ey+(y-ey)*.5,ez+(z-ez)*.5,54,54],
     [ex+(x-ex)*.84,ey+(y-ey)*.84,z-48,47,44],
     [x+s*4,y+(offer?3:11),z-22,47,44],[x+s*4,y+(offer?3:11),z-19,42,38],
   ]
-  f.sweep(path,'#ece7df',32,[1,0,0],(v,c,a,j)=>{
-    f.influence=smooth(j,7,13)
-    const fold=Math.exp(-(((j-10)/2.9)**2))*Math.cos(a*2+j*2.61)
+  // Give the inside elbow enough length to bend without folding back on
+  // itself. Smooth the wrist weights over the same arc as the sleeve.
+  const sleeve:Sweep[]=[path[0]]
+  for(let i=1;i<path.length-1;i++){
+    const p=path[i]
+    for(const near of [path[i-1],path[i+1]])
+      sleeve.push(p.map((v,k)=>.75*v!+.25*near[k]!) as Sweep)
+  }
+  sleeve.push(path[path.length-1])
+  f.sweep(sleeve,'#e6ebf1',28,[1,0,0],(v,c,a,index)=>{
+    const j=index===0?0:(index+.5)*.5
+    f.influence=smooth(j,6,14)
+    const fold=Math.exp(-(((j-9.5)/2.9)**2))*Math.cos(a*2+j*2.61)*.65
     v.x+=4*fold*Math.sin(a)
     v.z+=5*fold*Math.cos(a)
     v.y+=5*fold*Math.sin(2*a)
-    c.multiplyScalar(.91+.13*fold+.048*Math.cos(5*a+.5*j)+(j===17?-.55:0))
+    c.multiplyScalar(.94+.18*fold+.06*Math.cos(5*a+.5*j)+(index===sleeve.length-1?-.45:0))
   })
   f.influence=1
   f.sweep([[x,y+11,z-47,41,38],[x,y,z,42,37],[x,y,z+8,42,37],[x,y,z+10,35,31]],silk,24)
@@ -146,14 +172,15 @@ function loaiArm(f:Figure,skin:string,s:number,elbow:Point){
 }
 
 function host(scene:Scene,material:Material,boss:boolean){
-  const f=new Figure(),skin=boss?'#ecc8b1':'#e2bb9e'
+  const f=new Figure(),skin=boss?'#f1cfb9':'#dfae8a'
   const elbows=boss?loganSuit(f,skin):loaiVest(f,skin)
   const height=boss?683:693
   const head:Point=[0,height,boss?92:30]
   f.offset.set(...head)
-  f.scale.set(boss?1.12:1.03,boss?1.03:1.137,1.1)
-  casinoFace(f,boss,skin)
+  f.scale.set(boss?1.17:1.05,boss?1.03:1.097,1.1)
+  const finishSkin=casinoFace(f,boss,skin)
   const {mesh,look,left,right,lids,glance}=f.finish(material,head,elbows,boss?17:16)
+  finishSkin(mesh.geometry,mesh.material)
   mesh.name=boss?'Logan':'Loai'
   // Ground the taller figure by the soles so the planted cane reaches the
   // same floor in the walk-in room and in the close shot.
@@ -171,8 +198,8 @@ function host(scene:Scene,material:Material,boss:boolean){
     const sign=boss?-1:1
     mesh.rotation.y=boss?.069:.297+.051*watching+.013*Math.sin(clock)
     mesh.rotation.x=boss?0:-.018+.01*Math.sin(clock*2.6)
-    look.rotation.set((boss?.055+.375*watching:.014+.565*watching)+.018*Math.sin(clock*1.77)+nod*(boss?.067:.117),
-      (boss?-.129-.32*watching:.197+.21*watching)+.042*Math.sin(clock*1.16),(boss?-.008:-.044)+react*(win?.094:-.107),'YXZ')
+    look.rotation.set((boss?-.017+.44*watching:-.019+.59*watching)+.018*Math.sin(clock*1.77)+nod*(boss?.067:.117),
+      (boss?-.195-.26*watching:.097+.31*watching)+.042*Math.sin(clock*1.16),(boss?-.008:-.044)+react*(win?.094:-.107),'YXZ')
     glance.set((boss?-.21:-.31)+.65*sign*watching,(boss?-.12:.09)-.52*watching)
     const blink=((clock%3.23)-1.859)/.065
     lids.scale.y=1-.97*Math.exp(-blink*blink)

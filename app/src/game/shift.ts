@@ -7,7 +7,7 @@ import {DATA_TASKS} from '../content/dataLayout'
 import {COFFEE,inReach} from '../content/coffeeLayout'
 import {CYTEK_ROUTE,CYTEK_MEMOS,CYTEK_TASKS,onTable,DECK_BONUS,DECK_MEMO,HIGH_ROUTE} from '../content/cytekLayout'
 import {arrived} from './arrival'
-import type { MoveEvent, Point } from './types'
+import type { Action, MoveEvent, Point } from './types'
 import {LINK_SECONDS,Rush} from './rush'
 import type {GhostTrack} from './ghostFormat'
 import {enterClub,jackpot,shortcut,resumeAssembly,tableSpot,LOSS_SECONDS,PAYOUT,type Roulette,type Wager} from './roulette'
@@ -84,18 +84,40 @@ export const LEVELS = ['Desk jockey','Aisle sprinter','Cubicle climber','Wall ru
 const thresholds = [0, 300, 850, 1500, 2500, 4000]
 export const levelOf = (xp: number) => thresholds.filter(n=>xp>=n).length
 export const nextLevel = (xp: number) => thresholds[levelOf(xp)] ?? 0
-export const timeText = (s: number) => {
-  const tenths = Math.max(0, Math.floor(s*10))
-  return Math.floor(tenths/600) + ':' + String(Math.floor(tenths/10)%60).padStart(2,'0') + '.' + tenths%10
+export const timeText = (s: number, precise=false) => {
+  // Don't round 50.349999999998 down to 50.3 when comparing finishes.
+  const units=precise?100:10
+  const ticks=Math.max(0,precise?Math.round(s*units):Math.floor(s*units+1e-7))
+  const seconds=Math.floor(ticks/units)
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+String(ticks%units).padStart(precise?2:1,'0')
 }
 type RecordCard = { best: number; time: number; stars: number; overtime:boolean; splits:number[] }
+
+// Compare legs only when both runs took the same path between stops.
+// The Warehouse's two shortcuts leave different gaps in the route.
+export function legTimes(splits:number[],best:number[]=[]){
+  const legs:{stop:number;start:number;end:number;seconds:number;delta?:number}[]=[]
+  let last=-1,prior=-1
+  for(let stop=0;stop<splits.length;stop++){
+    const end=splits[stop]
+    if(end){
+      const start=splits[last]||0,seconds=end-start
+      const reference=best[stop]-(best[prior]||0)
+      const delta=last===prior&&reference>0?Math.round((seconds-reference)*100)/100:undefined
+      legs.push({stop,start,end,seconds,delta})
+      last=stop
+    }
+    if(best[stop])prior=stop
+  }
+  return legs
+}
 export const punches=(p:Profile)=>p.records.filter(r=>r.overtime).length
 export const outfitReady=(p:Profile,i:number)=>i<LEVELS.length?i<levelOf(p.xp)
   :i<8?punches(p)>=(i===6?1:SHIFTS.length):p.hatTricks.length>=(i===8?1:SHIFTS.length)
 export type Profile = {
   music:boolean
   ghost:boolean; hatTricks:number[]
-  foot:0|1|2; xp: number; knit:number; records: RecordCard[]; sound: boolean; reduced: boolean; quality:'auto'|'high'|'low'; mouse:boolean
+  xp: number; knit:number; records: RecordCard[]; sound: boolean; reduced: boolean; quality:'auto'|'high'|'low'; mouse:boolean
 }
 const key = 'xceltek.parkour.v1'
 export function readProfile(): Profile {
@@ -107,7 +129,7 @@ export function readProfile(): Profile {
     music:bool(save.music,save.sound!==false),
     ghost:bool(save.ghost,true),
     hatTricks:SHIFTS.flatMap((_,id)=>Array.isArray(save.hatTricks)&&save.hatTricks.includes(id)?[id]:[]),
-    knit:0,foot:save.foot===1||save.foot===2?save.foot:0,
+    knit:0,
     xp: positive(save.xp), sound: bool(save.sound,true),mouse:bool(save.mouse,true),
     reduced: bool(save.reduced,typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
     quality: save.quality==='high'||save.quality==='low'?save.quality:'auto',
@@ -165,10 +187,15 @@ export class Shift {
   gained = 0
   previousLevel = 0
   newBest = false
+  previousRecord?:RecordCard
+  replayStart=0
+  finishAction?:Action
   splits:number[]=[]
   splitDelta?:number
   slowLeg?:{stop:number;seconds:number}
   firstPunch=false
+  // Checkpoint resets keep the injury. Every new run starts healthy.
+  foot:0|1|2=0
   hurt=false
   treatment=0
   constructor(public id: number,readonly roam=false,readonly overtime=false) { this.config = SHIFTS[id] }
@@ -191,6 +218,9 @@ export class Shift {
   visiting=false
   get rackOpen(){return this.rackAt<=this.elapsed&&this.elapsed<this.sealedAt}
   get shortcutOpen(){return this.wager==='express'||this.wager==='jackpot'}
+  get leavingCasino(){
+    return this.wager==='express'&&this.taskIndex===87||this.wager==='jackpot'&&this.taskIndex===9
+  }
   declined=false
   wager?:Wager
   get wagerPoints(){return this.wager?PAYOUT[this.wager]:0}
@@ -328,7 +358,7 @@ export class Shift {
   get stopped(){return this.stoppedAt>=0}
   get needsPapers() { return this.stop===this.config.route.length-1 && this.collected.size<this.config.pages }
   get limit() {return this.overtime?OVERTIME[this.id]+this.collected.size:this.config.limit}
-  get timer() { return this.limit ? Math.max(0,this.limit-this.elapsed) : this.elapsed }
+  get timer() { return this.limit ? Math.max(0,Math.round((this.limit-this.elapsed)*60)/60) : this.elapsed }
   get chainLife() { return this.chain ? Math.max(0,1-(this.elapsed-this.lastTrick)/LINK_SECONDS) : 0 }
   nearest(x:number,z:number) {
     let dist=Infinity, target=this.goal.point
@@ -466,23 +496,20 @@ export class Shift {
   get stamps() {
     return [
       {label:this.wing?'Order dispatched':this.cytek?'Report and tea delivered to Fadi':this.finale?'All three hosts balanced':'All errands complete',ok:this.outcome==='success'},
-      {label:'Finish in '+this.config.par+'s',ok:this.outcome==='success' && this.elapsed<=this.config.par},
+      {label:'Finish in '+this.config.par+'s',ok:this.outcome==='success' && this.elapsed<=this.config.par+1e-7},
       {label:ASSIGNMENTS[this.id]+' · 500 pts',ok:this.assignment}
     ]
   }
   settle(profile:Profile) {
+    this.previousRecord??=profile.records[this.id]
     if (this.outcome!=='success'||this.gained) return profile
     const records=profile.records.slice()
     const r=records[this.id]
     // Compare each leg to the same leg of the prior best. Cumulative splits
     // alone would blame every subsequent stop for one missed turn.
     if(r.time&&r.splits.length===this.splits.length){
-      for(let stop=0;stop<this.splits.length;stop++){
-        if(!r.splits[stop]||!this.splits[stop]||stop&&(!r.splits[stop-1]||!this.splits[stop-1]))continue
-        const best=r.splits[stop]-(r.splits[stop-1]??0)
-        const actual=this.splits[stop]-(this.splits[stop-1]??0)
-        const seconds=Math.round((actual-best)*100)/100
-        if(best>0&&seconds>(this.slowLeg?.seconds??.09))this.slowLeg={stop,seconds}
+      for(const {stop,delta} of legTimes(this.splits,r.splits)){
+        if(delta!==undefined&&delta>(this.slowLeg?.seconds??.09))this.slowLeg={stop,seconds:delta}
       }
     }
     this.newBest=this.score>r.best
@@ -495,6 +522,7 @@ export class Shift {
     if(this.firstHatTrick)this.gained+=250
     records[this.id]={overtime:this.overtime||r.overtime,splits:!r.time||this.elapsed<=r.time?this.splits.slice():r.splits,time:r.time?Math.min(this.elapsed,r.time):this.elapsed,best:Math.max(this.score,r.best),stars:Math.max(r.stars,medals)}
     const hatTricks=this.firstHatTrick?[...profile.hatTricks,this.id]:profile.hatTricks
-    return {...profile,records,hatTricks,foot:profile.foot===1?0:profile.foot,xp:profile.xp+this.gained}
+    this.foot=0
+    return {...profile,records,hatTricks,xp:profile.xp+this.gained}
   }
 }

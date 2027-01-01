@@ -26,7 +26,7 @@ Choose **Start shift** or press **Enter**. The clock starts when you move. Follo
 
 Pass within arm’s reach of any side or corner of a stocked espresso cart for 25% more speed for five seconds. Each floor has one cart, a step off the main route. The sign changes to **Empty** when the cup is gone. Resets don’t refill carts. The built-in kitchen brewer also serves a cup on an early visit and a fresh mug for each required coffee stop.
 
-**Landing practice** starts on the Cytek library mezzanine. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. Finish a shift to clear the limp, or choose care from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. The injury carries over through restarts. Recovery uses the shift clock. During surgery two medics run in, kneel and wrap Andrew’s foot. The bandage is visible only during the eight-second cutaway. Reduce motion holds a still view of the treatment.
+**Landing practice** starts on the Cytek library mezzanine. Sprint straight off the edge and hold C as you land to roll. A hard landing without a roll can break Andrew’s foot. The game pauses for the decision. Press **1** to spend four seconds recovering or **2** to keep going with a limp and 20% less speed. You can get treatment later from Pause. A second hard landing while limping means surgery. Recovery then takes eight seconds and ignoring it costs 35% speed until treated. Resetting to a checkpoint keeps the injury. Restarting the level or starting a new run restores full speed. Recovery uses the shift clock. During surgery two medics run in, kneel and wrap Andrew’s foot. The bandage is visible only during the eight-second cutaway. Reduce motion holds a still view of the treatment.
 
 Try **Rooftop AC units** to practice mantling. Move toward the first unit and hold Jump. Release forward once Andrew grabs the lip. Sprint across the top and jump just before the far edge to clear the 3.94 m gap. The same grab works on solid desks, counters, crates and equipment with space to stand. Screens, rails and thin dividers cannot support a mantle.
 
@@ -46,7 +46,7 @@ Try **Rooftop AC units** to practice mantling. Move toward the first unit and ho
 | F | Knock when standing at the hidden entrance. Elsewhere, yell “CYBERSECURITY!” between stunts. |
 | V | Signature yell. Finish the current stunt, then face the camera and raise one index finger. |
 | Backspace | Return to the last stop and lose the combo and Rush. |
-| R at results | Retry the shift. |
+| T at results | Retry the shift. R is reserved for rolling during a run. |
 | Esc or P | Pause |
 | M | Mute all audio or restore the previous mix. |
 | B | Show the skeleton and collision inspector |
@@ -63,7 +63,7 @@ Try banking Rush through the first left turn. Trigger it as you approach the fir
 
 Every completed shift records Andrew’s movements, including solo runs. Your browser keeps your fastest run for each shift with separate recordings for regular play and Overtime. Choose **Race a ghost** on the title or results screen to run solo, chase **My best**, or pick someone in the overall top five. The picker opens automatically when starting from the menu with a personal ghost available. Turn off **Race a ghost** in Settings to skip this prompt and hide the ghost. Recording stays on.
 
-The cyan runner fades up close, pauses with the clock and never blocks you. The finish screen shows who won and by how much. Press **R** at results to retry with the same choice. Choosing **My best** uses your latest personal best on each retry.
+The cyan runner fades up close, pauses with the clock and never blocks you. The finish screen shows who won and by how much. Press **T** at results to retry with the same choice. Choosing **My best** uses your latest personal best on each retry.
 
 The results show your biggest time loss on a single leg compared with your previous fastest complete run. This comparison uses the same personal splits as the checkpoint display, including runs from either clock mode.
 
@@ -83,7 +83,7 @@ During Fadi’s call, press **H** or tap **Library route** for a detour after th
 
 After Network Test (stop 3), follow the yellow arrows straight through the green Rack Assembly doorway. Step off the right side of the deck beside the first pallet. Approach the front of Rack 07 and press **F** or tap **Knock**. The shelf slides out of the way. Go through the opening and approach Loai and Logan at the table.
 
-The clock pauses at the table. Pick red (**1**) or black (**2**) for one spin, or pass with **Space**. A match earns **5,000 points** and unlocks the back door to the label printer. Zero earns **6,000 points** and opens a route straight to dispatch. Hold **W** or choose **Sprint out** to push off at full speed. Steer through the open shutter. A miss adds five seconds. If you lose or pass, head back out through the shelf to the patch panels. All routes use the same leaderboard.
+The clock pauses at the table. Pick red (**1**) or black (**2**) for one spin, or pass with **Space**. A match earns **10,500 points** and unlocks the back door to the label printer. Zero earns **12,000 points** and opens a route straight to dispatch. Hold **W** or choose **Sprint out** to push off at full speed. Steer through the open shutter. Once you clear it, Backspace returns you to its far side until you reach the next stop. A miss adds five seconds. If you lose or pass, head back out through the shelf to the patch panels. All routes use the same leaderboard.
 
 </details>
 

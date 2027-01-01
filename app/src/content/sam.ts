@@ -87,7 +87,7 @@ export function createSam(room:Group,art:Art) {
       b['lid'+s].scale.y=.042+(.58+.098*follow+.294*alarm+.069*startle-.115*lean)*blink
       const brow=b['brow'+s]
       brow.position.y=.151+.008*alarm+.004*startle+.003*speak+.003*s*alarm
-      brow.rotation.z=s*(.034-.22*alarm-.063*speak-.051*lean)
+      brow.rotation.z=s*(.034-.31*alarm-.063*speak-.051*lean)
     }
     right(t,alarm,startle+.43*lean)
     left(t,alarm,lean+.3*startle)

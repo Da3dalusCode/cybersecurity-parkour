@@ -119,6 +119,28 @@ test('roll into a timed vault and buffer a second dive before the vault lands',(
   assert.deepEqual(events.filter(e=>e.type!=='step').map(e=>e.type),['roll','vault','land','roll'])
 })
 
+test('only a late slide tap during a vault queues one slide at touchdown',()=>{
+  const vault=()=>{
+    const runner=run([{kind:'desk',x:7.65,z:0,y:.4,w:.9,h:.8,d:2}])
+    for(let i=0;i<70&&runner.frame.vaultDistance===undefined;i++)runner.tick(east)
+    runner.tick({...east,jump:true})
+    for(let i=0;i<30&&runner.frame.action!=='vault';i++)runner.tick(east)
+    assert.equal(runner.frame.action,'vault')
+    return runner
+  }
+  const reference=vault()
+  let length=0
+  while(reference.frame.action==='vault'&&length<50){reference.tick(east);length++}
+  assert.ok(length>20&&length<50)
+  for(const remaining of [21,16]){
+    const {tick,events}=vault()
+    tick(east,length-remaining)
+    tick({...east,slide:true})
+    tick(east,90)
+    assert.equal(events.filter(e=>e.type==='slide').length,remaining===16?1:0)
+  }
+})
+
 test('a beam forces a tuck and then a crawl, a wall blocks the roll, a ledge still drops',()=>{
   const bench=run([{kind:'low',x:5.75,z:0,y:1.11,w:5,h:.10,d:3}])
   bench.tick(east,30)

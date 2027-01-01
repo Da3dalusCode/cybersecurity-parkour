@@ -213,6 +213,18 @@ function tools(room:Group,art:Art,game:Engine){
   board.width=1024;board.height=576
   const c=board.getContext('2d')!
   c.fillStyle='#182e3e';c.fillRect(0,0,1024,576)
+  // The standby slide borrows the copy-room bands. Keep the names and
+  // meeting status in the plain area on the left.
+  for(const [i,color] of ['#214456','#e8583b','#ffbb57','#fff5d8','#66cabe'].entries()){
+    c.beginPath()
+    c.arc(1044,288,338-47*i,0,Math.PI*2)
+    c.fillStyle=color
+    c.fill()
+  }
+  c.fillStyle='#193a4a'
+  c.beginPath()
+  c.arc(1044,288,101,0,Math.PI*2)
+  c.fill()
   c.font='bold 29px Arial';c.fillStyle='#f7bd45';c.fillText('XCELTEK    /    CONFERENCE ROOM',64,86)
   c.font='bold 67px Arial';c.fillStyle='white';c.fillText('IT weekly review',64,254)
   c.font='38px Arial';c.fillStyle='#cddae4';c.fillText('Waiting for Andrew to join…',64,335)

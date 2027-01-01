@@ -63,7 +63,7 @@
 .video-header b{font-weight:700}.video-header b:before{content:'';display:inline-block;height:.48em;width:.48em;vertical-align:middle;background:#f24737;border-radius:50%;margin-right:.6em}
 .replay-controls{bottom:var(--edge);left:50%;transform:translateX(-50%);width:min(90%,30em);padding:.55em 1em;gap:1em}
 .replay-controls b{font-size:.84em;letter-spacing:.1em}
-.replay-controls progress{accent-color:var(--gold);flex:1;max-width:50vw;height:.58em;min-width:10px}
+.replay-controls input{flex:1;min-width:2.5em;accent-color:var(--gold);height:1.8em;cursor:pointer;touch-action:none;pointer-events:auto}
 .replay-controls button{min-width:2.5em;min-height:2.5em}
 .hud .replay~.caption{bottom:calc(var(--edge) + 3.2em)}
 .stick,.touch-actions{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));touch-action:none}

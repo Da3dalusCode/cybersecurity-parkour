@@ -171,12 +171,19 @@ export function worktop(s: SetBuilder, width: number, depth: number, height: num
 // Keep every mark flush with the existing worktop and its collision surface.
 export function vaultMat(top:SetBuilder,depth:number){
   const face=top.at(0,.005,0,0,-half)
-  face.plane(0,0,0,.85,depth,'#185364','body')
+  face.plane(0,0,0,.85,depth,'#174559','body')
+  // Folded paper badge, shared by the low, clear hand plants on each shift.
+  const h=Math.min(depth,.9)*.31
+  face.fold([-.304,.02,.002],[.24,h,.002],[-.103,-.046,.002],'#fff2c2')
+  face.fold([-.103,-.046,.002],[.24,h,.002],[-.101,-.164,.002],'#7eb8b1')
+  face.fold([-.101,-.164,.002],[-.051,-.066,.002],[.023,-.11,.002],'#407b83')
+  face.fold([-.051,-.066,.002],[.24,h,.002],[.156,-h,.002],'#f5cf8a')
   for(const sign of [-1,1]){
-    top.at(0,-.025,sign*(depth*.5+.005),sign<0?Math.PI:0)
-      .plane(0,0,0,1.18,.06,'#ef8142','body')
+    const edge=top.at(0,-.025,sign*(depth*.5+.005),sign<0?Math.PI:0)
+    edge.plane(0,0,0,.85,.06,'#174559','body')
     for(const [i,tint] of ['#f06444','#ffba56','#faf0bb'].entries()){
       face.plane(sign*(.5625-.055*i),0,0,.055,depth,tint,'body')
+      for(const side of [-1,1])edge.plane(side*(.5625-.055*i),0,0,.055,.06,tint,'body')
     }
   }
 }
@@ -323,7 +330,7 @@ export function taskChair(s: SetBuilder, id=0) {
 
 function partition(m: SetBuilder, id: number, art: Art) {
   const h = partitionHeight(id)
-  const felt = ['#458f90','#529493','#476b79','#4f7b85','#4a7883'][id%5]
+  const felt = ['#458f90','#477c87','#476b79','#4f7b85','#4a7883'][id%5]
   const rail = '#314951'
   m.block(0,h/2,0,1.847,h-.043,.059,felt,'fabric')
   m.block(0,h-.017,0,1.89,.034,.067,rail)
@@ -335,6 +342,23 @@ function partition(m: SetBuilder, id: number, art: Art) {
     m.block(.921*side,h/2,.035,.006,h-.039,.004,'#b9b4ad')
   }
   const pinned = m.at(-.32,h-.199,.031,0,0,(id%2 ? 1 : -1)*.052)
+  // Two woven bands and a row of coloured tabs along the top rail.
+  for(const side of [-1,1]){
+    const face=m.at(0,0,.031*side,side<0?Math.PI:0)
+    face.plane(0,h-.061,0,1.812,.043,'#234454','body')
+    face.plane(0,h-.091,0,1.812,.012,'#8ab8ad','body')
+    for(const [i,color] of ['#f26945','#f8b858','#fff0c3'].entries())
+      face.at(.675+i*.075,h-.06,.003,0,0,.39).plane(0,0,0,.052,.061,color,'body')
+  }
+  if(id===0){
+    const photo=m.at(-.104,h-.215,.036,0,0,-.114)
+    photo.plane(0,0,0,.275,.191,paper,'body')
+    photo.print(0,.012,.002,.253,.146,art.map.postcard)
+    photo.plane(0,.092,.003,.094,.032,'#d4c1a1','body')
+    const card=m.at(-.397,h-.204,.036,0,0,.09)
+    card.plane(0,0,0,.197,.156,'#f0a272','body')
+    for(let i=0;i<4;i++)card.plane(-i*.009,.039-i*.02,.002,.149-i*.018,.006,'#8c5646','body')
+  }
   if(id===1 || id===4 || id===11) {
     pinned.block(0,0,0,.262,.174,.005,paper)
     pinned.print(0,0,.004,.246,.149,art.map.postcard)
@@ -522,10 +546,12 @@ function kitchenette(s: SetBuilder, art: Art) {
   cupboards(s,false)
   s.bevel(0,.891,0,4.164,.068,.82,.015,'#e1d6ca')
   s.block(0,.953,-.374,4.16,.073,.054,'#cec1b0')
-  s.block(0,1.314,-.402,4.144,.651,.011,'#acaaa6')
+  s.block(0,1.314,-.402,4.144,.651,.011,'#c6c2ad')
   for(let row=0;row<4;row++) for(let i=0;i<13;i++) {
-    s.block((i-6)*.318,1.066+.161*row,-.393,.313,.155,.01,row%2===0 ? '#e1dcd2' : '#dfdbd2')
+    const glaze=['#54827e','#548b88','#67918a','#558989','#4a7878'][(i+row*3)%5]
+    s.block((i-6)*.318,1.066+.161*row,-.393,.313,.155,.01,glaze)
   }
+  s.block(0,1.633,-.043,4.08,.023,.019,'#ffe3a5','light')
   for(const x of [-1.48,.932]){
     s.block(x,1.168,-.379,.108,.159,.022,paper)
     for(const y of [1.131,1.204]) {
@@ -601,6 +627,11 @@ function conference(o: SetBuilder, art: Art) {
   o.bevel(0,.697,0,1.868,.079,4.262,.031,'#8d5a40','oak')
   o.block(0,.716,0,1.879,.007,4.271,'#755545')
   o.bevel(0,.739,0,1.881,.042,4.281,.018,'#c99972','oak')
+  const top=o.at(0,.762,0,0,-half)
+  for(const side of [-1,1]){
+    top.plane(side*.502,0,0,.009,4.183,'#89603f','body')
+    top.plane(side*.491,0,0,.009,4.183,'#e7be89','body')
+  }
   for (const z of [-1.41,1.41]){
     o.bevel(0,.044,z,1.097,.087,.351,.026,iron)
     o.bevel(0,.355,z,1.04,.588,.282,.042,walnut,'oak')
@@ -616,6 +647,8 @@ function conference(o: SetBuilder, art: Art) {
   }
   for (const z of [-1.5,-.5,.5,1.5]) {
     for (const side of [-1,1]) {
+      top.plane(side*.706,-z,0,.354,.654,'#224754','body')
+      top.plane(side*.541,-z,.001,.012,.641,'#d6a467','body')
       const m = o.at(side*.752,.764,z,side*half)
       m.block(0,.004,0,.253,.009,.301,(z<0 ? side<0 : side>0) ? '#567479' : '#767278')
       m.block(0,.011,0,.235,.005,.294,paper)

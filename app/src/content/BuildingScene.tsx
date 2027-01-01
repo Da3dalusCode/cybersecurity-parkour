@@ -1,26 +1,22 @@
 import {useEffect,useMemo} from 'react'
 import {useFrame} from '@react-three/fiber'
 import {Color,DirectionalLight,Fog,Group,Mesh,PerspectiveCamera,SkinnedMesh,Texture,type Material} from 'three'
-import {createRobot} from '../character/robot'
+import {ground,executiveFloor,terrace,serverFloor,cytekFloor} from './scenery'
+import type {createRobot,createSam} from './executiveScene'
+import type {createGround,createPaperPhysics,createErrands} from './groundScene'
+import type {createDataHall,createStations} from './serverScene'
 import type {Engine} from '../game/engine'
 import {insertScene,state} from '../game/session'
-import {createGround,lighting} from './Office'
+import {lighting} from './daylight'
 import {createFinishes} from './finishes'
 import {lightInterior} from './lighting'
-import {createPaperPhysics} from './paperPhysics'
-import {createErrands} from './errands'
 import {createCoffee} from './coffee'
 import {CYTEK_SEATS} from './cytekLayout'
 import {seatedTeam} from './staff'
-import {createCytek} from './cytek'
-import {createExecutive} from './executive'
+import type {createCytek} from './cytek'
 import {EXEC_BOXES} from './executiveLayout'
 import {lab} from './departments'
-import {createDataHall} from './dataHall'
-import {createStations} from './clusterStations'
-import {createRoof} from './roof'
 import {floorAt} from './building'
-import {createSam} from './sam'
 import {SAM_CALL} from '../game/robotRoute'
 
 function makeBuilding(){
@@ -48,26 +44,29 @@ function makeBuilding(){
       // Only build rooms the player visits. Leave the others out of the
       // matrix update and draw loops, retaining them for the return trip.
       if(id===1&&!office){
+        const {createGround,createPaperPhysics,createErrands}=ground.assets
         office=createGround(art)
         papers=createPaperPhysics(office.room,art)
         errands=createErrands(office.room,art,game)
       }
       if(id===2&&!executive){
+        const {createExecutive,createRobot,createSam}=executiveFloor.assets
         executive=createExecutive(art)
         bot=createRobot([...EXEC_BOXES,...lab.boxes])
         executive.add(bot.root)
         sam=createSam(executive,art)
       }
       if(id===3&&!roof){
-        roof=createRoof(art)
+        roof=terrace.assets.createRoof(art)
       }
       if(id===4&&!hall){
+        const {createDataHall,createStations}=serverFloor.assets
         hallArt=createDataHall(art)
         hall=hallArt.room
         stations=createStations(hall,art,game)
       }
       if(id===5&&!cytek){
-        cytek=createCytek(art)
+        cytek=cytekFloor.assets.createCytek(art)
         team=seatedTeam(cytek.room,art,CYTEK_SEATS)
       }
       active=id
@@ -149,7 +148,7 @@ export default function BuildingScene({game}:{game:Engine}){
   const building=useMemo(makeBuilding,[])
   useEffect(()=>()=>building.dispose(),[building])
   useFrame(({camera,scene})=>{
-    if(insertScene(state()))return
+    if(state().phase==='loading'||insertScene(state()))return
     building.tick(game,camera as PerspectiveCamera)
     scene.background=building.sky
     scene.fog=building.air

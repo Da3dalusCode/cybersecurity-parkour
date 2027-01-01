@@ -83,9 +83,6 @@ dialog p{font-size:.92em;line-height:1.43;margin:.7em 0}
 .route-stats{flex-wrap:wrap;row-gap:.36em}
 .shift-card small.hat-won{font-weight:800;color:#187362}
 .result .stamps{margin:.68em 0}
-.slow-leg{border-left:.2em solid #e06a2a;padding:.3em .6em;background:#ffebc9;color:#563910;font-size:.87em}
-.slow-leg b{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:.78em;margin-bottom:.13em}
-.slow-leg strong{display:inline-block;margin-left:.28em}
 .result .retry{background:#cef0ee;color:#134748;border-color:#559e96}
 .result .retry:hover{background:#9eefde}
 #paper.result .totals{color:var(--paper);background:linear-gradient(113deg,#142641 70%,#19304e);border:0;border-left:.3em solid #ffc838;border-radius:.32em;padding:.69em .95em}

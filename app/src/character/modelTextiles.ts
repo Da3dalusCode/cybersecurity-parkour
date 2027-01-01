@@ -31,7 +31,7 @@ function sweaterTexture() {
 // Three's physically based shader. These add directional window reflections,
 // fabric nap and the cooler edge of the fluorescent fixtures overhead.
 const sheen = {
-  knit: [.098,.107,.165,1], twill:[.076,.082,.122,2], rib:[.079,.082,.125,3],
+  knit: [.116,.133,.212,1], twill:[.076,.082,.122,2], rib:[.079,.082,.125,3],
   leather:[.145,.098,.069,4], face:[.226,.142,.106,5], hair:[.41,.237,.107,6],
   frames:[.082,.08,.077,7],
 };
@@ -95,6 +95,19 @@ function softenKey(material: THREE.MeshStandardMaterial) {
             float thread=1.-smoothstep(.018,.12,abs(join-.79));
             float seam=-.38*trough+.14*ridge+thread*(.03+.22*stitch*stitchFilter);
             occ*=1.+seam*upper*smoothstep(.129,.155,abs(vBind.x));
+            // A gently curved, topstitched yoke carries the shoulders
+            // across the back. Fade out the stitches before they alias.
+            float span=abs(vBind.x);
+            float back=smoothstep(.058,.092,-vBind.z)*(1.-smoothstep(.17,.195,span));
+            float joinY=vBind.y-1.342-1.32*span*span;
+            float shoulder=smoothstep(-.002,.006,joinY)*(1.-smoothstep(1.421,1.47,vBind.y));
+            float turn=1.-smoothstep(.001,.006,abs(joinY));
+            float welt=1.-smoothstep(.001,.005,abs(joinY-.007));
+            float seamStitch=.5+.5*cos(635.*vBind.x);
+            float close=1.-smoothstep(.0015,.005,fwidth(vBind.x));
+            float collar=length(vec2(vBind.x*8.,(vBind.y-1.447)*17.));
+            occ*=1.+back*(.14*shoulder-.46*turn+welt*(.21+.45*seamStitch*close)
+              -.46*(1.-smoothstep(.44,1.05,collar)));
           }
           if(finishId>1.5 && finishId<2.5) {
             occ*=1.-.39*smoothstep(.916,.985,vBind.y);
@@ -111,7 +124,7 @@ function softenKey(material: THREE.MeshStandardMaterial) {
             float groove=.19*cos(ribPhase)-.088*cos(2.*ribPhase);
             light*=1.+ribFilter*groove;
           }
-          light*=clamp(.79+.57*wrap+.12*fill,.39,1.38);
+          light*=clamp(.78+.66*wrap+.12*fill,.36,1.44);
           light+=edgeTint*(sheen*(.081+.91*soft)+.182*pow(key,8.)+.049*edge);
           light*=occ;
         } else if(finishId<4.5) {
@@ -167,10 +180,11 @@ function press(pos: number[], rgb: number[], glints: number[]) {
       const weight=clamp((-z-.055)*17)*clamp((.183-side)*22);
       const roll=y-1.112-.027*Math.sin(x*19+.73);
       const tuck=y-1.054+.039*Math.sin(14*x-.77);
-      const blade=y-1.299-.079*Math.sin(13*x+.07);
-      const peak=.019*ridge(roll,.025)+.013*ridge(tuck,.026)+.011*ridge(blade,.048);
+      const blade=y-1.295-.058*Math.sin(13*x+.07);
+      const pull=y-1.156-.61*side+x*.12;
+      const peak=.019*ridge(roll,.025)+.013*ridge(tuck,.026)+.014*ridge(blade,.048)+.008*ridge(pull,.018);
       const hollow=.015*ridge(roll+.028,.023)+.009*ridge(tuck+.033,.018)+
-        .012*ridge(blade+.043,.039);
+        .012*ridge(blade+.043,.039)+.007*ridge(pull+.018,.016);
       pos[index+2]-=(peak-hollow)*weight;
       shade=1+(12*peak-20*hollow)*weight;
     }

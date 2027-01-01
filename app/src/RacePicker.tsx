@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react'
 import {Icon} from './Icons'
-import {personalGhostTime} from './game/ghost'
+import {personalGhostTime} from './game/personalGhost'
 import {challengers,downloadGhost,type Challenger,type Rival} from './game/ranked'
 import {patch,start,useSession} from './game/session'
 import {SHIFTS,timeText} from './game/shift'
@@ -49,7 +49,7 @@ function Lineup({id,ot}:{id:number;ot:boolean}){
     <div className="race-personal">
       <button data-default-action={!best||undefined} onClick={()=>race('solo')}><Icon name="play"/>Run solo</button>
       <button disabled={!best} data-default-action={!!best||undefined} onClick={()=>race('personal')}>
-        <Icon name="ghost"/><span>My best<small>{best?timeText(best):'Finish once to unlock'}</small></span>
+        <Icon name="ghost"/><span>My best<small>{best?timeText(best,true):'Finish once to unlock'}</small></span>
       </button>
     </div>
     <h3>Overall top 5 <small>Runs on this shift</small></h3>
@@ -57,7 +57,7 @@ function Lineup({id,ot}:{id:number;ot:boolean}){
       {rows?.map(row=><button key={row.rank} disabled={!row.token} aria-pressed={selected===row}
         onClick={()=>{if(row!==selected){setGhost(undefined);select(row);fail('')}}}>
         <b>#{row.rank}</b><bdi>{row.name}</bdi>
-        {row.token?<><small>{row.score!.toLocaleString()} pts</small><strong>{timeText(row.ms!/1000)}</strong>
+        {row.token?<><small>{row.score!.toLocaleString()} pts</small><strong>{timeText(row.ms!/1000,true)}</strong>
           <Icon name={selected===row?'check':'ghost'}/></>:<small>No recording yet</small>}
       </button>)}
     </div>

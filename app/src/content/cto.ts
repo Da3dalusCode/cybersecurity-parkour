@@ -204,6 +204,19 @@ function files(s:SetBuilder,art:Art) {
 }
 
 function featureWall(s:SetBuilder,art:Art) {
+  // Echo the acoustic fins around the office logo on the window returns.
+  // Open spacing keeps a view down the gallery behind Andrew's monitors.
+  const window=s.at(-8.962,0,center,half)
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++) {
+      const x=side*(1.46+.153*i)
+      window.block(x,2.063,0,.086,3.93,.062,i%2?'#a46c4f':'#b67d58','oak')
+      window.plane(x-.037,2.063,.033,.012,3.93,'#e4af78','trim')
+    }
+    window.block(side*1.342,2.063,0,.084,3.93,.068,frame,'trim')
+    window.plane(side*1.342,2.063,.036,.053,3.89,brass,'trim')
+    window.plane(side*1.342,2.063,.039,.021,3.75,'#ffd999','light')
+  }
   const wall=s.at(-6.55,0,17.916,Math.PI)
   wall.block(0,2.142,0,4.767,4.216,.047,'#345653','trim')
   wall.block(0,.074,.035,4.774,.143,.037,frame,'trim')
@@ -245,6 +258,11 @@ function sensorDoor(room: Group, art: Art, s: SetBuilder) {
   entry.block(0,3.542,0,2.636,.149,.218,'#525757','trim')
   entry.block(0,3.615,0,2.638,.019,.224,brass,'trim')
   for(const side of [-1,1]){
+    const jamb=entry.at(side*1.325,0,.073)
+    jamb.block(0,1.687,0,.084,3.362,.061,frame,'trim')
+    jamb.plane(0,1.684,.032,.046,3.346,brass,'trim')
+    jamb.plane(0,1.69,.034,.017,3.182,'#ffe1ab','light')
+    for(const y of [.292,.367,2.99,3.065])jamb.plane(0,y,.036,.083,.043,frame,'trim')
     const sensor=entry.at(0,3.486,.141*side,side<0?Math.PI:0,-.19)
     sensor.bevel(0,0,0,.367,.122,.103,.014,frame,'trim')
     sensor.block(0,0,.051,.31,.059,.006,'#161b23','trim')

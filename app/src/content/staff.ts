@@ -59,6 +59,12 @@ function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
       f.strip(sidePanel(0,0,13),sidePanel(side,1.12,10),accent)
       f.strip(sidePanel(side,.99,15),sidePanel(side,1.16,16),edge)
       f.strip(sidePanel(side,1.11,16),sidePanel(side,1.32,8),light)
+      // Fold each jacket's pointed lapel back over the shoulder seam.
+      const collar=[[8,39,53],[9,51,82],[10,58,102],[11,65,119],[12,70,103],[13,74,94]]
+      f.panel(collar.map(([j,x,w])=>{
+        const row=[seam(j,side*x,20),seam(j,side*(x+7),22),seam(j,side*w,13)]
+        return side>0?row:row.reverse()
+      }),shirt,(c,_row,i)=>c.multiplyScalar(i===1 ? 1.57 : i===1-side ? .64 : 1.11))
       f.strip([seam(16,side*50,14),seam(15,side*86,16),seam(14,side*92,17),
           seam(13,side*98,14),seam(12,side*91,19),seam(9,side*59,12)],
         [seam(16,side*65,14),seam(15,side*101,12),seam(14,side*117,18),
@@ -96,6 +102,18 @@ function clothes(f:Figure,id:number,lean:number,width:number,head:Point) {
     }
     f.sweep(tie,accent,6)
     f.loft([[1020,14,9,collar+100],[1060,27,17,collar+77],[1070,23,14,collar+74],[1074,8,4,collar+65]],accent,8)
+    // Tie bar and pen pocket follow the chest through work and surprise poses.
+    if(id===4||id===6||id===8){
+      const y=tie[5][1],z=tie[5][2]
+      f.sweep([[-32,y,z+6,2],[-16,y,z+14,4],[13,y,z+14,4],[26,y,z+9,2]],'#e6b460',5,[0,1,0])
+    }
+    if(id===2||id===4||id===13){
+      f.panel([8,9,10].map(j=>[59,85,105,126].map(x=>seam(j,x,9))),shirt,
+        (c,j)=>c.multiplyScalar(j===2?1.12:.84))
+      const p=seam(10,86,12)
+      f.sweep([[p[0],p[1]-26,p[2],4],[p[0],p[1]+31,p[2],5],[p[0],p[1]+36,p[2],3]],'#274263',6)
+      f.sweep([[p[0],p[1]-7,p[2]+5,2],[p[0],p[1]+21,p[2]+5,2]],'#e8ba70',5)
+    }
     if(id===11){
       for(const side of [-1,1]){
         const cord:Sweep[]=[[side*85,1074,lean+26,5]]
@@ -327,7 +345,10 @@ export function seatedTeam(scene:Group,art:Art,seats:Seat[]) {
       const pose=react(angle,clock,reaction,reduced)
       mark.visible=!!pose?.mark
       if(mark.visible)mark.scale.setScalar(pose!.mark)
-      if(gasp)gasp.scale.y=.001+(pose?.gasp??0)
+      if(gasp){
+        const opening=.001+(pose?.gasp??0),width=Math.min(1,opening*6)
+        gasp.scale.set(width,opening,width)
+      }
       const focus=pose?.focus??0,jolt=pose?.jolt??0,yaw=pose?.yaw??0
       const near=Math.max(0,1-dist/37)
       const interest=near*Math.max(0,Math.min(1,2.4-Math.abs(angle)))*(id===7?.34:id===2?.64:1)

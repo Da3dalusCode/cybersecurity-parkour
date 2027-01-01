@@ -30,7 +30,7 @@ export function readInput(yaw:number):Input {
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const input={
     x:(c*x+s*y)/mag,z:(s*x-c*y)/mag, jump,roll,held:down('Space'),
-    sprint:down('ShiftLeft','ShiftRight') || Math.hypot(stick.x,stick.y)>.78,
+    sprint:down('Shift','ShiftLeft','ShiftRight') || Math.hypot(stick.x,stick.y)>.78,
     slide:down('KeyC','ControlLeft','ControlRight')
   }
   jump=roll=false
@@ -55,6 +55,12 @@ export function bindInput() {
     look.x+=e.movementX*.00285
     look.y+=e.movementY*.0025
   }
+  // A fall or restart clears movement, but a held Shift won't fire another
+  // keydown. Read the browser's current modifier on the next key instead.
+  function syncShift(e:KeyboardEvent){
+    if(e.shiftKey)press('Shift')
+    else lift('Shift')
+  }
   function keyDown(e:KeyboardEvent){
     if(e.altKey || e.metaKey || e.ctrlKey && e.code!=='ControlLeft' && e.code!=='ControlRight' && !pressed.has('ControlLeft') && !pressed.has('ControlRight')) return
     const {phase,panel,lab,debug}=state()
@@ -64,12 +70,16 @@ export function bindInput() {
     if(k==='KeyM'&&!e.repeat){toggleMute();return}
     if(k==='Enter'&&!(e.target instanceof HTMLButtonElement))activateMusic()
     if(panel) return
+    syncShift(e)
+    if(k==='ShiftLeft'||k==='ShiftRight')return
     if(phase==='loading'){
-      if(/^(Key[WASDCRZ]|Arrow(Left|Right|Down|Up)|Shift(Left|Right)|Space)$/.test(k))press(k)
+      if(/^(Key[WASDCRZ]|Arrow(Left|Right|Down|Up)|Space)$/.test(k))press(k)
       return
     }
     if(phase!=='running'){
-      if(phase==='result'&&k==='KeyR'&&!e.repeat){
+      // A late roll can land on the first frame of the results dialog.
+      // Never give an in-run movement key a destructive second meaning.
+      if(phase==='result'&&k==='KeyT'&&!e.repeat){
         start(state().selected,false,false,0,state().shift.overtime)
         return
       }
@@ -96,9 +106,9 @@ export function bindInput() {
       if(e.repeat)return
       // Key-up still works at the table. Let a player hold forward and
       // sprint while picking up the payout, without losing the first step.
-      if(['ShiftLeft','ShiftRight','KeyW','ArrowUp'].includes(k)){
+      if(k==='KeyW'||k==='ArrowUp'){
         press(k)
-        if((k==='KeyW'||k==='ArrowUp')&&state().shift.shortcutOpen)casinoAction('leave')
+        if(state().shift.shortcutOpen)casinoAction('leave')
         return
       }
       if(k==='Digit1')casinoAction('red')
@@ -142,7 +152,10 @@ export function bindInput() {
     }
     press(k)
   }
-  const keyUp=(e:KeyboardEvent)=>lift(e.code)
+  function keyUp(e:KeyboardEvent){
+    syncShift(e)
+    lift(e.code)
+  }
   const blur=()=>{audioFocus(false);clearInput();pause()}
   const focus=()=>audioFocus(!document.hidden)
   const hidden=()=>{if(document.hidden)blur();else if(document.hasFocus())focus()}

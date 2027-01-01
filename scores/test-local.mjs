@@ -17,7 +17,7 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
   import {casinoAction,configure,patch,request,start} from './game/session'
   export {playerName,sendScore,loadScores} from './game/ranked'
   configure({sound:false})
-  function play(id:number,follow=true){
+  function play(id:number,follow=true,resetAtExit=false){
     start(id)
     const game=new Engine(),camera=new PerspectiveCamera()
     patch({phase:'running'})
@@ -40,6 +40,11 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
         casinoAction('leave')
         press('KeyW');press('ShiftLeft')
       }
+      if(resetAtExit&&game.shift.leavingCasino&&!game.shift.rackOpen&&!game.shift.resets){
+        request('reset')
+        game.render(camera,DT)
+        press('KeyW');press('ShiftLeft')
+      }
       if(i%5===0)drive(game,{slide:!follow&&game.shift.taskIndex===27?false:undefined})
       game.render(camera,DT)
     }
@@ -49,8 +54,9 @@ const script=await build({stdin:{resolveDir:resolve('../app/src'),loader:'ts',co
     return game.shift
   }
   export const morning=play(0),cytek=play(7),missed=play(7,false),warehouse=play(3)
+  export const resetRun=play(3,true,true)
 `},write:false,platform:'node',bundle:true,format:'esm'})
-const {morning,cytek,missed,warehouse,playerName,sendScore,loadScores}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
+const {morning,cytek,missed,warehouse,resetRun,playerName,sendScore,loadScores}=await import('data:text/javascript;base64,'+Buffer.from(script.outputFiles[0].contents).toString('base64'))
 assert.equal(cytek.assignment,true)
 assert.equal(missed.assignment,false)
 assert.ok(cytek.score>missed.score)
@@ -138,7 +144,7 @@ if(retry.rank<=5){
   assert.equal((await (await ghosts(7,1)).json()).entries[retry.rank-1].token,null)
 }
 assert.equal(warehouse.wager,'express')
-assert.equal(warehouse.wagerPoints,5000)
+assert.equal(warehouse.wagerPoints,10500)
 const dispatch=await submit(submission(warehouse,renamed))
 assert.equal(dispatch.score,total+warehouse.score)
 assert.equal(dispatch.shared,'saved')
@@ -147,5 +153,13 @@ if(dispatch.rank<=5){
   const recording=await (await ghosts(3,0,entry.token)).json()
   assert.deepEqual(recording.track,warehouse.recording)
 }
-console.log('Required recordings, Warehouse shortcut, top-five aliases, matching playback, mode isolation and best-run retention passed.')
+assert.equal(resetRun.resets,1)
+const recovery=await submit({...submission(resetRun,'Second chance'),player:randomUUID()})
+assert.equal(recovery.score,resetRun.score)
+assert.equal(recovery.shared,'saved')
+if(recovery.rank<=5){
+  const entry=(await (await ghosts(3)).json()).entries[recovery.rank-1]
+  assert.deepEqual((await (await ghosts(3,0,entry.token)).json()).track,resetRun.recording)
+}
+console.log('Required recordings, Warehouse shortcut and reset, top-five aliases, matching playback, mode isolation and best-run retention passed.')
 console.log('Local and D1 rankings, full names, score verification, duplicates, retries and improvements passed.',{first,other,second,best,retry})

@@ -4,9 +4,9 @@ import { SamPattern, sides, standingLift, handPoint, elbowArc, creaseSteps, shou
 import { skin, shadow, blush } from './samFace'
 
 const seat='seat', chest='chest'
-const jacket=0x303a4c, cuff=0x343e51, fold=0x252d41, lapel=0x45526a, silk=0x516179
+const jacket=0x293b54, cuff=0x324766, fold=0x1b263b, lapel=0x456486, silk=0x6984a5
 const white=0xfff5e9, linen=0xdcd9dc, brass=0xd79d4e, gleam=0xfbdd9a
-const cherry=0x943541, claret=0x682533, red=0xb94b52
+const cherry=0xac3340, claret=0x6d1e32, red=0xd45142
 const bodyWeight=(y:number)=>blend(seat,chest,(y-71)/13)
 
 export function dressSam(a:SamPattern) {
@@ -25,9 +25,11 @@ export function dressSam(a:SamPattern) {
   ]
   a.loft(cut,32,(i,j)=>{
     const edge=Math.min(32-i,i)
-    if(j===4||j===6)return 0x2b3549
+    if(j===4||j===6)return 0x25344d
     if(j>7&&edge>=5&&edge<=9)return fold
-    if(j>=10&&edge<=5)return 0x344054
+    if(j>=10&&edge<=5)return 0x364e6c
+    if(j<7&&edge===3)return 0x233149
+    if(j===0)return fold
     return jacket
   },(i,j)=>{
     const edge=Math.abs(Math.sin(i*Math.PI/16))
@@ -59,6 +61,12 @@ export function dressSam(a:SamPattern) {
   for(const s of sides) {
     const F=(x:number,y:number,h:number)=>front(x*s,y,h)
     const E=(x:number,y:number,z:number):Point=>[x*s,y,z]
+    // A slanted pocket flap turns over the side seam. Keep the dark
+    // underside just proud of the fabric, following its exact waist curve.
+    const pocket=[[64.52,.38],[65.02,.81],[67.63,.89],[67.88,.83],[68.13,.44]]
+    a.surface(pocket.map(([y,z],row)=>[7.7,8.3,11,14,16.5,17.95].map((x,i)=>
+      F(x,y+.15*(x-8)+(row<2&&(i===0||i===5)?.48:0),z))),
+      (_i,j)=>[fold,0x293d5b,0x37506f,0x516988,fold][j],seat,false,s<0)
     a.surface([
       [E(5.02,101.78,20.96),E(5.5,102.01,20.67),E(5.75,102.21,20.37)],
       [E(2.36,106.91,19.49),E(4.86,106.87,19.62),E(8.99,107.05,16.01)],
@@ -72,7 +80,7 @@ export function dressSam(a:SamPattern) {
     ]
     a.surface(cutLapel.map(([x,y,q,h],j)=>[F(x,y,h),F(x+.52,y,h+.29),
       F((x+q)/2,y,h-.06),F(q,j===6?104.19:y,.67)]),
-      i=>[fold,silk,lapel,0x38465e][i],(_,j)=>bodyWeight(cutLapel[j][1]),false,s<0)
+      i=>[fold,silk,lapel,0x293e5e][i],(_,j)=>bodyWeight(cutLapel[j][1]),false,s<0)
     a.surface([
       [F(7.96,103.15,1.74),F(10,103.33,1.49),F(12.84,103.34,1.07)],
       [F(8.42,105.43,1.95),F(11.4,105.63,1.53),F(15.53,105.72,1.11)],
@@ -84,13 +92,20 @@ export function dressSam(a:SamPattern) {
     a.cord([F(2.52,87.72,1.67),F(5.11,94,1.74),F(6.89,98.43,1.86),F(7.86,101.43,1.97),F(8.41,103.44,1.95)],
       [.04,.08,.085,.081,.04],0x617087,chest)
   }
+  // Folded brass paper plane, pinned directly to the left lapel.
+  const pin=(x:number,y:number)=>front(x,y,2.26)
+  a.surface([[pin(-8.22,99.39),pin(-7.73,99.76),pin(-7.41,99.09)],
+    [pin(-11.58,101.09),pin(-10.19,100.54),pin(-9.85,98.76)]],
+    i=>[gleam,brass,0xb87432][i],chest)
+  a.surface([[pin(-11.58,101.09),pin(-8.22,99.39)],
+    [pin(-9.86,98.76),pin(-8.04,98.27)]],gleam,chest,false,true)
   // Merlot silk tie with two slanted gold repp stripes and a gold tie clip.
   const tie=[[82.2,.12],[86.72,1.9],[90.2,2.54],[95.26,2.42],[100.17,2.01],[104.93,1.62],[106.67,1.81]]
   a.surface(tie.map(([y,w])=>[-1,-.69,-.24,.22,.67,1].map(u=>front(w*u,y,1.43-.54*u*u))),
     i=>[claret,cherry,red,0xaa3c49,cherry,claret][i],chest)
-  for(const y of [95.24,96.15]) {
-    a.surface([0,.36].map(d=>[-2.29,-1.2,0,1.2,2.29].map(x=>front(x,y+d+x*.4,1.64-.085*x*x))),
-      y<96?0xd3a779:0xf6d6ae,chest)
+  for(const [y,w] of [[95.24,2.29],[96.4,2.23],[101.73,1.71]]) {
+    a.surface([0,.57].map(d=>[-w,-1,0,1,w].map(x=>front(x,y+d+x*.4,1.64-.085*x*x))),
+      y<96?0xe69a44:0xf6d6ae,chest)
   }
   a.loft([[104.27,1.28,.7,19.71],[104.83,1.85,1.21,19.62],[107.94,3.27,1.99,17.81],
     [109.36,3.12,1.55,16.4],[109.78,1.87,.66,15.73]],
@@ -99,6 +114,11 @@ export function dressSam(a:SamPattern) {
   a.cord([front(-2.62,92.03,1.98),front(2.25,92.09,1.94)],.085,gleam,chest)
   a.oval(front(.66,79.69,.45),[1.46,1.35,.36],0x1a2231,bodyWeight(79.69))
   a.oval(front(.66,79.69,.71),[1.12,1.07,.19],0x97724c,bodyWeight(79.69))
+  const opening=[[.66,79.6],[.68,75.41],[1.13,71.75],[2.24,66.84],[3.74,62.37],[6.95,58.14],[9.02,56.2]]
+  a.surface(opening.map(([x,y])=>[front(x-.12,y,.41),front(x+.31,y,.54),front(x+.5,y,.38)]),
+    i=>i===2?0x3c5373:fold,(_,j)=>bodyWeight(opening[j][1]))
+  a.oval(front(1.59,69.94,.54),[1.21,1.17,.38],fold,seat)
+  a.oval(front(1.59,69.94,.83),[.97,.92,.21],brass,seat)
   // Asymmetrical three-peak pocket square, left breast.
   for (const [x,y,w] of [[12.85,97.93,2.05],[15.46,99.35,1.96],[17.44,98.82,1.41]]) {
     a.surface([[front(x-w,95.15,.45),front(x-.34,95.65,1.11),front(x+w,95.98,.44)],

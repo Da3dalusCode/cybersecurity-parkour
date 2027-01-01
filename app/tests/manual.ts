@@ -26,7 +26,8 @@ export function drive(game:Engine,options:Options={}){
   aim(game,options.smooth)
   const {x,z}=game.frame.position
   const id=game.shift.taskIndex, reverse=game.shift.id===1&&id<40
-  const cue=game.message
+  // The same on-screen prompts name touch buttons on a phone.
+  const cue=game.message.replace(/^Hold Jump /,'Hold Space ').replace(/^Slide (now|to slide)/,'C $1')
   const jump=options.jump??(reverse?id===1&&z<11.7&&z>8.1:cue.startsWith('Hold Space'))
   const slide=options.slide??(reverse?id===2&&x>2.6&&x<6.4||id===1&&z<7.9&&z>5.2:
     cue.startsWith('C now')||cue.startsWith('C to slide'))

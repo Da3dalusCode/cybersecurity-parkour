@@ -1,6 +1,7 @@
 import {events,Shift,SHIFTS} from '../app/src/game/shift'
 import {AREAS,shiftArea} from '../app/src/content/building'
 import {raceBounds} from '../app/src/game/ghostFormat'
+import {exitCheckpoint} from '../app/src/game/roulette'
 
 // Replay the scoring events through the same route and points logic as the
 // client. This is a casual leaderboard, not a full rigid-body replay.
@@ -10,6 +11,7 @@ export function checkRun(id:number, proof:unknown, overtime=false){
   run.started=true
   const spawn=AREAS[shiftArea(id)].start
   let last=spawn, start=spawn, t=0, clock=0
+  let earliestExit=Infinity
   const lastMove=new Map<number,number>()
   const bounds=raceBounds(id)
   if(!bounds)return null
@@ -25,7 +27,10 @@ export function checkRun(id:number, proof:unknown, overtime=false){
     if(kind==='reset'){
       const backToHall=run.id===1&&run.taskIndex===3&&run.resets<100
       const matches=(at:number[])=>x===at[0]&&z===at[2]&&y===at[1]
-      if(!matches(start)&&!(backToHall&&matches(spawn)))return null
+      // A winner can reset just beyond the shutter only after enough
+      // travel time from the table. Older runs used the previous stamp.
+      const backToExit=run.leavingCasino&&frame>=earliestExit&&matches(exitCheckpoint)
+      if(!matches(start)&&!(backToHall&&matches(spawn))&&!backToExit)return null
     }else if(Math.hypot(last[0]-x,last[2]-z)>dt*12.5+.54||Math.abs(last[1]-y)>dt*16+1.5)return null
     // Add the same fixed steps, including those between events, so the
     // rounding of time bonuses is identical at exact frame boundaries.
@@ -52,6 +57,7 @@ export function checkRun(id:number, proof:unknown, overtime=false){
       run.resetAt([x,y,z])
     }else if(kind==='express'||kind==='jackpot'||kind==='house'){
       if(!run.settleBet(kind,p))return null
+      if(run.leavingCasino)earliestExit=frame+Math.ceil(Math.hypot(x-exitCheckpoint[0],z-exitCheckpoint[2])*60/12.5)
       // The 5 s house penalty is spent stationary, never available for travel.
       clock=run.elapsed
     }else{

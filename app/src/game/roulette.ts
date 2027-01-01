@@ -7,6 +7,7 @@ export const LOSS_SECONDS=5
 // Front face of the shelf. Keep the interaction off the main shipping aisle.
 export const RACK_07={x:7.14,z:49.7,width:2.55,depth:1.12,travel:2.68}
 export const BACK_DOOR={x:-.85,z:47.5,width:2.1}
+export const exitCheckpoint:Point=[BACK_DOOR.x-.65,0,BACK_DOOR.z]
 export function atRack({x,y,z}:{x:number;y:number;z:number}){
   return Math.abs(z-RACK_07.z)<=1.65&&x>=7.09&&x<=8.79&&y>=-.1&&y<1.5
 }
@@ -26,9 +27,9 @@ export function slideProgress(time:number){
   const t=Math.min(1,Math.max(0,time/.62))
   return t*t*(3-2*t)
 }
-// Winning saves time and pays once. Stunts on the long route can still
-// earn a higher score than an early shortcut.
-export const PAYOUT={express:5000,jackpot:6000,house:0} as const
+// A clean full circuit scores about 16,750. The express run earns ~6,500
+// before the payout. A match puts those runs within one good trick.
+export const PAYOUT={express:10500,jackpot:12000,house:0} as const
 const red=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36])
 export const pocketColor=(pocket:number)=>pocket===0?'green':red.has(pocket)?'red':'black'
 

@@ -9,7 +9,7 @@ import {heading,wrap} from '../src/game/camera'
 import {clearInput,lift,look,press} from '../src/game/input'
 import {createCasino} from '../src/content/casino'
 import {RUN} from '../src/game/controller'
-import {LOSS_SECONDS,pocketColor,SPIN_TIME} from '../src/game/roulette'
+import {exitCheckpoint,LOSS_SECONDS,pocketColor,SPIN_TIME} from '../src/game/roulette'
 import {casinoAction,configure,home,patch,pause,request,resume,start,state} from '../src/game/session'
 import {events,readProfile,Shift} from '../src/game/shift'
 import {aim,drive} from './manual'
@@ -111,16 +111,17 @@ test('Knock is confined to the front of Rack 07 between the network test and rac
 })
 
 for(const outcome of ['bypass','pass','express','house','jackpot'] as const)for(const overtime of [false,true]){
-  test('manual Warehouse run, score replay and ghost · '+outcome+(overtime?' · Overtime':''),t=>{
+  const win=outcome==='express'||outcome==='jackpot'
+  const name='manual Warehouse run, score replay and ghost · '+outcome+(overtime?' · Overtime':'')
+  for(const reset of win?[false,true]:[false])test(name+(reset?' · Backspace after exit':''),t=>{
     const voice=t.mock.method(sound,'casinoWin',async()=>{})
     const profile=readProfile()
     profile.records[3].stars=1
-    configure({...profile,sound:false,mouse:false,foot:0,reduced:outcome==='pass'&&overtime})
+    configure({...profile,sound:false,mouse:false,reduced:outcome==='pass'&&overtime})
     start(3,false,false,0,overtime,'solo')
     const game=new Engine(),camera=new PerspectiveCamera(52,16/9,.038,90)
     const s=game.shift
-    const win=outcome==='express'||outcome==='jackpot'
-    let knocked=false,entered=false,played=false,exited=false
+    let knocked=false,entered=false,played=false,exited=false,triedAtThreshold=false
     let oldFork:number[]|undefined
     patch({phase:'running'})
     const sprint=()=>{press('KeyW');press('ShiftLeft')}
@@ -207,7 +208,7 @@ for(const outcome of ['bypass','pass','express','house','jackpot'] as const)for(
             assert.equal(s.taskIndex,outcome==='jackpot'?9:outcome==='express'?87:80)
           }
           assert.ok(Math.abs(s.elapsed-entry-(outcome==='house'?LOSS_SECONDS:0))<.00001)
-          const payout=outcome==='express'?5000:outcome==='jackpot'?6000:0
+          const payout=outcome==='express'?10500:outcome==='jackpot'?12000:0
           assert.equal(s.wagerPoints,payout)
           assert.equal(s.score,score+payout)
           for(let i=0;i<120;i++)tick()
@@ -226,6 +227,29 @@ for(const outcome of ['bypass','pass','express','house','jackpot'] as const)for(
           }
           sprint()
         }
+        if(reset&&exited&&!triedAtThreshold){
+          // Still in the doorway. Never send a winner back to Network Test.
+          triedAtThreshold=true
+          assert.ok(s.rackOpen&&p.x>exitCheckpoint[0])
+          request('reset');tick()
+          assert.equal(s.resets,0)
+          assert.ok(p.x<-.85)
+        }
+        if(reset&&exited&&!s.rackOpen&&!s.resets&&p.x< -5){
+          // Backspace after the shutter seals, before the next real stamp.
+          // The skipped stops must not put us back behind the locked gate.
+          const task=s.taskIndex
+          assert.equal(task,outcome==='express'?87:9)
+          assert.equal(game.chase.doors,'closed')
+          request('reset');tick()
+          assert.equal(s.resets,1)
+          assert.equal(s.taskIndex,task)
+          assert.ok(p.x< -1.2&&p.distanceTo(new Vector3(...exitCheckpoint))<.01,'reset outside the rear exit')
+          assert.ok(game.goal[0]<p.x,'guidance should lead away from the shutter')
+          assert.ok(game.frame.grounded)
+          assert.equal(game.chase.doors,'closed')
+          sprint()
+        }
         if(frame%5===0)drive(game)
         else aim(game)
         tick()
@@ -237,12 +261,33 @@ for(const outcome of ['bypass','pass','express','house','jackpot'] as const)for(
       assert.equal(s.rackOpen,false,'doors close again after the visit')
       assert.equal(game.chase.doors,'closed')
       assert.equal(s.outcome,'success',report)
+      assert.equal(s.resets,reset?1:0)
       assert.equal(s.splits.length,s.config.route.length)
       assert.equal(s.splits.filter(x=>!x).length,outcome==='jackpot'?10:outcome==='express'?7:0)
       const ms=Math.round(s.elapsed*1000)
       assert.deepEqual(checkRun(3,s.proof,overtime),{score:s.score,ms})
       assert.ok(validateTrack(s.recording,3,ms,s.proof))
       assert.ok(validateTrack(s.recording,3,ms))
+      if(played&&!reset){
+        // Replay the actual run from the start with both doors closed at
+        // the finish. A stale collision panel pushes the camera into Andrew.
+        patch({phase:'replay'})
+        const head=new Vector3(),center=new Vector3()
+        let shelf=false,shutter=false
+        for(let i=0;i<game.tape.duration*30;i++){
+          game.render(camera,1/30)
+          const {x,y,z}=game.avatar.root.position
+          const rack=Math.abs(x-6.58)<.85&&Math.abs(z-49.7)<1.2
+          const exit=Math.abs(x+.85)<.65&&Math.abs(z-47.5)<1.05
+          if(!rack&&!exit)continue
+          shelf||=rack;shutter||=exit
+          const distance=camera.position.distanceTo(center.set(x,y+.98,z))
+          const screenY=game.avatar.bones.head.getWorldPosition(head).project(camera).y
+          assert.ok(distance>1&&Math.abs(screenY)<1,'replay camera at '+[x,z,distance,screenY])
+        }
+        assert.ok(shelf)
+        assert.equal(shutter,win)
+      }
       const spins=s.proof.filter(row=>['express','jackpot','house'].includes(events[row[1]]))
       assert.equal(spins.length,outcome==='pass'||outcome==='bypass'?0:1)
       if(outcome==='bypass'){
@@ -262,6 +307,12 @@ for(const outcome of ['bypass','pass','express','house','jackpot'] as const)for(
         const twice=s.proof.slice()
         twice.splice(i,0,row)
         assert.equal(checkRun(3,twice,overtime),null)
+        if(reset){
+          // The rear checkpoint cannot be used at the table to skip the run out.
+          const early=s.proof.filter(([,key])=>events[key]!=='reset')
+          early.splice(i+1,0,[row[0],events.indexOf('reset'),...exitCheckpoint])
+          assert.equal(checkRun(3,early,overtime),null)
+        }
         if(outcome==='house'){
           const early=s.proof.map(([frame,...rest],n)=>[n>i?frame-300:frame,...rest])
           assert.equal(checkRun(3,early,overtime),null)

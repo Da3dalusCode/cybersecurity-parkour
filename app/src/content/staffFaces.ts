@@ -6,18 +6,18 @@ import {Figure, dye, mix, type Sweep, type Ring, type Pigment} from './staffScul
 type Haircut='short'|'part'|'bob'|'sweep'|'pony'|'curls'
 type Wardrobe={skin:string;hair:string;shirt:string;accent:string;style:Haircut}
 export const team:Record<number,Wardrobe> = {
-  2: { skin: '#9d6143', hair: '#362d2b', shirt: '#a7bada', accent: '#384960', style: 'short' },
-  3: { skin: '#efc2a0', hair: '#c79656', shirt: '#8e5674', accent: '#efccba', style: 'bob' },
-  4: { skin: '#d69e79', hair: '#9b9996', shirt: '#e8e2d3', accent: '#4d675e', style: 'short' },
-  5: { skin: '#9a5f46', hair: '#382d2a', shirt: '#73a59d', accent: '#f5e6d1', style: 'curls' },
-  6: { skin: '#dfad82', hair: '#876b4e', shirt: '#6a7888', accent: '#7a4434', style: 'part' },
-  7: { skin: '#e5b28a', hair: '#6d463a', shirt: '#b46549', accent: '#eed7b4', style: 'sweep' },
-  8: { skin: '#d3a37a', hair: '#bab4ab', shirt: '#66726c', accent: '#816454', style: 'short' },
-  9: { skin: '#ab7355', hair: '#543b2e', shirt: '#caa376', accent: '#67586c', style: 'pony' },
-  10: { skin: '#dbaf8f', hair: '#593727', shirt: '#824b57', accent: '#ead4b7', style: 'bob' },
-  11: { skin: '#c98c69', hair: '#3e3430', shirt: '#94857b', accent: '#544842', style: 'short' },
-  12: { skin: '#e4ac85', hair: '#9d5943', shirt: '#5a7884', accent: '#f0ceb2', style: 'pony' },
-  13: { skin: '#eecea9', hair: '#53493c', shirt: '#b9b2a7', accent: '#555956', style: 'part' },
+  2: { skin: '#ae7253', hair: '#362d2b', shirt: '#91badc', accent: '#24405e', style: 'short' },
+  3: { skin: '#efc2a0', hair: '#c58a46', shirt: '#90375c', accent: '#ffd9bf', style: 'bob' },
+  4: { skin: '#d69e79', hair: '#bdb7af', shirt: '#e8e2d3', accent: '#18766c', style: 'short' },
+  5: { skin: '#a6674c', hair: '#40292a', shirt: '#278782', accent: '#f9daad', style: 'curls' },
+  6: { skin: '#dfad82', hair: '#79543e', shirt: '#689cbd', accent: '#9f4132', style: 'part' },
+  7: { skin: '#e5b28a', hair: '#6d3a31', shirt: '#cc5b38', accent: '#ffe3bd', style: 'sweep' },
+  8: { skin: '#d3a37a', hair: '#bab4ab', shirt: '#397475', accent: '#e4b967', style: 'short' },
+  9: { skin: '#b2785b', hair: '#543528', shirt: '#e5a855', accent: '#513654', style: 'pony' },
+  10: { skin: '#dbaf8f', hair: '#593727', shirt: '#963f54', accent: '#ffe8b9', style: 'bob' },
+  11: { skin: '#c98c69', hair: '#3e3430', shirt: '#889fba', accent: '#393751', style: 'short' },
+  12: { skin: '#e4ac85', hair: '#9d5943', shirt: '#397a88', accent: '#ffcf9d', style: 'pony' },
+  13: { skin: '#eecea9', hair: '#53493c', shirt: '#b3bdca', accent: '#416264', style: 'part' },
   14: { skin: '#ffc297', hair: '#392a23', shirt: '#383940', accent: '#20212a', style: 'short' },
 }
 const ink='#302a30'
@@ -30,7 +30,7 @@ export function portrait(f:Figure,id:number) {
   const {skin,hair}=team[id]
   if(id===14)return fadiPortrait(f,skin,hair)
   const female=feminine(id), young=id!==8&&id!==4
-  const jaw=female?(id===5?79:75):[2,6,8].includes(id)?98:95
+  const jaw=female?(id===5?85:id===9?81:74):[2,6,8].includes(id)?103:92
   const temple=female?106:114
   const snub=female?31:id===2?33:39
   // y, half width, front plane, back plane, bridge projection, occlusion
@@ -62,8 +62,8 @@ export function portrait(f:Figure,id:number) {
   }
   const pink=mix(skin,'#cc574b',female?.63:.37)
   const line=mix(skin,'#993c31',.57)
-  const socket=mix(skin,'#6b3326',.245)
-  const beard=id===6 || id===11?mix(skin,hair,.47):null
+  const socket=mix(skin,'#6b3326',.34)
+  const beard=id===6 || id===11?mix(skin,hair,.83):null
   f.joint=1
   f.scale.set(female?.971:.986,female?.979:1.018,.985)
   f.loft(shape,skin,30,(v,c,theta,row)=>{
@@ -86,7 +86,10 @@ export function portrait(f:Figure,id:number) {
         c.lerp(pink,.5*bell((y-73)/18))
         if(y===68)c.lerp(line,.4)
       }
-      if(beard && y<40+Math.max(0,(ax-42)*.48)) c.lerp(beard,.95)
+      if(beard) {
+        const beardLine=(id===6?30:39)+Math.max(0,(ax-42)*.86)
+        c.lerp(beard,Math.max(0,Math.min(1,(beardLine+6-y)/12)))
+      }
       if(!female&&y<32)c.multiplyScalar(.91)
       if(ax>temple*.69)c.multiplyScalar(1-(ax/temple-.69)*.39)
     }
@@ -106,7 +109,7 @@ export function portrait(f:Figure,id:number) {
     f.oval(x,69,z+3,3.6,1.6,2.5,mix(line,'#591f21',.46),6)
   }
   const halfWidth=female?31:29
-  const rise=female?14.4:13.4
+  const rise=female?16.8:15.1
   const visual=(x:number,y:number)=>{
     const pupil=Math.abs(x)-46
     return depth(x,y)+1.5+9*Math.max(0,1-(pupil/halfWidth)**2-((y-114)/rise)**2)
@@ -120,11 +123,11 @@ export function portrait(f:Figure,id:number) {
       const t=i/4,round=(1-t*t)**.66,dx=t*halfWidth
       const py=114+side*t*(female?2:1.2)
       const tired=[2,4,6,8,12].includes(id)
-      const top=py+rise*round*(tired?.51:.63),lo=py-rise*round*.87
+      const top=py+rise*round*(tired?.57:.69),lo=py-rise*round*.86
       const z=visual(x+dx,top),back=visual(x+dx,lo)
       whites.push([x+dx,top,z])
       bottom.push([x+dx,lo,back])
-      lids.push([x+dx,top,z+1.6,1.16+1.25*round])
+      lids.push([x+dx,top,z+1.6,1.25+1.78*round])
       lower.push([x+dx,lo,back+.7,.58+.69*round])
     }
     const center=whites.map(([px])=>[px,114,visual(px,114)] as Point)
@@ -150,15 +153,15 @@ export function portrait(f:Figure,id:number) {
     const brow=mix(hair,ink,young?.49:.64)
     const points:Sweep[]=[]
     for(let i=0;i<6;i++){
-      const u=i/5,bx=side*(17+67*u),by=(female?143:140)+(female?6:4)*Math.sin(3.9*u)+high*4*(1-u)
-      points.push([bx,by,depth(bx,by)+1.9,[2,5,5,4,3,.6][i]*(female?.91:1.32),3])
+      const u=i/5,bx=side*(17+67*u),by=(female?144:141)+(female?9:6)*Math.sin(3.9*u)+high*5*(1-u)
+      points.push([bx,by,depth(bx,by)+2.2,[2,5,5,4,3,.6][i]*(female?1.09:1.36),3.5])
     }
     f.sweep(points,brow,6,[0,1,0])
     if(!young||id===11) f.sweep(lower.map(([x,y,z])=>[x,y-6,z-.3,1.4]),dye(skin,.76),5,[0,1,0])
   }
   const upper:Sweep[]=[],lower:Sweep[]=[],middle:Sweep[]=[]
   for(let i=-4;i<=4;i++){
-    const u=i/4,x=u*(female?32:36),r=1-u*u,y=39+u*(id%2?1.9:-1.5)+u*u*(id===7?-.7:id===2?.97:3.8)
+    const u=i/4,x=u*(female?34:36),r=1-u*u,y=39+u*(id%2?2.6:-1.8)+u*u*(id===7?-.7:id===2?.97:7.2)
     const z=depth(x,y)
     middle.push([x,y,z+4,.6+r*(female?.95:.69),1.8])
     lower.push([x,y-3*r,z+.7,.2+r*(female?4:3),4.7*r])
@@ -171,22 +174,27 @@ export function portrait(f:Figure,id:number) {
   if(beard) for(const s of [-1,1]) {
     f.sweep([[2*s,57,121,1],[13*s,57,122,6,4],[27*s,53,119,7,4],[41*s,42,111,2]],hair,6,[0,1,0])
   }
-  if([3,4,8,9,13].includes(id)) spectacles(f)
+  if([3,4,8,9,13].includes(id)) spectacles(f,id)
   hairstyle(f,id)
   if(id===4 || id===13) headset(f)
   f.joint=0
 }
 
-function spectacles(f:Figure) {
+function spectacles(f:Figure,id:number) {
+  const upsweep=id===3||id===9
+  const rim=id===3?'#5a2130':id===8?'#684631':ink
   for(const side of [-1,1]){
     const arc:Sweep[]=[]
     for(let i=0;i<=16;i++){
       const a=i*Math.PI/8
       const x=side*(52+43*Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.6))
-      const y=114+27*Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.63)
-      arc.push([x,y,148-.36*Math.abs(x),y>128?4:2.7])
+      const curve=upsweep?.26*Math.max(0,Math.abs(x)-50):0
+      const y=113+27*Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),id===8?.9:.63)+curve
+      arc.push([x,y,148-.36*Math.abs(x),y>128?4.5:2.5])
     }
-    f.sweep(arc,ink,5,[0,0,1])
+    f.sweep(arc,rim,5,[0,0,1],(_v,c,_a,j)=>{
+      if(j>=8&&j<15)c.multiplyScalar(1.85)
+    })
     f.sweep([[side*93,126,114,4],[side*108,126,105,4],[side*118,121,12,3],
       [side*114,109,-7,2]],ink,5,[0,1,0])
   }
@@ -210,7 +218,7 @@ function headset(f:Figure) {
 function hairstyle(f:Figure,id:number) {
   const {hair,style}=team[id]
   const short=style==='short',bob=style==='bob'||style==='sweep'
-  const low=dye(hair,.60),light=dye(hair,1.22)
+  const low=dye(hair,.52),light=dye(hair,1.36)
   const cap:Ring[]=[]
   for(let i=0;i<9;i++)cap.push([i,1,1,0,0,.78+i*.034])
   f.loft(cap,hair,20,(v,c,a,j)=>{
@@ -233,7 +241,7 @@ function hairstyle(f:Figure,id:number) {
     }
     round.push(points[points.length-1])
     f.sweep(round,tone,7,axis,(_v,c,a,j)=>{
-      c.multiplyScalar((.97+.184*Math.cos(a-.52)+.071*Math.cos(a*3-.4))*(j?.94+.15*Math.sin(j*.46):.77))
+      c.multiplyScalar((.95+.32*Math.cos(a-.52)+.16*Math.cos(a*3-.4))*(j?.95+.24*Math.sin(j*.46):.69))
     })
   }
   if(short) {

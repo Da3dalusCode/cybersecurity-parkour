@@ -1,6 +1,7 @@
 import {Quaternion, type Bone, type Group} from 'three'
 import type {Shift} from './shift'
-import {CAP,joints,STRIDE,SIZE,routeKey,hasTrackShape,validateTrack,type GhostTrack} from './ghostFormat'
+import {CAP,joints,STRIDE,SIZE,routeKey,validateTrack,type GhostTrack} from './ghostFormat'
+import {ghostKey,loadPersonalGhost} from './personalGhost'
 
 // The CCTV replay is a rolling, full-detail tape. The race needs the start
 // as well as the finish. Keep only the silhouette, at 15 poses per second,
@@ -13,17 +14,6 @@ function encode(route:string,{ticks,stride,data}:Track):GhostTrack{
   let binary=''
   for(let i=0;i<data.length;i+=8192)binary+=String.fromCharCode(...data.subarray(i,i+8192))
   return {route,ticks,stride,poses:btoa(binary)}
-}
-const key=(id:number,overtime:boolean)=>'xceltek.ghost.v1.'+id+(overtime?'.ot':'')
-function load(id:number,overtime:boolean):GhostTrack|undefined{
-  try {
-    const record=JSON.parse(localStorage.getItem(key(id,overtime))??'null')
-    if(hasTrackShape(record,id))return record
-  }catch{return}
-}
-export function personalGhostTime(id:number,overtime:boolean):number|undefined{
-  const best=load(id,overtime)
-  return best&&best.ticks/60
 }
 
 function writeRotation(data:Uint8Array,i:number,q:Quaternion){
@@ -62,7 +52,7 @@ export class GhostRun{
     if(lab||shift.roam)return
     // Undefined chooses the personal best. Explicit solo or an invalid
     // opponent must not silently put another player's time under their name.
-    const selected=opponent===undefined?load(shift.id,shift.overtime):
+    const selected=opponent===undefined?loadPersonalGhost(shift.id,shift.overtime):
       opponent&&validateTrack(opponent,shift.id,Math.round(opponent.ticks*1000/60))?opponent:undefined
     if(selected){
       const {ticks,stride,poses}=selected
@@ -92,9 +82,9 @@ export class GhostRun{
       // Keep the browser's personal record independent of the chosen rival.
       this.completed=encode(routeKey(s.id),{ticks,stride:this.stride,data:data.subarray(0,this.count*SIZE)})
       this.data=undefined
-      const best=load(s.id,s.overtime)
+      const best=loadPersonalGhost(s.id,s.overtime)
       if(!best||ticks<best.ticks){
-        try{localStorage.setItem(key(s.id,s.overtime),JSON.stringify(this.completed))}
+        try{localStorage.setItem(ghostKey(s.id,s.overtime),JSON.stringify(this.completed))}
         catch { /* Storage unavailable. The completed run is still shareable. */ }
       }
     }

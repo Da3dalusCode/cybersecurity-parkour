@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler,
-  Float32BufferAttribute, Group, IcosahedronGeometry, Matrix3, Matrix4,
+  BufferAttribute, Group, IcosahedronGeometry, Matrix3, Matrix4,
   Mesh, PlaneGeometry, Quaternion, SphereGeometry, TubeGeometry, Vector3, type Material,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -30,21 +30,55 @@ export type Layer = 'body'|'trim'|'oak'|'fabric'|'glass'|'light'|'print'|'signag
 export type Finishes = Record<Layer, Material>
 export type UV = [number, number, number, number]
 
+// Store vertices at GPU precision as they are built. Growing number[] for
+// every layer would repeatedly copy the entire room before the final upload.
+// Both page sizes fit an exact number of either UV pairs or XYZ triples.
+class VertexStream {
+  private chunk=new Float32Array(192)
+  private pages:Float32Array[]=[]
+  private used=0
+  length=0
+
+  constructor(private size:2|3){}
+
+  push(x:number,y:number,z=0){
+    if(this.used===this.chunk.length){
+      this.pages.push(this.chunk)
+      this.chunk=new Float32Array(3072)
+      this.used=0
+    }
+    this.chunk[this.used++]=x
+    this.chunk[this.used++]=y
+    if(this.size===3)this.chunk[this.used++]=z
+    this.length+=this.size
+  }
+  attribute(){
+    const data=new Float32Array(this.length)
+    let offset=0
+    for(const page of this.pages){
+      data.set(page,offset)
+      offset+=page.length
+    }
+    data.set(this.chunk.subarray(0,this.used),offset)
+    return new BufferAttribute(data,this.size)
+  }
+}
+
 // World-space vertex colours and texture coordinates. Each layer becomes one
 // indexed mesh, including the little things like keycaps and drawer handles.
 class Batch {
-  positions: number[] = []
-  normals: number[] = []
-  colours: number[] = []
-  coords: number[] = []
+  positions = new VertexStream(3)
+  normals = new VertexStream(3)
+  colours = new VertexStream(3)
+  coords = new VertexStream(2)
   indices: number[] = []
 
   geometry() {
     const data = new BufferGeometry()
-    data.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
-    data.setAttribute('normal', new Float32BufferAttribute(this.normals, 3))
-    data.setAttribute('color', new Float32BufferAttribute(this.colours, 3))
-    data.setAttribute('uv', new Float32BufferAttribute(this.coords, 2))
+    data.setAttribute('position', this.positions.attribute())
+    data.setAttribute('normal', this.normals.attribute())
+    data.setAttribute('color', this.colours.attribute())
+    data.setAttribute('uv', this.coords.attribute())
     data.setIndex(this.indices)
     data.computeBoundingSphere()
     return data

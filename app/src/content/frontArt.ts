@@ -104,10 +104,24 @@ export function studioCarpet(art:Art){
   c.setTransform(scale,0,0,scale,65*scale,13.6*scale)
   c.fillStyle='#7f7770'
   c.fillRect(-65,-13.6,56,31.6)
+  // Continue the gold-trimmed lane from the printer to the build desk.
+  c.fillStyle='#365563'
+  c.fillRect(-20.75,-12.7,11.75,2.64)
+  for(const side of [-1,1]) {
+    c.fillStyle='#223b50'
+    c.fillRect(-20.75,-11.38+side*1.225-.095,11.75,.19)
+    c.fillStyle='#eda84b'
+    c.fillRect(-20.75,-11.38+side*1.147-.055,11.75,.11)
+  }
   for(const [i,{z,accent,carpet}] of STUDIO_ROOMS.entries()){
     c.fillStyle=carpet
     c.fillRect(-55.25,[-13.6,-8.01,-1.06,6.1][i],34.5,[5.59,6.95,7.16,11.9][i])
+    c.fillStyle='#101e2e67'
+    c.fillRect(-55.25,z-1.42,34.5,2.84)
     for(const side of [-1,1]){
+      c.fillStyle='#efdfb783'
+      c.fillRect(-55.25,z+side*1.276,34.5,.043)
+      for(let x=-54.8;x<-20.85;x+=.625)c.fillRect(x,z+side*1.118,.168,.062)
       c.fillStyle=accent
       c.fillRect(-56.6,z+side*1.45,36.9,.075)
       for(const x of [-56.6,-21.4]){

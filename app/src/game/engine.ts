@@ -16,13 +16,14 @@ import {clearInput,readInput,idleInput,look} from './input'
 import {TRIALS} from './lab'
 import {Reactions} from './reactions'
 import {Tape,securityView} from './replay'
+import {RenderPose} from './renderPose'
 import {GhostRun} from './ghost'
-import {atRack,doors,inClub,slideProgress,Roulette,SPIN_TIME,type DoorState} from './roulette'
+import {atRack,doors,exitCheckpoint,inClub,slideProgress,Roulette,SPIN_TIME,type DoorState} from './roulette'
 import {RobotChase,SAM_CALL} from './robotRoute'
 import {makeWaterBottle} from '../character/motionCup'
 import {INTERACTION_TIME,KNITS,WATER,REFILL_TIME} from './shift'
 import {release} from './mouse'
-import {configure,finish,patch,showLift,speedPenalty,state} from './session'
+import {finish,patch,showLift,speedPenalty,state} from './session'
 import type { Input, MoveEvent, Point } from './types'
 
 export const DT=1/60
@@ -34,6 +35,7 @@ export class Engine {
   readonly avatar=createAndrew()
   readonly bottle=makeWaterBottle(this.avatar.bones.rightHand)
   readonly motion=createMotion(this.avatar.root,this.avatar.bones)
+  private rendered=new RenderPose(this.avatar,this.motion.cup)
   readonly impacts=createImpacts(this.avatar.root,this.avatar.bones,BOXES)
   readonly controller=createController([...BOXES,...doors.closed],event=>this.handle(event),()=>this.robot)
   readonly frame=this.controller.frame
@@ -60,6 +62,7 @@ export class Engine {
   private readonly pursuit=new RobotChase()
   robot=this.pursuit.reset(10)
   private accumulated=0
+  private interpolate=false
   private pushOffUntil=0
   private get area(){return this.shift.roam?state().area:shiftArea(this.shift.id)}
   private knit=-1
@@ -96,6 +99,7 @@ export class Engine {
     this.celebrating=false
     this.landedHard=false
     this.clock=this.shoutId=this.accumulated=this.replayId=0
+    this.interpolate=false
     this.pushOffUntil=0
     this.room=''
     this.robot=this.pursuit.reset(10)
@@ -232,7 +236,7 @@ export class Engine {
       if(cue||sliding)return cue
       if(this.shift.visiting)return 'Walk through the opening and up to the table.'
       if(index===80&&(this.shift.declined||this.shift.wager==='house')&&this.turn)return inClub(this.frame.position)?'Head back out through the shelf.':'Follow the side aisle to the racks.'
-      if(index===87&&this.shift.wager==='express')return 'Take the back door to the label printer.'
+      if(index===87&&this.shift.wager==='express')return inClub(this.frame.position)?'Take the back door to the label printer.':'Follow the aisle to the label printer.'
       return this.shift.goal.hint
     }
     if(this.shift.cytek){
@@ -327,6 +331,7 @@ export class Engine {
     return this.shift.goal.room==='CTO office'?'Run through the sliding door.':''
   }
   reset(test=0) {
+    this.rendered.reset()
     if(this.shift.robot)this.robot=this.pursuit.reset(this.shift.taskIndex)
     this.pendingPose=false;this.poseStart=-10
     if(test || this.clock>0)clearInput()
@@ -335,9 +340,10 @@ export class Engine {
     if(this.shift.cytek)this.cup=this.shift.taskIndex===29&&!this.shift.outcome
     this.trial=test;this.trialTime=0
     const preset=TRIALS[test-1]
-    this.corner=0
-    this.rejoin=undefined
     const at=preset?.start ?? this.lastSpot
+    // At the rear exit the first waypoint is inside the now sealed room.
+    this.corner=at===exitCheckpoint?1:0
+    this.rejoin=undefined
     const roamAngle=this.area===0||this.area===10?0:this.area===4||this.area===9?-Math.PI/2:Math.PI
     // At a reset the previous frame may still be in front of reception.
     const target=this.leavingReception?this.shift.goal.point:this.goal
@@ -418,7 +424,7 @@ export class Engine {
   }
   private pose(){
     const f=this.frame, root=this.avatar.root
-    f.limp=this.lab?0:[0,.76,1][state().profile.foot]
+    f.limp=this.lab?0:[0,.76,1][this.shift.foot]
     root.position.copy(f.position)
     // A quaternion restored after a cutaway can have π on the other Euler
     // axes. Always rebuild yaw from the controller when returning to play.
@@ -449,7 +455,10 @@ export class Engine {
     const boost=s.boostUntil
     s.tick(DT,p,shutdown)
     this.ghost.record(this.avatar)
-    if(s.outcome==='success')s.recording=this.ghost.shared
+    if(s.outcome==='success'){
+      s.recording=this.ghost.shared
+      s.finishAction=this.frame.action
+    }
     if(s.boostUntil!==boost)sound.coffee()
     if(s.migrating){
       release()
@@ -481,7 +490,7 @@ export class Engine {
       this.corner=0
       this.lastSpot=stopPoint
       const best=state().profile.records[s.id].splits[before]
-      if(best)s.splitDelta=s.elapsed-best
+      s.splitDelta=best?s.elapsed-best:undefined
       if(s.taskIndexBefore()===1||s.taskIndexBefore()===28)this.cup=true
       if(s.taskIndexBefore()===3)this.cup=false
       if(s.taskIndexBefore()===29){
@@ -511,7 +520,10 @@ export class Engine {
       }else sound.stamp()
     }
     const waypoint=s.waypoint
-    if(s.rackOpen)this.updateDoors()
+    if(s.rackOpen){
+      if(s.leavingCasino&&p.x<=exitCheckpoint[0])this.lastSpot=exitCheckpoint
+      this.updateDoors()
+    }
     if(s.casino)return
     const turned=waypoint&&Math.abs(waypoint[1]-p.y)<.5&&touchesRing(p,waypoint,.54)
     if(turned)s.detour++
@@ -525,7 +537,8 @@ export class Engine {
     if(s.robot)this.robot=this.pursuit.advance(s.taskIndex,p,DT,s.stopped)
     if(s.started&&!s.roam)this.tape.record(s.elapsed,s.taskIndex,this.caption?(this.performing?-1:this.shoutId):0,
       this.motion.cup,s.lastStamp,s.stopped,this.performing,this.frame.action,this.clock,
-      this.reactions.latest,this.reactions.remarkAt(this.clock),s.robot?this.robot:undefined)
+      this.reactions.latest,this.reactions.remarkAt(this.clock),s.robot?this.robot:undefined,this.chase.doors)
+    if(s.outcome)s.replayStart=this.tape.firstTime
     if(s.outcome&&!s.interaction)finish()
   }
   advance(input:Input) {
@@ -534,14 +547,15 @@ export class Engine {
     if(s.treatment){
       input=idleInput()
       s.started=true
-      if(state().profile.foot===2&&!state().profile.reduced){
+      if(s.foot===2&&!state().profile.reduced){
         // Two sets of bootfalls, then the fabric sound on each turn.
         const frame=480-s.treatment
         if(frame<96&&(frame%16===0||frame%16===6))sound.step({type:'step',strength:.24+frame/120})
         if(frame===168||frame===217||frame===260||frame===308)sound.step({type:'roll'})
       }
       if(--s.treatment===0){
-        configure({foot:0})
+        s.foot=0
+        patch({shift:s})
         s.note('Back on both feet')
         sound.stamp()
       }
@@ -560,7 +574,6 @@ export class Engine {
       input.x=input.z=0
       input.roll=false
     }
-    const profile=state().profile
     // Keep forward at a sprint through the shutter. Steering, braking and
     // the turn into shipping remain under the player's control.
     if(s.shortcutOpen&&s.elapsed-s.exitAt<1.65){
@@ -574,20 +587,21 @@ export class Engine {
       }
     }
     this.controller.step({...input,boost:s.boost>0,rush:s.rush.remaining(s.elapsed)>0,
-      penalty:this.lab?0:speedPenalty(profile.foot)/100},DT)
+      penalty:this.lab?0:speedPenalty(s.foot)/100},DT)
     if(this.pendingPose&&this.frame.action==='idle'&&!this.shift.stopped)this.startGesture()
     this.pose()
     if(!this.lab)this.updateShift(input)
     if(this.landedHard){
       this.landedHard=false
-      const foot=state().profile.foot
+      const foot=s.foot
       if(!s.outcome&&!s.migrating&&!s.treatment&&foot<2){
         this.footZoom=0
         this.pendingPose=false
         s.hurt=true
         clearInput()
         release()
-        configure({foot:foot===0?1:2})
+        s.foot=foot===0?1:2
+        patch({shift:s})
         sound.ouch()
       }
     }
@@ -640,8 +654,10 @@ export class Engine {
     }
     if(phase==='replay'){
       this.poseStart=-10
-      if(request?.type==='replay'){
-        this.tape.time=0;this.replayId=0;this.shoutAt=-10
+      if(request?.type==='replay'||request?.type==='seek'){
+        const at=request.value??0
+        this.tape.time=request.type==='seek'?at:this.tape.fromRaceClock(at)
+        this.replayId=0;this.shoutAt=-10
         patch({request:null})
       }
       this.tape.time+=Math.min(delta,.12)*(slow?.5:1)
@@ -655,13 +671,13 @@ export class Engine {
         else void sound.yell(sample.shout)
       }
       if(this.shift.robot&&this.tape.robot)this.robot=this.tape.robot
-      this.room=securityView(cam,this.avatar.root.position,sample.room)
+      this.room=securityView(cam,this.avatar.root.position,sample.room,sample.doors)
       if(sample.performance)this.front(cam,this.avatar.root.rotation.y)
       if(this.tape.time>this.tape.duration+.5)patch({phase:'result'})
       return
     }
     if(phase!=='running'||this.shift.migrating)return
-    const dt=Math.min(delta,.12)
+    let dt=Math.min(delta,.12)
     const table=this.shift.casino
     if(table){
       const before=table.spin
@@ -687,7 +703,9 @@ export class Engine {
     if(this.shift.interaction>0){
       const skip=request?.type==='skip'
       const exit=request?.type==='center'&&this.pickupTurn
-      this.shift.interaction=skip||exit||request?.type==='reset'?0:Math.max(0,this.shift.interaction-dt)
+      const remaining=this.shift.interaction
+      const canceled=skip||exit||request?.type==='reset'
+      this.shift.interaction=canceled?0:Math.max(0,remaining-dt)
       if(skip)patch({request:null})
       if(this.shift.finale&&this.shift.outcome){
         if(this.shift.interaction<=3.5)this.victory(cam,this.shift.interaction,profile.reduced)
@@ -695,10 +713,14 @@ export class Engine {
         return
       }
       if(this.shift.interaction>0)return
+      // Resume on the nearest simulation tick. A long frame that crosses
+      // the end of a close-up shouldn't count the entire close-up tail.
+      if(!canceled)dt=DT*Math.round(Math.max(0,dt-remaining)/DT)
     }
     // Cut to the caller without consuming the player's time or momentum.
     if(this.shift.cutaway>0){
-      this.shift.cutaway=Math.max(0,this.shift.cutaway-dt)
+      const remaining=this.shift.cutaway
+      this.shift.cutaway=Math.max(0,remaining-dt)
       const high=this.shift.cytek&&request?.type==='high'
       if(high)this.shift.detour=0
       if(high||request?.type==='skip'||request?.type==='reset'){
@@ -720,6 +742,8 @@ export class Engine {
         cam.updateProjectionMatrix();cam.updateMatrixWorld()
         return
       }
+      if(!high&&request?.type!=='skip'&&request?.type!=='reset')
+        dt=DT*Math.round(Math.max(0,dt-remaining)/DT)
     }
     let single=false
     if(request&&this.shift.treatment&&request.type!=='ride')patch({request:null})
@@ -736,7 +760,7 @@ export class Engine {
             this.chase.pitch=pitch
             this.chase.distance=distance
             look.x=look.y=0
-            const speed=RUN*(1-speedPenalty(profile.foot)/100)
+            const speed=RUN*(1-speedPenalty(this.shift.foot)/100)
             this.frame.velocity.set(Math.sin(angle)*speed,0,-Math.cos(angle)*speed)
             this.pushOffUntil=this.shift.elapsed+.22
           }
@@ -770,7 +794,8 @@ export class Engine {
         }
         case 'rush':if(!this.lab&&!this.shift.stopped&&!this.performing&&this.shift.rush.spend(this.shift.elapsed))sound.rush();break
         case 'reset':
-          if(this.shift.rackOpen&&inClub(this.frame.position))this.shift.note('Walk out through the open door')
+          if(this.shift.rackOpen&&(inClub(this.frame.position)||this.shift.leavingCasino&&this.lastSpot!==exitCheckpoint))
+            this.shift.note('Go through the open door')
           else if(!this.shift.stopped){this.shift.resetAt(this.lastSpot);this.reset()}
           break
         case 'center':{
@@ -788,12 +813,26 @@ export class Engine {
     }
     this.chase.advance(dt,profile.reduced)
     this.accumulated=single?DT:frozen?0:this.accumulated+dt*(slow?.25:1)
+    // At a steady one or more whole ticks per frame there is no sample
+    // gap to smooth. Once frames straddle ticks, keep a constant offset.
+    if(!frozen&&Math.abs(this.accumulated/DT-Math.round(this.accumulated/DT))>1e-5)this.interpolate=true
+    if(this.interpolate&&this.accumulated>=DT-1e-8)this.rendered.restore()
     while(this.accumulated>=DT-1e-8 && state().phase==='running'&&!this.shift.hurt&&!this.shift.cutaway&&!this.shift.interaction&&!this.shift.migrating&&!this.shift.casino){
+      const last=this.interpolate&&this.accumulated<2*DT-1e-8
+      if(last)this.rendered.beforeStep()
       this.advance(readInput(this.chase.inputYaw))
       this.accumulated-=DT
+      if(last)this.rendered.afterStep()
     }
-    if(this.shift.casino)this.accumulated=0
-    this.chase.apply(cam,this.frame,dt,profile.reduced)
+    const s=this.shift
+    if(s.hurt||s.cutaway||s.interaction||s.migrating||s.casino||s.outcome){
+      // Don't bank unused substeps and then charge them on resume.
+      this.accumulated=0
+      this.rendered.reset()
+    }else if(single||frozen)this.rendered.reset()
+    else if(this.interpolate)this.rendered.draw(this.accumulated/DT)
+    const view=this.interpolate?{...this.frame,position:this.avatar.root.position}:this.frame
+    this.chase.apply(cam,view,dt,profile.reduced)
     if(this.shift.finale&&!this.shift.outcome){
       const t=this.clock
       if(Math.floor(t/.83)>Math.floor((t-dt)/.83))sound.rumble()

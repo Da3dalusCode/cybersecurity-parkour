@@ -2,8 +2,10 @@ import {Canvas, useFrame, useThree} from '@react-three/fiber'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {NoToneMapping, PCFSoftShadowMap, type PerspectiveCamera} from 'three'
 import BuildingScene from './content/BuildingScene'
+import {HUD} from './Hud'
 import {createSurgery} from './content/surgery'
-import {createCasino} from './content/casino'
+import type {createCasino} from './content/casino'
+import {ground,sceneryReady} from './content/scenery'
 import {createDebug} from './character/debug'
 import {Engine} from './game/engine'
 import {bindCamera,clearInput} from './game/input'
@@ -58,9 +60,10 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
   },[gl,game,props,debug,ghost,rush,lens])
   useFrame(({scene,camera})=>{
     const session=state(),insert=insertScene(session)
+    if(session.phase==='loading')return
     const {profile,shift}=session
     if(insert==='casino'&&shift.casino){
-      const shot=casino.current??=createCasino()
+      const shot=casino.current??=ground.assets.createCasino()
       const {elapsed,spin,pocket,result}=shift.casino
       shot.camera.aspect=size.width/size.height
       shot.pose(elapsed,spin,pocket,result!=='house',profile.reduced)
@@ -69,7 +72,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     }
     if(insert==='surgery'){
       const shot=surgery.current??=createSurgery(game.avatar)
-      shot.pose(careSeconds(profile.foot)-shift.treatment/60,size.width/size.height,profile.reduced)
+      shot.pose(careSeconds(shift.foot)-shift.treatment/60,size.width/size.height,profile.reduced)
       lens.draw(shot.scene,shot.camera,quality==='low'?0:1,metrics.current.scale)
       return
     }
@@ -86,6 +89,7 @@ function Playfield({setDpr}:{setDpr:(scale:number)=>void}){
     // Don't charge the player for shader preparation on the previous frame.
     if(metrics.current.preparedFrame){dt=0;metrics.current.preparedFrame=false}
     if(s.phase==='loading') {
+      if(!sceneryReady(s.shift))return
       if(game.shift!==s.shift)game.restart()
       patch({phase:'running'});dt=0
     }
@@ -142,10 +146,12 @@ export default function Game(){
   const [dpr,setDpr]=useState(1)
   const low=useSession(s=>s.profile.quality==='low')
   const frozen=useSession(s=>s.phase==='paused'||s.phase==='result')
-  return <Canvas frameloop={frozen?'demand':'always'} shadows={low?false:{type:PCFSoftShadowMap}} flat
+  const playing=useSession(s=>s.phase==='running'||s.phase==='replay')
+  return <><Canvas frameloop={frozen?'demand':'always'} shadows={low?false:{type:PCFSoftShadowMap}} flat
     dpr={dpr} gl={{antialias:true,alpha:false,toneMapping:NoToneMapping,powerPreference:'high-performance'}}
     fallback={<p>This game needs WebGL 2. Enable graphics acceleration and reload.</p>}
     camera={{fov:52,near:.038,far:75}}>
     <Playfield setDpr={setDpr}/>
   </Canvas>
+  {playing&&<HUD/>}</>
 }

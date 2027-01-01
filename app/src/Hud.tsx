@@ -1,4 +1,4 @@
-import {useEffect, useRef, type PointerEvent} from 'react'
+import {useEffect, useRef, type MouseEvent, type PointerEvent} from 'react'
 import {Icon} from './Icons'
 import {TurnSign} from './TurnSign'
 import {Casino,Invitation} from './Casino'
@@ -11,6 +11,26 @@ import {careSeconds,decideCare,speedPenalty,patch,migrationAction,request,pause,
 import {TRIALS} from './game/lab'
 import {SAM_CALL,SAM_LINE} from './game/robotRoute'
 import {lift,press,steer} from './game/input'
+
+// A second finger gets pointer events but may never get a click while the
+// first holds the stick. Keep normal click semantics for solo taps, mouse
+// and keyboard, and ignore a follow-up click from a handled touch.
+const handledTouches=new WeakSet<HTMLButtonElement>()
+function hudAction(run:(button:HTMLButtonElement)=>void){
+  return {
+    onPointerDown(e:PointerEvent<HTMLButtonElement>){
+      const button=e.currentTarget
+      handledTouches.delete(button)
+      if(button.disabled||e.pointerType!=='touch'||e.isPrimary||e.button!==0)return
+      handledTouches.add(button)
+      run(button)
+    },
+    onClick(e:MouseEvent<HTMLButtonElement>){
+      if(handledTouches.delete(e.currentTarget)&&e.detail!==0)return
+      run(e.currentTarget)
+    }
+  }
+}
 
 function Mobile(){
   const knob=useRef<HTMLDivElement>(null)
@@ -31,7 +51,7 @@ function Mobile(){
     <div className="touch-actions">
       <button aria-label="Recenter" onPointerDown={e=>{if(e.button===0)request('center')}}
         onClick={e=>{if(e.detail===0)request('center')}}><Icon name="reset"/></button>
-      <button aria-label="Yell" onClick={()=>request('yell')}><Icon name="sound"/></button>
+      <button aria-label="Yell" {...hudAction(()=>request('yell'))}><Icon name="sound"/></button>
       <button className="roll-btn" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press('KeyR')}}
         onLostPointerCapture={()=>lift('KeyR')}><Icon name="roll"/>Roll</button>
       {['KeyC','Space'].map((key,i)=><button key={key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);press(key)}}
@@ -78,7 +98,9 @@ function Replay(){
   return <div className="replay">
     <div className="video-header"><b>{h.room}</b><span>{clock}</span></div>
     <div className="replay-controls">
-      <b>REPLAY</b><progress max={h.duration||1} value={h.replayTime}/>
+      <b>REPLAY</b>
+      <input type="range" aria-label="Replay position" min={0} max={h.duration||1} step="any"
+        value={Math.min(h.duration,h.replayTime)} onChange={e=>request('seek',e.currentTarget.valueAsNumber)}/>
       <button onClick={()=>patch({slow:!slow})}>{slow?'½×':'1×'}</button>
       <button aria-label="Replay from start" onClick={()=>request('replay')}><Icon name="reset"/></button>
       <button aria-label="Exit replay" onClick={pause}><Icon name="close"/></button>
@@ -93,7 +115,7 @@ function RushMeter(){
   const hint=seconds>0?r.styles.size>=3?'Hat trick!':r.styles.size+' / 3 styles'
     :r.ready?'Sprint +30%':charge&&r.needsVariation?'Vary tricks':'Link 3 tricks'
   return <button className={'rush-meter'+(seconds?' active':r.ready?' ready':'')} disabled={!r.ready}
-    aria-label="Activate Rush" onClick={e=>{e.currentTarget.blur();request('rush')}}>
+    aria-label="Activate Rush" {...hudAction(button=>{button.blur();request('rush')})}>
     <Icon name="rush" fill/>
     <span><b>Rush</b><small>{hint}</small>
       <i>{[1,2,3].map(i=><u key={i} className={i<=(seconds?r.styles.size:charge)?'lit':''}/>)}</i>
@@ -127,27 +149,27 @@ function ShiftHUD(){
     {r.roam?<div className="note">
       <div><span>Free roam</span><span>{r.collected.size} / {MEMOS.length}</span></div>
       <strong>{r.waterRoute?['Fill water bottle','Back to the office','Deliver water'][r.water]:r.collected.size===MEMOS.length?'Found them all!':'Find the memos'}</strong>
-      <button onClick={showLift}>Change floor <Icon name="arrow"/></button>
+      <button {...hudAction(showLift)}>Change floor <Icon name="arrow"/></button>
     </div>:<div className="note">
       <div><span>{r.visiting?'Stock room':r.waypoint?'Library route':r.needsPapers?'Lost memos':r.goal.room}</span><span>{r.stop+1} / {stamps}</span></div>
       <strong>{r.visiting?'Walk inside':r.waypoint?['Take the stairs','Grab the memo','Roll on landing'][r.detour]:urgent?'Robot offline':r.needsPapers?'Find lost memos':r.goal.title}</strong>
       <i>{Array.from({length:stamps},(_,i)=><span key={i} className={i<r.stop?r.splits[i]?'done':'skipped':i===r.stop?'active':''}/>)}</i>
     </div>}
     <div className="scoreboard">
-      <div><span className={r.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.timer)}</span>
+      <div><span className={r.limit&&r.timer<10?'urgent':''}><Icon name="clock"/>{timeText(r.limit?Math.ceil(r.timer*10-1e-7)/10:r.timer)}</span>
         <span><Icon name="memo"/>{r.collected.size}{r.config.pages>0?'/'+r.config.pages:''}</span></div>
       <div><small>{r.overtime?'Overtime':'Lv. '+levelOf(profile.xp)}</small><b>{r.score.toLocaleString()}</b> pts</div>
       {!!h.ghostTime&&<div className="ghost-time"><span><Icon name="ghost"/> {opponent?<bdi>#{opponent.rank} {opponent.name}</bdi>:'My best'}</span>{timeText(h.ghostTime)}</div>}
       {r.boost>0&&<div className="boost"><span><Icon name="coffee"/> +25%</span>{r.boost.toFixed(1)}s<i style={{transform:'scaleX('+r.boost/COFFEE_SECONDS+')'}}/></div>}
-      {!!profile.foot&&!r.treatment&&<div className="limp">Foot · −{speedPenalty(profile.foot)}% speed</div>}
-      {!r.stopped&&<button className="perform" onClick={()=>request('perform')} aria-label="Signature yell">
+      {!!r.foot&&!r.treatment&&<div className="limp">Foot · −{speedPenalty(r.foot)}% speed</div>}
+      {!r.stopped&&<button className="perform" {...hudAction(()=>request('perform'))} aria-label="Signature yell">
         {!touch&&<kbd>V</kbd>} Signature yell
       </button>}
     </div>
     {opponent&&<bdi id="rival-tag" hidden>#{opponent.rank} {opponent.name}</bdi>}
     {(!r.roam||r.waterRoute)&&!urgent&&<div id="pin" data-dir="down" data-control={touch?'Tap':'G'}>
       <TurnSign/><span>{h.meters} m</span><Icon name="pin"/>
-      {touch&&<button aria-label="Face goal" onClick={()=>request('center')}/>}
+      {touch&&<button aria-label="Face goal" {...hudAction(()=>request('center'))}/>}
     </div>}
     {r.chain>0 && <div className="chain"><strong key={r.moves}>×{r.chain}</strong>
       <span>{trick?r.lastStunt:'Chain'}{trick&&<b> +{r.stuntPoints}</b>}<i style={{transform:'scaleX('+r.chainLife+')'}}/></span></div>}
@@ -210,7 +232,7 @@ function Celebration(){
 }
 
 function Injury(){
-  const {profile:{foot},touch}=useSession()
+  const {shift:{foot},touch}=useSession()
   const worse=foot===2
   return <div className="hud injury">
     <section role="dialog" aria-modal="true" aria-labelledby="injury-title">
@@ -223,7 +245,7 @@ function Injury(){
       </button>
       <button onClick={()=>decideCare(false)}>
         {!touch&&<kbd>2</kbd>}<span>{worse?'Finish the workout anyway':'Ignore it and hope it goes away on its own'}
-          <small>−{speedPenalty(foot)}% speed {worse?'until surgery. Get treated from Pause.':'until you finish a shift. Another bad landing means surgery.'}</small></span>
+          <small>−{speedPenalty(foot)}% speed for this run or until treated. {worse?'Get surgery from Pause.':'Another bad landing means surgery.'}</small></span>
       </button>
     </section>
   </div>
@@ -233,13 +255,13 @@ export function HUD(){
   if(s.phase==='running'&&s.shift.casino)return <Casino/>
   if(s.phase==='running'&&s.shift.hurt)return <Injury/>
   if(s.phase==='running'&&s.shift.treatment)return <div className="hud">
-    <div className={'treatment'+(s.profile.foot===2?' surgery':'')} role="status">
-      <b>{s.profile.foot!==2?'Doctor’s orders':s.profile.reduced?'Surgery':s.shift.treatment>345?'Medics on the way':
+    <div className={'treatment'+(s.shift.foot===2?' surgery':'')} role="status">
+      <b>{s.shift.foot!==2?'Doctor’s orders':s.profile.reduced?'Surgery':s.shift.treatment>345?'Medics on the way':
         s.shift.treatment>100?'Wrapping the foot':'Cleared for takeoff'}</b>
       <span>Off your feet · {(s.shift.treatment/60).toFixed(1)}s</span>
-      <progress max={careSeconds(s.profile.foot)*60} value={s.shift.treatment}/>
+      <progress max={careSeconds(s.shift.foot)*60} value={s.shift.treatment}/>
     </div>
-    <button className="circle pause" aria-label="Pause" onClick={pause}><Icon name="pause"/></button>
+    <button className="circle pause" aria-label="Pause" {...hudAction(pause)}><Icon name="pause"/></button>
   </div>
   if(s.phase==='running'&&s.shift.migrating)return <Migration/>
   if(s.phase==='running'&&s.shift.finale&&s.shift.outcome&&s.shift.interaction>0&&s.shift.interaction<=3.5)return <Celebration/>
@@ -253,7 +275,7 @@ export function HUD(){
     {s.phase==='replay'?<Replay/>:<>
       {s.lab?<Lab/>:s.stats.performing?null:<ShiftHUD/>}
       {s.debug&&<Inspector/>}
-      <button className="circle pause" aria-label="Pause" title="Pause (Esc)" onClick={pause}><Icon name="pause"/></button>
+      <button className="circle pause" aria-label="Pause" title="Pause (Esc)" {...hudAction(pause)}><Icon name="pause"/></button>
       {s.touch&&!s.shift.cutaway&&<Mobile/>}
     </>}
     {s.stats.remark&&!s.shift.cutaway&&<aside className="remark" key={s.stats.remark.at} aria-live="polite">

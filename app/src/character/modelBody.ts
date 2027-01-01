@@ -172,9 +172,9 @@ function sweater(m: Tailor) {
   };
   const zip: Point[] = [[0,1.221,.132],[0,1.265,.13],[0,1.315,.13],[0,1.357,.127]];
   m.cord(zip, .005, 0x101b31, follow);
-  m.cord([[.006,1.321,.138],[.004,1.333,.136],[0,1.353,.132]],
-    [.006,.007,.004],0x985837,follow,4);
-  m.oval([0,1.356,.132],[.006,.006,.006],0xd6b482,'chest',8,4);
+  m.cord([[.008,1.316,.138],[.005,1.329,.138],[0,1.351,.134]],
+    [.006,.0075,.0045],0xb26738,follow,4);
+  m.oval([0,1.356,.134],[.007,.007,.006],0xddbc86,'chest',8,4);
   for (const s of [1, -1]) {
     const ordered: Point[] = [
       [0,1.351,.128], [s*.038,1.4,.12], [s*.087,1.452,.09],
@@ -203,8 +203,18 @@ function sweater(m: Tailor) {
     m.strip(edge,turn,'knit');
     m.strip(turn,collar(ordered,0x7683bf),'knit');
     m.cord(ordered,[.003,.003,.004,.004,.003,.003,.003,.003,.003],0x182744,collarBind);
-    const weltLine:Point[] = ordered.slice(2).map(([x,y,z])=>[1.022*x,y-.007,1.013*z]);
-    m.cord(weltLine,.0012,0x42516c,collarBind,4);
+    const weltLine:Point[] = ordered.slice(2).map(([x,y,z])=>[1.017*x,y-.007,1.023*z]);
+    m.cord(weltLine,.00185,0x7a88a9,collarBind,5);
+    // The exposed brass chain stops where the zipper tape folds under
+    // the collar. Bind each tooth to its own point on the curved edge.
+    m.finishType='frames';
+    for(let i=0;i<19;i++){
+      const segment=i<8?0:i<16?1:2;
+      const t=(i%8+.5)/8;
+      const [x,y,z]=ordered[segment].map((a,j)=>a+(ordered[segment+1][j]-a)*t)
+      m.cord([[x-s*.0009,y+.001,z+.0027],[x+s*.0026,y-.0014,z+.0032]],
+        .00158,0xbca98f,collarBind,4);
+    }
     // Each half of the open polo rolls out from behind the neck and back
     // beneath the sweater. The dark outside edge is the shadow under the zip.
     m.finishType='leather';

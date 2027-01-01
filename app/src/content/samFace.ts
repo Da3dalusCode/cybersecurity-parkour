@@ -60,7 +60,7 @@ export function sculptSam(a:SamPattern) {
     // A trimmed salt-and-pepper beard fades at the temples and lip corners.
     const density=clamp(([5.47,5.46,5.53,5.73,6.19,7.63,8.62,9.4,10.41,12.01,14.5][k]-j)/1.52)
     if (density>0) {
-      const dark=j<2?0x493738:k>=9?0x7c6f6f:k>6?0x695353:0x5d4341
+      const dark=j<2?0x483637:k>=9?0x9b8982:k>6?0x806868:k<2&&j<5?0x816964:0x573e3c
       return new Color(dark).lerp(new Color(0xd19272),1-density).getHex()
     }
     if(k===10||j===21)return shadow
@@ -101,7 +101,7 @@ export function sculptSam(a:SamPattern) {
       const row=X.map((x,i)=>{
         const y=MathUtils.lerp(low[i],high[i],j/4)
         const bulge=.27*Math.sin(i*Math.PI/6)*Math.sin(j*Math.PI/4)
-        return a.mesh.point(m(E(x,y,Z[i]+bulge)),j===4?0xcbad9b:0xfff6eb,eye,(x-5.02)*s,y-4.44)
+        return a.mesh.point(m(E(x,y,Z[i]+bulge)),j===4?0xb69382:j===3?0xe0c8af:0xfff4e6,eye,(x-5.02)*s,y-4.44)
       })
       if(s<0)row.reverse()
       if(j)a.mesh.strip(prior,row)
@@ -115,7 +115,7 @@ export function sculptSam(a:SamPattern) {
     a.cord(line(high,.12),[.045,.103,.146,.164,.162,.151,.07],coffee,eye)
     // Arched asymmetrical brows pivot at the sockets, independent of the lids.
     const j=s>0?.32:-.25
-    a.sweep([E(1.62,15.09+j,13.25),E(2.48,15.2+j,13.43),E(4.22,15.68+j,13.27),
+    a.sweep([E(1.62,15.49+j,13.25),E(2.48,15.72+j,13.43),E(4.22,15.95+j,13.27),
       E(6.32,15.85+j,12.68),E(7.86,15.5+j,11.92),E(9.12,14.73+j,10.72),E(9.54,14.22+j,9.87)],
       [.39,.76,.82,.63,.47,.25,.03],[.29,.51,.53,.43,.32,.17,.02],coffee,'brow'+s,[0,1,0],8)
     a.cord([E(2.67,15.84+j,13.61),E(4.44,16.19+j,13.42),E(6.42,16.15+j,12.92),E(7.76,15.77+j,12.13)],
@@ -191,7 +191,10 @@ function hair(a:SamPattern) {
     path.push(here(guide[guide.length-1]))
     w.push(.05)
     d.push(.05)
-    a.sweep(path,w,d,(i)=>i===6?tint-0x070606:tint,head,[0,1,0],12)
+    a.sweep(path,w,d,(i,j)=>{
+      const ridge=(i+Math.round(j*.15))%12
+      return ridge===6?tint-0x0e0d0c:ridge===1||ridge===11?tint+0x130f0c:tint
+    },head,[0,1,0],12)
   }
   for(const s of sides){
     const E=(x:number,y:number,z:number):Point=>[s*x,y,z]

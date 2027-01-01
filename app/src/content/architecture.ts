@@ -351,9 +351,12 @@ export function architecture(group: Group, art: Art) {
     if (item.kind==='wall') wallSegment(s,item,art,group)
     if (item.label==='step') {
       const top = item.y + item.h / 2
-      s.block(item.x,item.y,item.z,item.w,item.h,item.d,'#a19485')
-      s.block(item.x,top-.025,item.z,item.w,.05,item.d+.007,'#626a73')
+      s.block(item.x,item.y,item.z,item.w,item.h,item.d,'#8d5741')
+      s.block(item.x,top-.025,item.z,item.w,.05,item.d+.007,'#325865')
       s.block(item.x,top-.008,item.z-.19,item.w,.016,.046,'#e6c282')
+      const riser=s.at(item.x,top-.075,item.z-.204,Math.PI)
+      riser.plane(0,0,0,item.w,.047,'#452e2b','trim')
+      for(const side of [-1,1])riser.plane(side*2.23,0,.002,1.03,.022,'#ffde96','light')
     }
   }
   for (const z of [9.5,15.5]) {
@@ -406,6 +409,18 @@ export function architecture(group: Group, art: Art) {
     }
   }
   noticeboard(s.at(3.24,1.62,-13.54),art,2.26)
+  s.print(7.77,2.132,-13.579,6.42,4.07,art.map.coffeeMural)
+  // Slatted walnut at the coffee station carries the stripe around the clock.
+  s.plane(14.045,2.13,-13.584,2.64,4.06,'#5e3e31','trim')
+  s.plane(17.413,3.325,-13.584,4.124,1.67,'#5e3e31','trim')
+  for(let i=0;i<53;i++) {
+    const x=12.79+i*.127
+    const bottom=x>15.34 ? 2.49 : .10
+    s.plane(x,(4.16+bottom)/2,-13.571,.098,4.16-bottom,i%3===0?'#ac7051':'#a46a49','trim')
+    s.plane(x-.049,(4.16+bottom)/2,-13.569,.013,4.16-bottom,'#d09165','trim')
+  }
+  for(const [i,tint] of ['#e8583b','#ffbb57','#fff5d8','#66cabe'].entries())
+    s.plane(13.97+i*.22,2.13,-13.553,.221,4.06,tint,'trim')
   noticeboard(s.at(10.91,1.87,-6.11,Math.PI),art,1.95)
   for(const [x,y,z,direction] of [[12.738,1.816,-6.118,-1],[9.942,1.754,17.878,1]]) {
     const guide=s.at(x,y,z,Math.PI)

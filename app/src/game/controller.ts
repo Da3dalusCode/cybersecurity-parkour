@@ -722,9 +722,13 @@ export function createController(boxes: readonly Box[], emit: (event: MoveEvent)
       }
     }
     if(armed)frame.vaultDistance=undefined
-    if (input.slide && !slideHeld) slideBuffer = .20 + locked
+    // Accept a deliberate landing input during the last 300 ms of a vault.
+    // A tap before takeoff or early in the arc must not start a later slide.
+    const tail = move?.kind === 'vault' || move?.kind === 'climb' ? move.duration - move.elapsed : 0
+    if (input.slide && !slideHeld) {
+      slideBuffer = move?.kind === 'vault' && tail < .3 ? Math.max(.20, tail + .05) : .20 + locked
+    }
     if (input.roll && move?.kind !== 'roll') {
-      const tail = move?.kind === 'vault' || move?.kind === 'climb' ? move.duration - move.elapsed : 0
       rollBuffer = tail < .3 ? Math.max(.22, tail + .05) : 0
     }
     slideHeld = input.slide

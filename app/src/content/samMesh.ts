@@ -142,10 +142,10 @@ export class SamPattern {
           #include <color_fragment>
           if (socket.y>1.) {
             vec2 p=socket-vec2(0.,8.)-samAim;
-            float r=length(p);
-            vec3 iris=mix(vec3(.014,.008,.012),vec3(.25,.099,.029),smoothstep(.53,.73,r));
+            float r=length(p)*.82;
+            vec3 iris=mix(vec3(.014,.008,.012),vec3(.25,.099,.029),smoothstep(.46,.68,r));
             iris=mix(iris,vec3(.031,.015,.012),smoothstep(.76,1.,r));
-            iris+=vec3(.95,.91,.85)*(1.-smoothstep(.09,.223,length(p-vec2(-.3,.32))));
+            iris+=vec3(.95,.91,.85)*(1.-smoothstep(.105,.27,length(p-vec2(-.33,.36))));
             diffuseColor.rgb=mix(iris,diffuseColor.rgb,smoothstep(1.,1.1,r));
           }`)
         .replace('#include <opaque_fragment>',`
